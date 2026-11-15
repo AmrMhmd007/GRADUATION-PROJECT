@@ -137,7 +137,7 @@ export default function CommandCenter({ onOpenDoor, onInvestigateEvent }) {
           second "premium" visual style for the same kind of information. */}
       <div className={`sb-header cc-header ${hasCriticalSignal ? "cc-header-alert" : ""}`}>
         <div className="sb-header-state">
-          <span className="sb-dot" style={{ background: hasCriticalSignal ? "#B45309" : "var(--green-dark)" }} aria-hidden="true" />
+          <span className="sb-dot" style={{ background: hasCriticalSignal ? "var(--warn-text)" : "var(--green-dark)" }} aria-hidden="true" />
           <div>
             <h2>{hasCriticalSignal ? "Attention Required" : "Nominal"}</h2>
             <div className="sb-header-sub">

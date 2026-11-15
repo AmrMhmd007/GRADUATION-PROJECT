@@ -9,7 +9,7 @@ import { fmtDateTime } from "./util";
 // is never presented as live data.
 
 const STATE_TONE = { OCCUPIED: "info", VACANT: "ok", UNCERTAIN: "warn" };
-const STATE_FILL = { OCCUPIED: "#28256c", VACANT: "#7cc4ac", UNCERTAIN: "#e8b84a" };
+const STATE_FILL = { OCCUPIED: "var(--accent)", VACANT: "var(--ok)", UNCERTAIN: "var(--warn)" };
 const REASON_TEXT = {
   no_live_evidence: "no live evidence (everything is missing, stale, invalid or failed)",
   hard_conflict: "presence sensors contradict each other",
@@ -43,7 +43,7 @@ function Timeline({ timeline, selected, onSelect }) {
       aria-label="Timeline: ground truth, fusion state and probability of occupancy by minute">
       <text x="8" y="12" className="oi-axis">Simulated ground truth</text>
       {timeline.map((r) => (
-        <rect key={`t${r.t_min}`} x={x(r.t_min)} y="16" width={bw} height="14" fill={r.truth_occupied ? "#28256c" : "#e3e3ec"} />
+        <rect key={`t${r.t_min}`} x={x(r.t_min)} y="16" width={bw} height="14" fill={r.truth_occupied ? "var(--accent)" : "var(--border)"} />
       ))}
       <text x="8" y="46" className="oi-axis">Fusion state</text>
       {timeline.map((r) => (
@@ -54,11 +54,11 @@ function Timeline({ timeline, selected, onSelect }) {
       <line x1="8" x2={w - 8} y1={py(0.25)} y2={py(0.25)} className="oi-thresh" />
       <text x={w - 8} y={py(0.75) - 3} textAnchor="end" className="oi-axis">occupied ≥ 0.75</text>
       <text x={w - 8} y={py(0.25) + 11} textAnchor="end" className="oi-axis">vacant ≤ 0.25</text>
-      {line && <polyline points={line} fill="none" stroke="#28256c" strokeWidth="1.6" strokeLinejoin="round" />}
+      {line && <polyline points={line} fill="none" stroke="var(--accent)" strokeWidth="1.6" strokeLinejoin="round" />}
       {timeline.filter((r) => r.hard_conflict).map((r) => (
-        <rect key={`c${r.t_min}`} x={x(r.t_min)} y="66" width={bw} height="4" fill="#a81a1f"><title>hard sensor conflict at minute {r.t_min}</title></rect>
+        <rect key={`c${r.t_min}`} x={x(r.t_min)} y="66" width={bw} height="4" fill="var(--red)"><title>hard sensor conflict at minute {r.t_min}</title></rect>
       ))}
-      <line x1={x(selected)} x2={x(selected)} y1="14" y2="164" stroke="#a81a1f" strokeWidth="1.5" />
+      <line x1={x(selected)} x2={x(selected)} y1="14" y2="164" stroke="var(--red)" strokeWidth="1.5" />
       <text x="8" y={h - 2} className="oi-axis">0 min</text>
       <text x={w - 8} y={h - 2} textAnchor="end" className="oi-axis">{n - 1} min</text>
     </svg>
@@ -220,7 +220,7 @@ function Simulation() {
               <span><i style={{ background: STATE_FILL.OCCUPIED }} />Occupied</span>
               <span><i style={{ background: STATE_FILL.VACANT }} />Vacant</span>
               <span><i style={{ background: STATE_FILL.UNCERTAIN }} />Uncertain</span>
-              <span><i style={{ background: "#a81a1f" }} />Hard conflict</span>
+              <span><i style={{ background: "var(--red)" }} />Hard conflict</span>
             </div>
             <label className="oi-field">Minute {t}
               <input type="range" min="0" max={current.timeline.length - 1} value={t} onChange={(e) => setT(Number(e.target.value))} aria-label="Scenario minute" />

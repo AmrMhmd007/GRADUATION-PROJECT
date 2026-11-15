@@ -7,9 +7,9 @@ import AccessAuthorizationPanel from "./academic/AccessAuthorizationPanel";
 import { OCCUPANCY_LABELS, formatWatts } from "./smart-building/sbUtils";
 
 const STATUS_STYLES = {
-  offline: { color: "#B45309", label: "OFFLINE" },
-  locked: { color: "#059669", label: "LOCKED - SECURE" },
-  unlocked: { color: "#2563EB", label: "UNLOCKED" },
+  offline: { color: "var(--warn-text)", label: "OFFLINE" },
+  locked: { color: "var(--ok)", label: "LOCKED - SECURE" },
+  unlocked: { color: "var(--accent)", label: "UNLOCKED" },
 };
 
 function statusOf(door) {
@@ -108,10 +108,10 @@ export default function RoomProfile({
           <span className="dot" style={{ background: status.color }} />
           <span style={{ color: status.color, fontWeight: 600 }}>{status.label}</span>
           {door.occupied === true && (
-            <span style={{ color: "#B45309", fontWeight: 600 }}>&middot; OCCUPIED</span>
+            <span style={{ color: "var(--warn-text)", fontWeight: 600 }}>&middot; OCCUPIED</span>
           )}
           {door.occupied === false && (
-            <span style={{ color: "#059669", fontWeight: 600 }}>&middot; VACANT</span>
+            <span style={{ color: "var(--ok)", fontWeight: 600 }}>&middot; VACANT</span>
           )}
           {door.occupied == null && (
             <span className="muted">&middot; No occupancy sensor</span>

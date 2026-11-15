@@ -119,7 +119,7 @@ export default function CampusTwinMap({ campus, onOpenProfile }) {
     layers.current.fp = L.geoJSON(footprints, {
       style: (f) => {
         const sel = selected?.feature?.id === f.id;
-        return { color: sel ? "#a81a1f" : "#27408f", weight: sel ? 3 : 1.5, fillColor: sel ? "#a81a1f" : "#4c6fd0", fillOpacity: sel ? 0.35 : 0.25 };
+        return { color: sel ? "var(--red)" : "var(--accent-text)", weight: sel ? 3 : 1.5, fillColor: sel ? "var(--red)" : "var(--accent)", fillOpacity: sel ? 0.35 : 0.25 };
       },
       onEachFeature: (f, layer) => {
         layer.bindTooltip(f.properties.name, { sticky: true, className: "ci-tip" });
@@ -136,8 +136,8 @@ export default function CampusTwinMap({ campus, onOpenProfile }) {
     layers.current.ref?.remove();
     layers.current.ref = null;
     if (!showRef) return;
-    const ring = L.circleMarker([ref.lat, ref.lng], { radius: 22, color: "#b7791f", weight: 1.5, dashArray: "4 4", fillColor: "#f2c14e", fillOpacity: 0.1, interactive: false });
-    const dot = L.circleMarker([ref.lat, ref.lng], { radius: 6, color: "#fff", weight: 2, fillColor: "#b7791f", fillOpacity: 1 })
+    const ring = L.circleMarker([ref.lat, ref.lng], { radius: 22, color: "var(--sim)", weight: 1.5, dashArray: "4 4", fillColor: "var(--warn)", fillOpacity: 0.1, interactive: false });
+    const dot = L.circleMarker([ref.lat, ref.lng], { radius: 6, color: "#fff", weight: 2, fillColor: "var(--sim)", fillOpacity: 1 })
       .bindTooltip("Approximate campus reference", { className: "ci-tip", direction: "right", offset: [10, 0], permanent: true });
     layers.current.ref = L.layerGroup([ring, dot]).addTo(map);
   }, [ref, showRef]);

@@ -1,0 +1,133 @@
+/* AIU Smart Campus design tokens.
+   One semantic palette, two themes. Components and page styles use ONLY these
+   variables (never raw hex), so the theme can switch by changing
+   <html data-theme="light|dark">. The legacy variable names from the previous
+   stylesheet (--navy, --page-bg, --border, --text, --muted, ...) are kept as
+   aliases at the bottom so existing screens follow the theme untouched. */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  /* surfaces */
+  --bg-app: #f3f5f9;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f6f7fb;
+  --bg-sunken: #eceff5;
+  --bg-hover: #eef1f8;
+  --bg-overlay: rgba(15, 23, 42, 0.5);
+  --bg-sidebar: #0f1a33;
+  --bg-sidebar-hover: rgba(255, 255, 255, 0.07);
+  --bg-sidebar-active: rgba(96, 165, 250, 0.16);
+  --text-on-sidebar: #c7d2e8;
+  --text-on-sidebar-strong: #ffffff;
+  --bg-topbar: #ffffff;
+  /* borders */
+  --border: #e1e5ee;
+  --border-strong: #c7cedd;
+  /* text */
+  --text: #16213a;
+  --heading: #0f1a33;
+  --muted: #4a5671;
+  --muted-2: #7a86a0;
+  --text-inverse: #ffffff;
+  /* accent: blue */
+  --accent: #2557d6;
+  --accent-hover: #1d46b0;
+  --accent-soft: #e8eefc;
+  --accent-border: #bccdf5;
+  --accent-text: #1d46b0;
+  --focus: #2557d6;
+  --cyan: #0891b2;
+  /* brand red kept for destructive and brand moments */
+  --red: #b3262d;
+  --red-dark: #8a1a20;
+  --red-tint: #fbeaea;
+  /* status */
+  --ok: #138a63;      --ok-bg: #e4f5ee;   --ok-border: #b6e0cf;   --ok-text: #0c6a4b;
+  --warn: #d97706;    --warn-bg: #fef3dc; --warn-border: #f3d594; --warn-text: #92400e;
+  --bad: #d3342b;     --bad-bg: #fdeceb;  --bad-border: #f0b9b6;  --bad-text: #a21d16;
+  --info: #2557d6;    --info-bg: #e8eefc; --info-border: #bccdf5; --info-text: #1d46b0;
+  --sim: #b7791f;     /* SIMULATED data accent (amber) */
+  --real: #2557d6;    /* REAL data accent */
+  /* effects */
+  --shadow-sm: 0 1px 2px rgba(15, 26, 51, 0.06);
+  --shadow-card: 0 1px 2px rgba(15, 26, 51, 0.06), 0 4px 14px rgba(15, 26, 51, 0.06);
+  --shadow-pop: 0 10px 30px rgba(15, 26, 51, 0.18);
+  --scrim: rgba(15, 26, 51, 0.45);
+  --chart-grid: #e1e5ee;
+  --map-filter: none;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-app: #0a0f1c;
+  --bg-surface: #111a2e;
+  --bg-surface-2: #16213a;
+  --bg-sunken: #0d1526;
+  --bg-hover: #1b2943;
+  --bg-overlay: rgba(2, 6, 14, 0.7);
+  --bg-sidebar: #0b1222;
+  --bg-sidebar-hover: rgba(255, 255, 255, 0.06);
+  --bg-sidebar-active: rgba(56, 189, 248, 0.14);
+  --text-on-sidebar: #9fb0cc;
+  --text-on-sidebar-strong: #ffffff;
+  --bg-topbar: #0d1527;
+  --border: #223052;
+  --border-strong: #32446e;
+  --text: #e4eaf6;
+  --heading: #f4f7fd;
+  --muted: #a6b3cd;
+  --muted-2: #7e8cab;
+  --text-inverse: #ffffff;
+  --accent: #4f83f1;
+  --accent-hover: #6a97f5;
+  --accent-soft: rgba(79, 131, 241, 0.16);
+  --accent-border: rgba(79, 131, 241, 0.4);
+  --accent-text: #8db0fa;
+  --focus: #7aa5ff;
+  --cyan: #22d3ee;
+  --red: #f0636b;
+  --red-dark: #d94750;
+  --red-tint: rgba(240, 99, 107, 0.14);
+  --ok: #34d399;      --ok-bg: rgba(52, 211, 153, 0.13);  --ok-border: rgba(52, 211, 153, 0.35);  --ok-text: #5eead4;
+  --warn: #fbbf24;    --warn-bg: rgba(251, 191, 36, 0.13); --warn-border: rgba(251, 191, 36, 0.35); --warn-text: #fcd34d;
+  --bad: #f87171;     --bad-bg: rgba(248, 113, 113, 0.14); --bad-border: rgba(248, 113, 113, 0.38); --bad-text: #fca5a5;
+  --info: #60a5fa;    --info-bg: rgba(96, 165, 250, 0.14); --info-border: rgba(96, 165, 250, 0.38); --info-text: #93c5fd;
+  --sim: #fbbf24;
+  --real: #60a5fa;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.28);
+  --shadow-pop: 0 14px 40px rgba(0, 0, 0, 0.6);
+  --scrim: rgba(2, 6, 14, 0.7);
+  --chart-grid: #223052;
+  --map-filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+:root {
+  /* spacing (4 px base) */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px;
+  /* radii: restrained */
+  --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 10px; --radius-pill: 999px;
+  /* type */
+  --font-sans: Inter, "Segoe UI", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-xs: 11px; --fs-sm: 12px; --fs-base: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 24px; --fs-kpi: 26px;
+  /* motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --t-fast: 120ms; --t-base: 180ms;
+  /* layers */
+  --z-sticky: 20; --z-sidebar: 40; --z-dropdown: 60; --z-modal: 80; --z-toast: 100; --z-tooltip: 120;
+  /* component dimensions */
+  --sidebar-w: 232px; --sidebar-w-collapsed: 60px; --topbar-h: 52px; --control-h: 32px; --content-max: 1480px;
+
+  /* ---- legacy aliases (previous stylesheet vocabulary) ---- */
+  --navy: var(--accent);
+  --navy-dark: var(--accent-hover);
+  --green-dark: var(--ok-text);
+  --page-bg: var(--bg-app);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-fast: 0ms; --t-base: 0ms; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

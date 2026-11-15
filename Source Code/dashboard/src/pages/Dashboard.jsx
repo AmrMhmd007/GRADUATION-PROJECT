@@ -13,6 +13,7 @@ import AcademicAdmin, { NAV_SECTIONS as ACADEMIC_NAV_SECTIONS } from "../compone
 import SystemHome from "../components/SystemHome";
 import WorkspaceHeader from "../components/WorkspaceHeader";
 import Sidebar from "../components/Sidebar";
+import TopBar from "../components/TopBar";
 import GlobalSearch from "../components/GlobalSearch";
 import CommandPalette from "../components/CommandPalette";
 import { buildNavigationCommands, buildExecuteCommands } from "../commandPaletteConfig";
@@ -62,11 +63,11 @@ const ADMIN_TABS = [
 // it (admin-scope/building/audit-log management already live in AccountMenu,
 // which stays exactly as it is).
 const DOMAINS = [
-  { key: "command", label: "Command Center", description: "Live operational overview.", tabs: ["command"] },
-  { key: "security", label: "Security", description: "Doors, access service, and access events.", tabs: ["critical", "access", "events"] },
-  { key: "smart", label: "Smart Building", description: "Buildings, rooms, zones, and automation.", tabs: ["smart"] },
-  { key: "academic", label: "Academic Administration", description: "Colleges, departments, staff, and courses.", tabs: ["academic"] },
-  { key: "physical", label: "Campus Intelligence", description: "Campus map, room occupancy, device faults, and Face ID.", tabs: ["physical"] },
+  { key: "command", label: "Command Center", description: "Live operational overview.", tabs: ["command"], group: "workspace", icon: "grid" },
+  { key: "security", label: "Security", description: "Doors, access service, and access events.", tabs: ["critical", "access", "events"], group: "workspace", icon: "shield" },
+  { key: "smart", label: "Smart Building", description: "Buildings, rooms, zones, and automation.", tabs: ["smart"], group: "workspace", icon: "building" },
+  { key: "academic", label: "Academic Administration", description: "Colleges, departments, staff, and courses.", tabs: ["academic"], group: "management", icon: "cap" },
+  { key: "physical", label: "Campus Intelligence", description: "Campus map, room occupancy, device faults, and Face ID.", tabs: ["physical"], group: "workspace", icon: "radio" },
 ];
 
 export default function Dashboard() {
@@ -688,59 +689,41 @@ export default function Dashboard() {
     });
 
   return (
-    <div className="dashboard">
-      <header className="topbar">
-        <div className="topbar-brand">
-          {/* Narrow-width menu button — opens the sidebar drawer. Admin-only,
-              same as the sidebar itself; hidden entirely above the drawer
-              breakpoint via CSS (see .sidebar-menu-btn in App.css), so it
-              never appears as a second way to do something the always-visible
-              desktop sidebar already does. */}
-          {canOverride && (
-            <button
-              type="button"
-              className="sidebar-menu-btn"
-              aria-label="Open navigation menu"
-              aria-expanded={sidebarMobileOpen}
-              aria-controls="app-sidebar-nav"
-              onClick={() => setSidebarMobileOpen(true)}
-            >
-              <span />
-              <span />
-              <span />
-            </button>
-          )}
-          <img src="/aiu-logo.png" alt="AIU" className="topbar-logo" />
-          <h1>Smart Access Control &mdash; Admin Dashboard</h1>
-        </div>
-        <div className="topbar-user">
-          {/* Global Search lives in the institutional header, next to
-              account controls — admin-only because it navigates through the
-              tab/hash-based app shell (Sidebar/System Home/WorkspaceHeader)
-              that only renders for canOverride; the non-admin dashboard
-              below (!canOverride) is a deliberately separate, simpler view
-              with no tabs to search into. */}
-          {canOverride && <GlobalSearch onSelectResult={goToSearchResult} />}
-          {canOverride && <CommandPalette commands={commandPaletteCommands} />}
-          <AccountMenu />
-          <button className="secondary" onClick={logout}>Sign out</button>
-        </div>
-      </header>
-
-      <div className={canOverride ? "shell-body" : undefined}>
-        {canOverride && (
-          <Sidebar
-            domains={DOMAINS}
-            activeDomain={activeDomain}
-            contextualItems={sidebarItems}
-            isHome={activeTab === "home"}
-            onHome={() => selectTab("home")}
-            onSelectDomain={(d) => selectTab(d.tabs[0])}
-            mobileOpen={sidebarMobileOpen}
-            onCloseMobile={() => setSidebarMobileOpen(false)}
-          />
-        )}
-
+    <div className={canOverride ? "dashboard shell" : "dashboard"}>
+      {canOverride && (
+        <Sidebar
+          domains={DOMAINS}
+          activeDomain={activeDomain}
+          contextualItems={sidebarItems}
+          isHome={activeTab === "home"}
+          onHome={() => selectTab("home")}
+          onSelectDomain={(d) => selectTab(d.tabs[0])}
+          mobileOpen={sidebarMobileOpen}
+          onCloseMobile={() => setSidebarMobileOpen(false)}
+        />
+      )}
+      <div className="shell-col">
+        <TopBar
+          title={activeDomain ? activeDomain.label : canOverride ? "Overview" : "Smart Access Control"}
+          crumb={activeDomain ? ADMIN_TABS.find((t) => t.key === activeTab)?.label : undefined}
+          showMenu={canOverride}
+          onMenu={() => setSidebarMobileOpen(true)}
+          tools={canOverride ? (
+            <>
+              <GlobalSearch onSelectResult={goToSearchResult} />
+              <CommandPalette commands={commandPaletteCommands} />
+            </>
+          ) : null}
+          alerts={alerts}
+          canResolve={canOverride}
+          onResolve={handleResolve}
+          buildings={canOverride && isRoomTab ? buildings : undefined}
+          buildingValue={buildingFilter}
+          onBuilding={setBuildingFilter}
+          account={<AccountMenu />}
+          onLogout={logout}
+        />
+        <div className="shell-main">
       <main>
         {err && <div className="form-error">{err}</div>}
 
@@ -1075,6 +1058,7 @@ export default function Dashboard() {
           </>
         )}
       </main>
+        </div>
       </div>
 
       {roomProfileDoor && (

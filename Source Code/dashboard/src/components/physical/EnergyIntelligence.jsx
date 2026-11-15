@@ -60,9 +60,9 @@ function LineChart({ measured, forecast, band, markIndex, source, label }) {
         ))}
         <text x="4" y="12" className="oi-axis">kWh per hour</text>
         {bandPath && <path d={bandPath} fill="rgba(26,115,200,.18)" stroke="none" />}
-        <path d={path(measured.map((v, i) => ({ i, y: v })), x, y)} fill="none" stroke={source === "REAL" ? "#28256c" : "#b8860b"} strokeWidth="1.8" strokeLinejoin="round" />
-        {forecast && <path d={path(forecast.map((v, k) => ({ i: (markIndex ?? 0) + k, y: v })), x, y)} fill="none" stroke="#1a73c8" strokeWidth="1.8" strokeDasharray="5 4" />}
-        {markIndex != null && <><line x1={x(markIndex)} x2={x(markIndex)} y1="14" y2={h - 22} stroke="#a81a1f" strokeWidth="1.2" />
+        <path d={path(measured.map((v, i) => ({ i, y: v })), x, y)} fill="none" stroke={source === "REAL" ? "var(--accent)" : "var(--sim)"} strokeWidth="1.8" strokeLinejoin="round" />
+        {forecast && <path d={path(forecast.map((v, k) => ({ i: (markIndex ?? 0) + k, y: v })), x, y)} fill="none" stroke="var(--cyan)" strokeWidth="1.8" strokeDasharray="5 4" />}
+        {markIndex != null && <><line x1={x(markIndex)} x2={x(markIndex)} y1="14" y2={h - 22} stroke="var(--red)" strokeWidth="1.2" />
           <text x={x(markIndex) + 4} y="24" className="oi-axis">forecast origin</text></>}
       </svg>
       <Legend source={source} />

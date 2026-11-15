@@ -1,9 +1,9 @@
 import { useState } from "react";
 
 const STATUS_STYLES = {
-  offline: { color: "#B45309", label: "OFFLINE" },
-  locked: { color: "#059669", label: "LOCKED - SECURE" },
-  unlocked: { color: "#2563EB", label: "UNLOCKED" },
+  offline: { color: "var(--warn-text)", label: "OFFLINE" },
+  locked: { color: "var(--ok)", label: "LOCKED - SECURE" },
+  unlocked: { color: "var(--accent)", label: "UNLOCKED" },
 };
 
 function statusOf(door) {

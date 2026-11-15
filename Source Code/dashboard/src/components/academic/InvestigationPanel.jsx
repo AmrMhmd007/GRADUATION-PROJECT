@@ -144,7 +144,7 @@ export default function InvestigationPanel({ eventId, canManageStatus, onClose }
               ) : (
                 <ul className="aa-access-window-list">
                   {timeline.map((item, i) => (
-                    <li key={i} className="aa-access-window-row" style={item.is_focus_event ? { borderColor: "var(--accent, #2563EB)" } : undefined}>
+                    <li key={i} className="aa-access-window-row" style={item.is_focus_event ? { borderColor: "var(--accent)" } : undefined}>
                       <div>
                         <span className="aa-status-pill pending" style={{ marginRight: "8px", fontSize: "10px" }}>
                           {SOURCE_LABELS[item.source] || item.source}
