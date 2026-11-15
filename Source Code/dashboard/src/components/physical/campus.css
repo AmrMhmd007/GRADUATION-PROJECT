@@ -78,7 +78,8 @@
 .ci-row-sub { display: block; margin-top: 3px; font-size: 11.5px; color: var(--ci-faint); }
 .ci-stage { position: relative; min-width: 0; background: var(--bg-sunken); }
 .ci-map { position: absolute; inset: 0; background-color: var(--bg-sunken); background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 56px 56px; font-family: inherit; }
-.ci-map .leaflet-control-attribution { font-size: 10.5px; background: rgba(255,255,255,.85); }
+.ci-map .leaflet-control-attribution { font-size: 10.5px; background: color-mix(in srgb, var(--bg-surface) 88%, transparent); color: var(--muted); }
+.ci-map .leaflet-control-attribution a { color: var(--accent); }
 .ci-tip { background: var(--heading); color: #fff; border: 0; border-radius: 6px; font-size: 12px; box-shadow: none; }
 .ci-tip.leaflet-tooltip-top::before { border-top-color: var(--heading); }
 .ci-float { position: absolute; z-index: 600; }
@@ -110,7 +111,7 @@
 .ci-tile-error h4 { margin: 0 0 8px; font-size: 14.5px; color: var(--ci-bad); display: flex; align-items: center; gap: 8px; }
 .ci-tile-error p { margin: 0 0 8px; }
 .ci-tile-actions { display: flex; gap: 8px; margin-top: 10px; }
-.ci-caption { left: 12px; bottom: 8px; padding: 3px 8px; background: rgba(255,255,255,.92); border: 1px solid var(--ci-line2); border-radius: 6px; font-size: 11px; color: var(--ci-sub); }
+.ci-caption { left: 12px; bottom: 8px; padding: 3px 8px; background: color-mix(in srgb, var(--bg-surface) 94%, transparent); border: 1px solid var(--ci-line2); border-radius: 6px; font-size: 11px; color: var(--ci-sub); }
 .ci-detail { min-width: 0; overflow-y: auto; border-left: 1px solid var(--ci-line); background: var(--ci-surface); padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .ci-twin:not([data-right="true"]) .ci-detail { display: none; }
 .ci-detail h3 { margin: 0; font-size: 16px; color: var(--ci-navy-d); overflow-wrap: anywhere; }
@@ -150,8 +151,8 @@
 .ci-plan-layer { position: absolute; left: 0; top: 0; width: 100%; transform-origin: 0 0; will-change: transform; }
 .ci-plan-layer img { display: block; width: 100%; height: auto; pointer-events: none; }
 .ci-pin { position: absolute; display: block; width: 22px; height: 22px; padding: 0; line-height: 18px; border-radius: 50%; overflow: hidden; border: 2px solid #fff; background: var(--ci-navy-d); color: #fff; font-size: 10.5px; font-weight: 700; text-align: center; box-shadow: 0 0 0 1px var(--ci-navy-d), 0 1px 3px rgba(0,0,0,.3); }
-.ci-pin:hover:not(:disabled) { background: #3b3a8f; }
-.ci-pin[data-kind="uncertain"] { background: var(--sim); color: var(--warn-text); box-shadow: 0 0 0 1px var(--warn-text), 0 1px 3px rgba(0,0,0,.3); }
+.ci-pin:hover:not(:disabled) { background: var(--accent-hover); }
+.ci-pin[data-kind="uncertain"] { background: var(--sim); color: #1f1500; box-shadow: 0 0 0 1px var(--warn-text), 0 1px 3px rgba(0,0,0,.3); }
 .ci-pin[aria-pressed="true"] { background: var(--red); color: #fff; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--red); z-index: 3; }
 .ci-pin:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ci-plan-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--bg-surface-2); color: var(--ci-sub); font-size: 13px; }
@@ -175,7 +176,7 @@
 .ci-label-flag { display: block; margin-top: 2px; font-size: 11px; color: var(--warn-text); }
 .ci-label-flag[data-kind="uncertain"] { color: var(--bad-text); }
 .ci-num { flex: none; display: inline-block; min-width: 22px; height: 22px; padding: 0 4px; box-sizing: border-box; border-radius: 11px; background: var(--ci-navy-d); color: #fff; font-size: 11px; font-weight: 700; line-height: 22px; text-align: center; }
-.ci-num[data-kind="uncertain"] { background: var(--sim); color: var(--warn-text); }
+.ci-num[data-kind="uncertain"] { background: var(--sim); color: #1f1500; }
 @media (max-width: 1100px) { .ci-plan { grid-template-columns: 1fr; } }
 
 /* ---- Occupancy intelligence (Phase 3A) ---- */
@@ -219,3 +220,6 @@
 .ei-bar { display: grid; grid-template-columns: 110px 1fr 120px; gap: 8px; align-items: center; font-size: 12px; }
 .ei-bar > span:nth-child(2) { height: 12px; background: var(--bg-sunken); border-radius: 6px; overflow: hidden; }
 .ei-bar > span:nth-child(2) > b { display: block; height: 100%; background: var(--sim); }
+
+/* Dark theme: tone down the OSM raster tiles only (markers, labels and controls stay untouched). */
+.leaflet-tile-pane { filter: var(--map-filter); }

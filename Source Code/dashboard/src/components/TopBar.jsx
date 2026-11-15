@@ -34,7 +34,7 @@ export default function TopBar({ title, crumb, showMenu, onMenu, tools, alerts, 
         )}
         <div className="topbar-heading">
           <span className="topbar-title">{title}</span>
-          {crumb && <><span className="topbar-sep" aria-hidden="true">/</span><span className="topbar-crumb">{crumb}</span></>}
+          {crumb && crumb !== title && <><span className="topbar-sep" aria-hidden="true">/</span><span className="topbar-crumb">{crumb}</span></>}
         </div>
       </div>
       <div className="topbar-right">
