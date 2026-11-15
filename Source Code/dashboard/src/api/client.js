@@ -450,6 +450,14 @@ export const api = {
   occupancyMyClasses: () => request("/api/occupancy/my-classes"),
   occupancyZone: (zoneId, hours = 3) => request(`/api/occupancy/zones/${zoneId}?hours=${hours}`),
   occupancyOverview: () => request("/api/occupancy/overview"),
+  // Adaptive occupancy intelligence (read-only fusion; see backend routers/occupancy_intel.py)
+  occIntelScenarios: () => request("/api/occupancy-intel/simulation/scenarios"),
+  occIntelScenario: (name) => request(`/api/occupancy-intel/simulation/scenarios/${encodeURIComponent(name)}`),
+  occIntelScenarioDecision: (name, t) =>
+    request(`/api/occupancy-intel/simulation/scenarios/${encodeURIComponent(name)}/decision?t=${t}`),
+  occIntelEvaluation: () => request("/api/occupancy-intel/simulation/evaluation"),
+  occIntelZone: (zoneId) => request(`/api/occupancy-intel/zones/${zoneId}`),
+  occIntelAdvice: (zoneId) => request(`/api/occupancy-intel/zones/${zoneId}/advice`),
   deviceFaults: (status) => request(`/api/device-faults${status ? `?status=${status}` : ""}`),
   deviceFaultAction: (id, action, body = {}) =>
     request(`/api/device-faults/${id}/${action}`, { method: "POST", body }),
