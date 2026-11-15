@@ -24,5 +24,21 @@ Import from `../ui` (or a deep path such as `../ui/StatusBadge`). All components
 | `NotificationItem` | `severity`, `title`, `detail`, `when`, `source`, `action` | |
 | `Icon` | `name`, `size`, `title` | Hand-drawn stroke icons |
 
-## Adoption status
-Used in the shell, Overview, notification bell, result badges in access-event tables (`CommandCenter`, `AccessEventsPage`, `LogsTable`). Legacy modals keep their own markup (`.aa-modal`, `.room-profile-card`) but now expose `role="dialog"`, `aria-modal` and a label. Migrating the remaining legacy tables, modals and cards to this library is listed as remaining work in the implementation report.
+## Focus hooks for legacy (non-portal) dialogs (`src/hooks`)
+| Hook | Use |
+|---|---|
+| `useDialogFocus()` | Returns a ref for the `role="dialog"` element (also give it `tabIndex={-1}`). Focus moves in on mount, Tab / Shift+Tab wrap inside the topmost dialog, focus returns to the opener on unmount. Yields to a portal `Modal` opened on top. |
+| `useEscapeKey(onClose, active)` | Escape closes; stack-aware, so with nested dialogs only the topmost closes. |
+
+New dialogs should use `Modal`, `SidePanel` or `ConfirmationDialog`; they include all of the above.
+
+## Adoption audit (measured on the current branch)
+| Pattern | Shared component | State |
+|---|---|---|
+| Status / result pills | `StatusBadge` | Migrated at ~30 sites (access-event tables, Command Center, Academic active/inactive, anomaly panels, Overview). 17 hand-written `.aa-status-pill` spans remain (they carry inline style or computed severity classes) and are restyled to look identical. `components/resultTone.js` maps backend result values to tones. |
+| Confirmation dialogs | `ConfirmationDialog` | `academic/ConfirmDialog` (8 call sites) now wraps it; props unchanged. |
+| Shell, Overview, bell | `Button`, `IconButton`, `Card`, `MetricCard`, `PageHeader`, `Tooltip`, `NotificationItem` | In use. |
+| Tables (20 hand-written `<table>` in 20 files) | `DataTable` | **Not migrated, deliberately.** Most carry row actions, inline editing or bespoke cells; `DataTable` adds sorting/pagination that would change behaviour. They are styled by `styles/legacy.css`. Candidates for a later, per-table migration: `LogsTable`, `AccessEventsPage`, `SensorPanel`, `HardwareHealthPanel`. |
+| Campus Intelligence `physical/ui.jsx` (`Card`, `Tabs`, `Icon`, `Chip`, `State`) | `Card`, `Tabs`, `Icon`, `StatusBadge`, `EmptyState` | Duplicate of the shared set but visually tuned for that workspace and used by ~12 files; left in place. |
+| Large legacy modals (RoomProfile, ZoneDetailModal, InvestigationPanel, ManageOrgModal, CourseAssignmentsModal, StaffProfile, DeleteCollegeModal, RoomIntelPanel) | `Modal` | Not migrated: they contain large stateful forms and bespoke layout. They now have dialog semantics, focus trap, focus restore and stack-aware Escape through the hooks above. |
+| Loading text (~17 ad-hoc "Loading…" paragraphs) | `LoadingSkeleton` | Not migrated; text is accessible and consistent enough. |

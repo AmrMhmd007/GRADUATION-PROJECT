@@ -56,3 +56,34 @@ Roles in the app: `admin`, `doctor`, `instructor` (see `models.py`).
 
 ## Widths
 - [ ] 1920, 1550, 1366, 1024, 768, 390 px on every module: no page-level horizontal scroll; tables scroll inside their card.
+
+---
+## Role verification guide (BLOCKED for automation: needs each account's own credentials)
+Do not share passwords with anyone; sign in yourself at `http://localhost:5173/`. Roles come from `models.User.role` (`admin`, `doctor`, `instructor`). Frontend gates (`pages/Dashboard.jsx`): `canOverride` = admin; `canRequestAccess` = doctor or instructor; `canControlRoom` = admin or doctor (server also requires a doctor to be assigned to the room, `security.require_room_control`; instructors never control rooms).
+
+### Admin (already exercised by automation; repeat the full checklist above)
+- Sees: sidebar (Overview, Command Center, Security, Smart Building, Campus Intelligence, Academic Administration), search, command palette, bell, account menu.
+- Direct URLs `#tab=home|command|critical|access|events|smart|academic|physical` all open.
+
+### Doctor
+1. Sign in. Expect: **no sidebar, no search, no command palette**; top bar with title "Smart Access Control", bell (alerts), theme toggle, account menu, sign out.
+2. Page shows "Today" (`StaffToday`), a door search box and door cards. Door card buttons: request access (not direct unlock), View history, open room.
+3. Open a room you are assigned to: Room Profile dialog opens (focus moves in, Tab stays inside, Escape closes, focus returns to the card). AC/light/plug toggles work for assigned rooms; for a room you are NOT assigned to the server must answer 403 "You aren't assigned to this room" and the UI must show the error, not change state.
+4. Typing an admin URL (`#tab=command`, `#tab=academic`, ...) must NOT show admin screens (non-admin view renders instead); API calls that need admin must be refused.
+5. Check dark and light, and widths 1366, 1024, 768, 390.
+
+### Instructor
+1. Same as doctor except: **no AC/light/plug control anywhere** (server returns 403 "Not allowed to control this room"); request-access works.
+2. Same admin-URL and theme/width checks.
+
+### Unauthorized and session
+- Let the token expire or sign out in another tab, then act: app must return to the login screen (existing `onUnauthorized`); no admin data left on screen.
+- A user with `must_change_password` is held on the password-change screen in both themes.
+
+Record result for each numbered line as PASS/FAIL with date and viewport.
+
+## Environment-dependent tests still to run by a person
+- Stop the backend (`Ctrl+C` the API) and reload: Overview shows Unavailable with reasons, alerts card shows Unavailable (not 0), module screens show their error text. Restart afterwards.
+- Real-hardware states (REAL energy, MIXED provenance, fresh readings) need real metering; none exists in this build, so the REAL/MIXED badges are only verified by code reading.
+- Screen reader (VoiceOver/NVDA) walkthrough.
+- Automated axe/Lighthouse run (no tooling is installed in the repo).
