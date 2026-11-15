@@ -1,4 +1,6 @@
-# UI overhaul: final implementation report
+# UI overhaul: implementation and verification report
+
+**Implementation: complete for the agreed scope. Verification: incomplete. Final acceptance: NOT GRANTED** until the Doctor and Instructor roles are verified by their account owners (see `UI_ROLE_VERIFICATION_PROCEDURES.md`). Implementation status and verification status are reported separately in section 13.
 
 Branch `feature/ui-enterprise-overhaul` (from f55476c). Local commits only; nothing pushed or merged; `main` untouched. Frontend only. `git diff f55476c..HEAD` over `Source Code/backend` and `Source Code/gateway` is empty; `src/api/client.js` and `AuthContext.jsx` are unchanged. No routes added (Reports, Settings, AI Copilot, Simulation Lab, Users & Roles do not exist).
 
@@ -18,12 +20,15 @@ See `UI_COMPONENTS.md` (adoption audit). Migrated: `academic/ConfirmDialog` (8 c
 Duplicate `<h1>` and heading; breadcrumb/arrow/Smart Building header contrast; Historical Plan pin contrast; map captions/attribution in dark; dark map tiles; Academic toolbar spreading; KPI orphan tile; unlabeled inputs; misleading result colours; Overview showing stale "0 alerts" and a wrong Energy reason when the network failed.
 
 ## 5. Responsive verification (method per width)
-| Width | Method | Result |
+The browser window could be resized to 1366 and 1920 px earlier in the session; in the final acceptance pass it stopped honouring resize requests (stuck at 1920 px), so narrower widths could only be tested in **same-origin iframes**. An iframe has its own viewport, so media queries and layout are real, but it is not a full browser-window test.
+| Width | Method | Tested |
 |---|---|---|
-| 1920 | Real browser window resized to 1920x1080 (viewport 1920x924) | All 8 tabs, both themes: no horizontal overflow; content capped at 1480 px and centered |
-| 1366 | Real window 1366x768 | All 8 tabs, both themes: no overflow, no top-bar/sidebar overlap; Smart Building screenshot reviewed |
-| 1024, 768, 390 | **Same-origin iframe** at that width (Chrome will not size the window below ~606 px); media queries apply but this is not a full-window test | 8 tabs: no overflow; 390 px drawer opens and moves focus in |
-Not checked at narrow widths: modal fit, map controls and tables' internal scrolling were not individually inspected.
+| 1920 | Real window (1920x924 viewport) | 8 tabs x 2 themes: no overflow; content capped at 1480 px |
+| 1366 | Real window | 8 tabs x 2 themes: no overflow or overlap; Smart Building screenshot reviewed |
+| 1024 | **iframe** (1024x768) | Interactive: top bar (6 controls, none clipped); Room Profile dialog (560 px wide, taller than viewport but its overlay scrolls, Close reachable); Staff Profile dialog fits; nested confirm dialog fits with buttons in view; Access Events table scrolls inside its wrapper (827 px table in a 718 px wrapper, no page overflow); Add Door form no overflow/clipping; map controls 5, all on screen, 32 px targets |
+| 768 | **iframe** (768x900) | Same checks pass; drawer button visible, drawer opens with focus inside, closes by backdrop and by Escape |
+| 390 | **iframe** (390x844) | Drawer, dialogs (358 px wide, nested confirm fits), table scroll contained, form OK. **Defect found and fixed:** Campus Twin map collapsed to 0 px wide at <=720 px (commit 5a4bd5c; the 2A.1 mobile grid rule pushed the map into a 0-width column). After the fix the map is 362 px wide, controls are on screen, panel collapse reveals the map. |
+Not tested at narrow widths: Academic modals other than Staff Profile, ZoneDetail/Investigation dialogs, touch gestures, real mobile devices, landscape.
 
 ## 6. Theme verification
 Scripted scan (bright surfaces in dark, contrast <3:1) across 8 tabs x 2 themes and the 9 Campus Intelligence tabs x 2 themes; toggle and reload persistence tested. Screenshots reviewed (dark and light unless noted): Overview, Command Center, Security (Main Doors light; Access Service dark; Access Events dark), Smart Building, Academic overview and Doctors/Courses (light), Campus Twin (both), Energy AI Live (dark), Energy AI Simulation (both), Occupancy AI (light). Not individually reviewed visually: Historical Plan after the last contrast change, Device Faults, Face ID, Rooms Grid, Occupancy, Academic modals visually (their behavior was tested), and several screens in the theme they were not shown in.
@@ -32,6 +37,8 @@ Scripted scan (bright surfaces in dark, contrast <3:1) across 8 tabs x 2 themes 
 - Real keystrokes: 22 consecutive Tab presses on the Overview traverse metrics, links, workspace tiles and the sidebar in DOM order; every stop shows a focus ring; Enter on the bell opens its panel (`aria-expanded` true), Escape closes it and focus stays on the bell.
 - Scripted scan across 8 tabs: accessible names, form labels, alt text, one `h1`, `main` landmark: clean after fixes.
 - Reduced motion: `prefers-reduced-motion` rule present in `tokens.css`; not exercised with the OS setting.
+- VoiceOver procedure: `UI_VOICEOVER_TEST_GUIDE.md` (not performed).
+- Visual review checklist with per-theme status: `UI_VISUAL_REVIEW_CHECKLIST.md`.
 - **Not done:** screen-reader testing (none used), automated axe/Lighthouse (no tooling in the repo), full keyboard-only pass of every module (tables, map controls, Academic forms), dropdown arrow-key and Tabs arrow-key behaviour were not exercised in the browser.
 
 ## 8. API error and empty states
@@ -46,7 +53,7 @@ Method: client-side fault injection (wrapping `window.fetch` in the page; backen
 | REAL, MIXED provenance | **Not observed**: no real metering exists in this build; badge logic verified only by code reading |
 
 ## 9. Role verification
-**BLOCKED / NOT VERIFIED.** Only the admin session was available, and automation must not type passwords. Doctor and instructor experiences are unverified. The exact steps, expected navigation and expected 403 behaviours are in `UI_OVERHAUL_MANUAL_TEST_CHECKLIST.md` (Role verification guide), based on `Dashboard.jsx` role gates and `security.py`.
+**BLOCKED / NOT VERIFIED.** Separate Doctor and Instructor procedures are in `UI_ROLE_VERIFICATION_PROCEDURES.md`. Only the admin session was available, and automation must not type passwords. Doctor and instructor experiences are unverified. The exact steps, expected navigation and expected 403 behaviours are in `UI_OVERHAUL_MANUAL_TEST_CHECKLIST.md` (Role verification guide), based on `Dashboard.jsx` role gates and `security.py`.
 
 ## 10. Lint, build, tests
 - `oxlint`: 15 warnings, 0 errors, identical to the baseline (checked after every change).
@@ -59,21 +66,33 @@ Method: client-side fault injection (wrapping `window.fetch` in the page; backen
 Legacy tables/modals keep custom markup; many inline styles remain; `Departments` cell text such as "Electronics and comm" is truncated by existing cell styling; background of legacy modals is not `inert`; narrow-width tables/modals/maps not inspected; no screen-reader or axe verification; doctor/instructor not verified.
 
 ## 12. Git
-Branch `feature/ui-enterprise-overhaul`. Commits: 623077c, 12c86be, b3cd6b1, 5919e44, 62859e2, eaded23, 682c854, cb7096d, 5a61449, ef9ebae (modal focus), 99c3494 (shared dialog/badges), bb474da (result tones, toolbar, honest states), plus the final docs commit.
+Branch `feature/ui-enterprise-overhaul`. Commits: 623077c, 12c86be, b3cd6b1, 5919e44, 62859e2, eaded23, 682c854, cb7096d, 5a61449, ef9ebae (modal focus), 99c3494 (shared dialog/badges), bb474da (result tones, toolbar, honest states), 5a4bd5c (Campus Twin map width fix at <=720 px), 3c0b292 (previous final report) and the final acceptance-docs commit.
 
 ## 13. Requirement classification
+### Implementation status
 | Requirement | Status |
 |---|---|
-| Modal focus trap, restore, nested Escape, dialog semantics | PASS (browser-tested; synthetic keys) |
-| Shared component adoption | PARTIAL (badges, confirm dialog; tables/modals intentionally not migrated) |
-| Responsive 1366 and 1920 (real window) | PASS |
-| Responsive 1024/768/390 | PARTIAL (iframe method, overflow only) |
-| Visual review of listed screens, both themes | PARTIAL (most reviewed; listed gaps in section 6) |
-| Keyboard walkthrough | PARTIAL |
-| Screen-reader verification | NOT IMPLEMENTED (not performed) |
-| Automated accessibility tool | BLOCKED (none installed) |
-| Error/empty/missing/simulated/stale states | PARTIAL (401, REAL, MIXED not exercised) |
-| Doctor and instructor verification | BLOCKED (credentials) |
-| Lint 15/0, build passes | PASS |
-| No backend/API/auth/permission changes | PASS |
-| Frontend tests | N/A (none exist) |
+| Design system, themes, shell, Overview | PASS (implemented) |
+| Module polish and legacy restyle | PASS (implemented) |
+| Modal focus trap / restore / nested Escape | PASS (implemented) |
+| Shared component adoption | PARTIAL (badges, confirm dialog, shell; tables and large modals intentionally unmigrated) |
+| Responsive layouts | PASS (implemented; one defect found and fixed in this pass) |
+| Reports, Settings, AI Copilot, Simulation Lab, Users & Roles | NOT IMPLEMENTED (routes do not exist; deliberately not invented) |
+
+### Verification status
+| Item | Status |
+|---|---|
+| Lint 15 warnings / 0 errors; build | PASS |
+| Backend/API/auth/permission unchanged | PASS (diff empty) |
+| 1366 and 1920 px, real window | PASS |
+| 1024 / 768 / 390 px interactive tests | PARTIAL (iframe method only; drawer, dialogs, nested dialog, tables, form, map controls tested) |
+| Keyboard (real keystrokes on Overview and bell; synthetic on dialogs) | PARTIAL |
+| Dark and Light visual review | PARTIAL (about 12 of ~35 screen/theme cells seen; list in `UI_VISUAL_REVIEW_CHECKLIST.md`) |
+| Error/empty/stale/SIMULATED states | PARTIAL (401, REAL, MIXED unexercised) |
+| Doctor role | BLOCKED (credentials) |
+| Instructor role | BLOCKED (credentials) |
+| VoiceOver / any screen reader | BLOCKED (not performed; guide written) |
+| Automated axe/Lighthouse | BLOCKED (no tooling installed) |
+| Frontend automated tests | N/A (none exist) |
+
+**Acceptance decision: NOT ACCEPTED YET.** Required to accept: Doctor and Instructor procedures passed; the TO REVIEW rows of the visual checklist inspected; a VoiceOver pass (recommended).

@@ -87,3 +87,6 @@ Record result for each numbered line as PASS/FAIL with date and viewport.
 - Real-hardware states (REAL energy, MIXED provenance, fresh readings) need real metering; none exists in this build, so the REAL/MIXED badges are only verified by code reading.
 - Screen reader (VoiceOver/NVDA) walkthrough.
 - Automated axe/Lighthouse run (no tooling is installed in the repo).
+
+## Related guides
+`UI_ROLE_VERIFICATION_PROCEDURES.md` (Doctor and Instructor, separate), `UI_VOICEOVER_TEST_GUIDE.md`, `UI_VISUAL_REVIEW_CHECKLIST.md`.
