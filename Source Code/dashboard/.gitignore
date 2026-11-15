@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Official AIU master-plan page image: local only, redistribution rights not confirmed
+public/master-plan/

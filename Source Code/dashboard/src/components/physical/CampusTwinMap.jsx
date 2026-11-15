@@ -11,6 +11,13 @@ const SAT_ATTR = import.meta.env.VITE_SATELLITE_ATTRIBUTION || "";
 const CLEAN_URL = import.meta.env.VITE_CLEAN_TILE_URL || "";
 const CLEAN_ATTR = import.meta.env.VITE_CLEAN_ATTRIBUTION || "";
 const HOME_ZOOM = 16;
+// Development / evaluation basemap: OpenStreetMap standard raster tiles, using the
+// URL the OSMF tile policy requires (no a/b/c subdomains). It is a street map,
+// NOT satellite imagery. Set VITE_DISABLE_OSM=true to turn it off (production).
+const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+const OSM_ON = import.meta.env.VITE_DISABLE_OSM !== "true";
+const DEFAULT_BASE = CLEAN_URL ? "clean" : OSM_ON ? "osm" : "none";
 
 const EMPTY = [];
 
@@ -22,7 +29,11 @@ export default function CampusTwinMap({ campus, onOpenProfile }) {
   const [layersOpen, setLayersOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedKey, setSelectedKey] = useState(null);
-  const [base, setBase] = useState(CLEAN_URL ? "clean" : "none");
+  const [base, setBase] = useState(DEFAULT_BASE);
+  const [tiles, setTiles] = useState({ status: "idle", loaded: 0, failed: 0 }); // idle | loading | ok | error
+  const [retry, setRetry] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+  const rootRef = useRef(null);
   const [showFootprints, setShowFootprints] = useState(true);
   const [showRef, setShowRef] = useState(true);
 
@@ -51,20 +62,52 @@ export default function CampusTwinMap({ campus, onOpenProfile }) {
     return () => { map.remove(); mapRef.current = null; layers.current = {}; };
   }, [ref]);
 
-  // The container resizes when the side panels open or close.
+  // Keep Leaflet's size in step with its container: panels opening, tabs
+  // becoming visible, window resizes and fullscreen all change it.
   useEffect(() => {
-    const t = setTimeout(() => mapRef.current?.invalidateSize(), 250);
+    const node = el.current;
+    const sync = () => mapRef.current?.invalidateSize({ pan: false });
+    const t = setTimeout(sync, 0);
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined" && node) { ro = new ResizeObserver(sync); ro.observe(node); }
+    window.addEventListener("resize", sync);
+    return () => { clearTimeout(t); ro?.disconnect(); window.removeEventListener("resize", sync); };
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => mapRef.current?.invalidateSize({ pan: false }), 250);
     return () => clearTimeout(t);
-  }, [leftOpen, selectedKey]);
+  }, [leftOpen, selectedKey, fullscreen]);
+  useEffect(() => {
+    const onFs = () => setFullscreen(document.fullscreenElement === rootRef.current);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else rootRef.current?.requestFullscreen?.();
+  };
 
+  // Basemap. Only OSM (development) or a deployer-configured licensed provider is
+  // ever requested; tile load and failure are tracked so a failure is shown, not hidden.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map) return undefined;
     layers.current.base?.remove();
     layers.current.base = null;
-    const cfg = base === "satellite" ? [SAT_URL, SAT_ATTR] : base === "clean" ? [CLEAN_URL, CLEAN_ATTR] : null;
-    if (cfg && cfg[0]) layers.current.base = L.tileLayer(cfg[0], { attribution: cfg[1], maxZoom: 20 }).addTo(map);
-  }, [base]);
+    const cfg = base === "osm" ? [OSM_URL, OSM_ATTR, 19] : base === "satellite" ? [SAT_URL, SAT_ATTR, 20] : base === "clean" ? [CLEAN_URL, CLEAN_ATTR, 20] : null;
+    if (!cfg || !cfg[0]) { Promise.resolve().then(() => setTiles({ status: "idle", loaded: 0, failed: 0 })); return undefined; }
+    let loaded = 0, failed = 0, live = true;
+    const sync = (status) => live && setTiles({ status, loaded, failed });
+    const layer = L.tileLayer(cfg[0], { attribution: cfg[1], maxNativeZoom: cfg[2], maxZoom: 20 });
+    layer.on("loading", () => sync("loading"));
+    layer.on("tileload", () => { loaded += 1; });
+    layer.on("tileerror", () => { failed += 1; });
+    layer.on("load", () => sync(loaded === 0 && failed > 0 ? "error" : "ok"));
+    layer.addTo(map);
+    layers.current.base = layer;
+    Promise.resolve().then(() => sync("loading"));
+    return () => { live = false; layer.off(); };
+  }, [base, retry]);
 
   // Verified polygons only; if none exist nothing is drawn.
   useEffect(() => {
@@ -95,7 +138,7 @@ export default function CampusTwinMap({ campus, onOpenProfile }) {
     if (!showRef) return;
     const ring = L.circleMarker([ref.lat, ref.lng], { radius: 22, color: "#b7791f", weight: 1.5, dashArray: "4 4", fillColor: "#f2c14e", fillOpacity: 0.1, interactive: false });
     const dot = L.circleMarker([ref.lat, ref.lng], { radius: 6, color: "#fff", weight: 2, fillColor: "#b7791f", fillOpacity: 1 })
-      .bindTooltip("Approximate campus reference · accuracy unknown", { className: "ci-tip", direction: "top", offset: [0, -6] });
+      .bindTooltip("Approximate campus reference", { className: "ci-tip", direction: "right", offset: [10, 0], permanent: true });
     layers.current.ref = L.layerGroup([ring, dot]).addTo(map);
   }, [ref, showRef]);
 
@@ -108,7 +151,7 @@ export default function CampusTwinMap({ campus, onOpenProfile }) {
 
   return (
     <div className="ci-root">
-      <div className="ci-twin" data-left={leftOpen} data-right={!!selected}>
+      <div ref={rootRef} className="ci-twin" data-left={leftOpen} data-right={!!selected} data-fullscreen={fullscreen}>
         <aside className="ci-side" aria-label="Buildings">
           <div className="ci-side-head">
             <h3>Buildings</h3>
@@ -155,16 +198,20 @@ export default function CampusTwinMap({ campus, onOpenProfile }) {
               <button type="button" className="ci-icon-btn" onClick={home} aria-label="Fit to campus reference point" title="Back to reference point"><Icon name="fit" /></button>
             </div>
             <div className="ci-tools-group">
+              <button type="button" className="ci-icon-btn" onClick={toggleFullscreen} aria-pressed={fullscreen} disabled={typeof document !== "undefined" && document.fullscreenEnabled === false}
+                aria-label={fullscreen ? "Exit full screen" : "Full screen"} title={fullscreen ? "Exit full screen" : "Full screen"}><Icon name="expand" /></button>
               <button type="button" className="ci-icon-btn" onClick={() => setLayersOpen((o) => !o)} aria-expanded={layersOpen} aria-label="Layers and legend" title="Layers"><Icon name="layers" /></button>
             </div>
             {layersOpen && (
               <div className="ci-pop" role="group" aria-label="Layers">
                 <h4>Basemap</h4>
-                <label><input type="radio" name="base" checked={base === "none"} onChange={() => setBase("none")} /> Plain grid</label>
-                <label data-disabled={!CLEAN_URL}><input type="radio" name="base" disabled={!CLEAN_URL} checked={base === "clean"} onChange={() => setBase("clean")} /> Clean map</label>
+                <label data-disabled={!OSM_ON}><input type="radio" name="base" disabled={!OSM_ON} checked={base === "osm"} onChange={() => setBase("osm")} /> OpenStreetMap (development)</label>
+                <span className="ci-meta">{OSM_ON ? "Street map for development and evaluation. Not satellite imagery." : "Disabled by VITE_DISABLE_OSM"}</span>
+                <label data-disabled={!CLEAN_URL}><input type="radio" name="base" disabled={!CLEAN_URL} checked={base === "clean"} onChange={() => setBase("clean")} /> Clean map (licensed)</label>
                 {!CLEAN_URL && <span className="ci-meta">No licensed provider configured</span>}
-                <label data-disabled={!SAT_URL}><input type="radio" name="base" disabled={!SAT_URL} checked={base === "satellite"} onChange={() => setBase("satellite")} /> Satellite</label>
+                <label data-disabled={!SAT_URL}><input type="radio" name="base" disabled={!SAT_URL} checked={base === "satellite"} onChange={() => setBase("satellite")} /> Satellite (licensed)</label>
                 {!SAT_URL && <span className="ci-meta">No licensed provider configured</span>}
+                <label><input type="radio" name="base" checked={base === "none"} onChange={() => setBase("none")} /> Plain grid (no tiles)</label>
                 <h4>Overlays</h4>
                 <label><input type="checkbox" checked={showFootprints} onChange={(e) => setShowFootprints(e.target.checked)} /> Verified footprints ({footprints.length})</label>
                 <label><input type="checkbox" checked={showRef} onChange={(e) => setShowRef(e.target.checked)} /> Approximate reference</label>
@@ -173,13 +220,32 @@ export default function CampusTwinMap({ campus, onOpenProfile }) {
                   <span><i className="ci-sw a" />Approximate point (ring is not to scale)</span>
                   <span><i className="ci-sw u" />Unmapped: listed, not drawn</span>
                 </div>
+                {base === "osm" && <a className="ci-meta" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Report a map issue</a>}
               </div>
             )}
           </div>
+          {tiles.status === "loading" && (
+            <div className="ci-float ci-tile-chip" role="status"><span className="ci-spin" aria-hidden="true" />Loading map tiles&hellip;</div>
+          )}
+          {tiles.status === "ok" && tiles.failed > 0 && (
+            <div className="ci-float ci-tile-chip" data-tone="warn" role="status">{tiles.failed} map tile{tiles.failed === 1 ? "" : "s"} failed to load</div>
+          )}
+          {tiles.status === "error" && (
+            <div className="ci-float ci-tile-error" role="alert">
+              <h4><Icon name="info" size={16} />Map tiles could not be loaded</h4>
+              <p>No tile arrived from the basemap provider ({tiles.failed} failed). The usual causes are being offline, a firewall or content blocker, or the provider refusing the request.</p>
+              <p className="ci-meta">The campus reference point and all building data are unaffected; no map data was invented to fill the space.</p>
+              <div className="ci-tile-actions">
+                <button type="button" className="ci-btn" onClick={() => setRetry((n) => n + 1)}>Retry</button>
+                <button type="button" className="ci-btn ghost" onClick={() => setBase("none")}>Use plain grid</button>
+              </div>
+            </div>
+          )}
+          <div className="ci-float ci-caption">Approximate reference only &middot; not a verified campus boundary</div>
           {base === "none" && (
             <div className="ci-float ci-empty-map" role="status">
-              <h4><Icon name="map" size={16} />No basemap configured</h4>
-              <p>Satellite and clean basemaps need a licensed tile provider; none is bundled. Set <code>VITE_SATELLITE_TILE_URL</code> or <code>VITE_CLEAN_TILE_URL</code> with its attribution in <code>dashboard/.env</code>.</p>
+              <h4><Icon name="map" size={16} />Plain grid: no basemap tiles</h4>
+              <p>Choose OpenStreetMap in Layers for a street map. Satellite and clean basemaps need a licensed provider: set <code>VITE_SATELLITE_TILE_URL</code> or <code>VITE_CLEAN_TILE_URL</code> with its attribution in <code>dashboard/.env</code>.</p>
               <p>{footprints.length === 0 ? `No verified building outlines exist yet: ${unmapped} building${unmapped === 1 ? " is" : "s are"} unmapped. Only the approximate campus reference is shown.` : `${footprints.length} verified footprint(s) shown.`}</p>
               <span className="ci-meta">Sources on file: {dataset}. Details in Documents/CAMPUS_GEOGRAPHY.md.</span>
             </div>
