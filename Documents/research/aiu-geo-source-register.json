@@ -1,0 +1,172 @@
+{
+ "register_version": "2026-11-15",
+ "phase": "2B.0",
+ "note": "Research register. Not production data. Nothing here is geometry.",
+ "sources": [
+  {
+   "id": "unirank-location",
+   "title": "uniRank location page (existing, Phase 2A)",
+   "url": "https://www.unirank.org/eg/uni/al-alamein-international-university/map/",
+   "access": "retrieved earlier",
+   "kind": "third-party directory",
+   "date": null,
+   "reliability": "LOW",
+   "provides": "Map embed centre 30.8116875, 28.9298125 (Plus Code RW8J+JWW). A point only.",
+   "limits": "Third party; embeds Google Maps; method of choosing the centre unknown; not a boundary or centroid."
+  },
+  {
+   "id": "wikipedia-aiu",
+   "title": "Wikipedia: Alamein International University",
+   "url": "https://en.wikipedia.org/wiki/Alamein_International_University",
+   "access": "retrieved 2026-11-15",
+   "kind": "secondary encyclopedia",
+   "date": "page date unknown; cites sources retrieved 2025-12-13",
+   "reliability": "LOW",
+   "provides": "Approx. 150 acres; facility list (central library, outdoor theatre, sports and entertainment area, university hospital, dentistry hospital, administration building, 10 faculty buildings, 4 accommodation towers, 9 residential buildings outside the campus); faculty list. A search-result mirror quoted infobox coordinates about 30.81639 N, 28.93222 E; the live page fetched here showed no coordinates.",
+   "limits": "Unreviewed, editable, no stated survey basis. The coordinates were not seen on the live page and are not used."
+  },
+  {
+   "id": "aiu-campus-maps",
+   "title": "AIU Campus Maps",
+   "url": "https://aiu.edu.eg/campus-maps/",
+   "access": "BLOCKED: fetch refused (robots.txt unreachable/disallowed). No workaround attempted.",
+   "kind": "official website",
+   "date": null,
+   "reliability": "n/a",
+   "provides": "Unknown. Needs manual review by a person in a browser.",
+   "limits": "Not retrieved."
+  },
+  {
+   "id": "aiu-contact",
+   "title": "AIU Contact us",
+   "url": "https://aiu.edu.eg/contact-us/",
+   "access": "BLOCKED: same refusal",
+   "kind": "official website",
+   "date": null,
+   "reliability": "n/a",
+   "provides": "Unknown (likely address and contact route for requesting GIS/CAD material).",
+   "limits": "Not retrieved."
+  },
+  {
+   "id": "aiu-faculties-pdf-2020",
+   "title": "Faculties & Scientific Departments, Vol. 2 (AIU)",
+   "url": "https://aiu.edu.eg/wp-content/uploads/2023/05/Faculties-ScientificDepartments.pdf",
+   "access": "local copy supplied by the project owner (sha256 a76f0900...22cc); not re-fetched",
+   "kind": "official publication, historical master plan",
+   "date": "2020-10",
+   "reliability": "MEDIUM for names and layout, NONE for geography",
+   "provides": "23 master-plan labels; page headings (Administration Building, Conference Hall, Library, University Hospital, Student Entertainment); an unlabelled aerial rendering (printed p.4).",
+   "limits": "No scale bar, no north arrow, planned facilities; not surveyed."
+  },
+  {
+   "id": "aiu-news-site",
+   "title": "AIU news pages (search-result snippets only)",
+   "url": "https://aiu.edu.eg/category/news/",
+   "access": "pages not fetched (robots); only search snippets were read",
+   "kind": "official website news",
+   "date": "2026 items (exact dates not read)",
+   "reliability": "MEDIUM for existence statements, as snippets only",
+   "provides": "Snippets: a meeting with the New Alamein City Authority reviewing construction progress of academic buildings, student service facilities and infrastructure (Feb 2026); a field trip to infrastructure networks of the buildings and services of the campus, mentioning a services building and student accommodation buildings under construction; a visit to buildings allocated for student accommodation.",
+   "limits": "Snippets, not read in full. No coordinates. Not evidence of any building footprint."
+  },
+  {
+   "id": "emco-profile-2025",
+   "title": "EMCO Company Profile, September 2025 (existing)",
+   "url": "https://emcoegypt.com/wp-content/uploads/2025/09/EMCO-Company-Profile-2025-Sept.pdf",
+   "access": "retrieved earlier",
+   "kind": "contractor brochure",
+   "date": "2025-09",
+   "reliability": "LOW-MEDIUM for the name",
+   "provides": "'Alamein University - Service Building B16' (HVAC, fire-fighting).",
+   "limits": "No location or drawing."
+  },
+  {
+   "id": "redcon-project",
+   "title": "REDCON project page: Alamein International University",
+   "url": "https://redconcon.com/project/alamein-university/",
+   "access": "retrieved 2026-11-15",
+   "kind": "contractor project page",
+   "date": "site copyright 2023; listed as on-going",
+   "reliability": "LOW-MEDIUM",
+   "provides": "Client NUCA; BUA 263,020 m2; scope: construction and finishes (Arch and MEP) for 4 educational buildings and 2 housing buildings. Location only 'North Coast, Egypt'.",
+   "limits": "One contractor's package, not the whole campus; no coordinates; building identities not given."
+  },
+  {
+   "id": "architizer-master-plan",
+   "title": "Architizer: Alamein University Master Plan",
+   "url": "https://architizer.com/projects/alamein-university-master-plan",
+   "access": "retrieved 2026-11-15",
+   "kind": "architecture portfolio entry",
+   "date": null,
+   "reliability": "LOW",
+   "provides": "30-year master plan, about 15,000 students, courtyards and quads. Names no designer in the retrieved text.",
+   "limits": "Identity with AIU not confirmed; no drawing or coordinates."
+  },
+  {
+   "id": "investgate-criteria-2023",
+   "title": "Invest-Gate: Criteria Design Group completes Al-Alamein University's designs",
+   "url": "https://invest-gate.me/news/criteria-design-group-completes-al-alamein-university/",
+   "access": "retrieved 2026-11-15",
+   "kind": "trade news",
+   "date": "2023-01-23",
+   "reliability": "LOW",
+   "provides": "'Egyptian University in Al-Alamein': 50 acres, 10 colleges each ground plus three floors, with Kayan Human Development.",
+   "limits": "Not named as AIU. Its 50 acres conflicts with Wikipedia's 150 acres. May be another project; unresolved."
+  },
+  {
+   "id": "osm-wiki-esri",
+   "title": "OpenStreetMap Wiki: Esri",
+   "url": "https://wiki.openstreetmap.org/wiki/Esri",
+   "access": "retrieved 2026-11-15",
+   "kind": "community wiki quoting Esri terms",
+   "date": "edited 2025-02-13",
+   "reliability": "MEDIUM (quotes the ArcGIS item terms)",
+   "provides": "Esri grants the right to trace features from World Imagery and validate edits for vector data; other uses stay under Esri's Terms of Use; free app use needs a developer account, no revenue, under 1M tiles/month, Esri and provider attribution; Wayback gives capture date and resolution on click.",
+   "limits": "Wiki paraphrase; the live ArcGIS item terms govern."
+  },
+  {
+   "id": "osm-aiu-element",
+   "title": "OpenStreetMap element for AIU",
+   "url": "https://www.openstreetmap.org/",
+   "access": "BLOCKED: Nominatim and the OSM API refused automated fetch (robots). A web search did not confirm any AIU element.",
+   "kind": "open map database (ODbL)",
+   "date": null,
+   "reliability": "n/a",
+   "provides": "Unknown whether a campus polygon or building footprints exist.",
+   "limits": "A person must look in a browser and record element IDs and versions."
+  },
+  {
+   "id": "sentinel-2",
+   "title": "Copernicus Sentinel-2 (ESA)",
+   "url": "https://dataspace.copernicus.eu/explore-data/data-collections/sentinel-data/sentinel-2",
+   "access": "web search only",
+   "kind": "public satellite programme",
+   "date": "continuous acquisitions",
+   "reliability": "HIGH for dated imagery",
+   "provides": "Free, open data; four 10 m bands.",
+   "limits": "10 m pixels are too coarse to outline buildings."
+  },
+  {
+   "id": "overture-buildings",
+   "title": "Overture Maps buildings theme",
+   "url": "https://docs.overturemaps.org/guides/buildings",
+   "access": "web search only",
+   "kind": "open derived dataset",
+   "date": null,
+   "reliability": "LOW-MEDIUM as candidate footprints",
+   "provides": "Global buildings from OSM plus ML sources (Microsoft, Google Open Buildings); ODbL.",
+   "limits": "Coverage and quality at AIU not checked; ML footprints are lower precision."
+  },
+  {
+   "id": "google-maps-terms",
+   "title": "Google Maps Platform terms (via search summaries)",
+   "url": "https://cloud.google.com/maps-platform/terms",
+   "access": "web search only",
+   "kind": "commercial terms",
+   "date": null,
+   "reliability": "n/a",
+   "provides": "Restrictions on copying, derivative works, caching and storing content.",
+   "limits": "Current wording on tracing not confirmed. Do not trace from Google imagery."
+  }
+ ]
+}
