@@ -15,3 +15,5 @@ export function fmtDateTime(iso) {
   return d ? d.toLocaleString() : "—";
 }
 
+
+export const fmt = (n, d = 0) => (n == null ? undefined : Number(n).toLocaleString(undefined, { maximumFractionDigits: d }));

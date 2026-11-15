@@ -73,3 +73,5 @@ export function summariseLive(campusMap, backendName) {
     occupancy: reporting.length ? reporting.reduce((s, r) => s + r.occupancy, 0) : null, health,
   };
 }
+
+export const sourceTitle = (id) => SOURCES.find((s) => s.id === id)?.title || id;

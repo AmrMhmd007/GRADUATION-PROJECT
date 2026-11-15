@@ -1,26 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { api } from "../../api/client";
-import { SOURCES, buildBuildingIndex, drawableFootprints, referencePoint, summariseLive } from "./campusGeo";
+import BuildingSummary from "./BuildingSummary";
+import { SOURCES, buildBuildingIndex, drawableFootprints, referencePoint, sourceTitle } from "./campusGeo";
+import { Chip, Icon, KV, MappingChip, State } from "./ui";
 
-// Basemaps are optional and licensed by the deployer, never bundled. With
-// neither configured the map shows a plain dark canvas.
+// Licensed basemaps are configured by the deployer; none is bundled.
 const SAT_URL = import.meta.env.VITE_SATELLITE_TILE_URL || "";
 const SAT_ATTR = import.meta.env.VITE_SATELLITE_ATTRIBUTION || "";
 const CLEAN_URL = import.meta.env.VITE_CLEAN_TILE_URL || "";
 const CLEAN_ATTR = import.meta.env.VITE_CLEAN_ATTRIBUTION || "";
+const HOME_ZOOM = 16;
 
-const STATUS_LABEL = { VERIFIED: "Verified", APPROXIMATE: "Approximate", UNMAPPED: "Unmapped" };
+const EMPTY = [];
 
-export default function CampusTwinMap() {
+export default function CampusTwinMap({ campus, onOpenProfile }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const layers = useRef({});
-  const [buildings, setBuildings] = useState(null);
-  const [campusMap, setCampusMap] = useState(null);
-  const [liveErr, setLiveErr] = useState(null);
-  const [err, setErr] = useState(null);
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [layersOpen, setLayersOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedKey, setSelectedKey] = useState(null);
   const [base, setBase] = useState(CLEAN_URL ? "clean" : "none");
@@ -29,162 +28,192 @@ export default function CampusTwinMap() {
 
   const footprints = useMemo(() => drawableFootprints(), []);
   const ref = useMemo(() => referencePoint(), []);
-  const rows = useMemo(() => buildBuildingIndex(buildings), [buildings]);
+  const backend = campus.buildings?.ok ? campus.buildings.v : EMPTY;
+  const rows = useMemo(() => buildBuildingIndex(backend), [backend]);
   const selected = rows.find((r) => r.key === selectedKey) || null;
-  const matches = rows.filter((r) => r.name.toLowerCase().includes(query.trim().toLowerCase()));
-  const live = selected?.backendName ? summariseLive(campusMap, selected.backendName) : null;
+  const q = query.trim().toLowerCase();
+  const matches = rows.filter((r) => r.name.toLowerCase().includes(q));
+  const groups = [
+    { id: "mapped", title: "Mapped", items: matches.filter((r) => r.mapped) },
+    { id: "approx", title: "Approximate location", items: matches.filter((r) => !r.mapped && r.status === "APPROXIMATE") },
+    { id: "unmapped", title: "Unmapped", items: matches.filter((r) => !r.mapped && r.status !== "APPROXIMATE") },
+  ].filter((g) => g.items.length);
+  const unmapped = rows.filter((r) => !r.mapped).length;
 
+  // Map is created once.
   useEffect(() => {
-    let alive = true;
-    api.listBuildings().then((b) => alive && setBuildings(b)).catch((e) => alive && (setErr(e.message), setBuildings([])));
-    api.campusMap().then((m) => alive && setCampusMap(m)).catch((e) => alive && setLiveErr(e.message));
-    return () => { alive = false; };
-  }, []);
-
-  // Create the map once.
-  useEffect(() => {
-    const center = ref ? [ref.lat, ref.lng] : [30.8116875, 28.9298125];
-    const map = L.map(el.current, { center, zoom: 16, minZoom: 3, maxZoom: 20, zoomControl: true, attributionControl: true, preferCanvas: true });
+    const map = L.map(el.current, {
+      center: ref ? [ref.lat, ref.lng] : [30.8116875, 28.9298125], zoom: HOME_ZOOM, minZoom: 3, maxZoom: 20,
+      zoomControl: false, preferCanvas: true,
+    });
     map.attributionControl.setPrefix("Leaflet");
     mapRef.current = map;
     return () => { map.remove(); mapRef.current = null; layers.current = {}; };
   }, [ref]);
 
-  // Basemap: only a configured, licensed provider is ever loaded.
+  // The container resizes when the side panels open or close.
+  useEffect(() => {
+    const t = setTimeout(() => mapRef.current?.invalidateSize(), 250);
+    return () => clearTimeout(t);
+  }, [leftOpen, selectedKey]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     layers.current.base?.remove();
     layers.current.base = null;
     const cfg = base === "satellite" ? [SAT_URL, SAT_ATTR] : base === "clean" ? [CLEAN_URL, CLEAN_ATTR] : null;
-    if (cfg && cfg[0]) {
-      layers.current.base = L.tileLayer(cfg[0], { attribution: cfg[1], maxZoom: 20 }).addTo(map);
-    }
+    if (cfg && cfg[0]) layers.current.base = L.tileLayer(cfg[0], { attribution: cfg[1], maxZoom: 20 }).addTo(map);
   }, [base]);
 
-  // Footprint overlay (VERIFIED polygons only) and selection highlight.
+  // Verified polygons only; if none exist nothing is drawn.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     layers.current.fp?.remove();
     layers.current.fp = null;
     if (!showFootprints || footprints.length === 0) return;
-    const group = L.geoJSON(footprints, {
+    layers.current.fp = L.geoJSON(footprints, {
       style: (f) => {
         const sel = selected?.feature?.id === f.id;
-        return { color: sel ? "#ffffff" : "#8fa8ff", weight: sel ? 3 : 1.5, fillColor: sel ? "#a81a1f" : "#4c5cc4", fillOpacity: sel ? 0.55 : 0.3 };
+        return { color: sel ? "#a81a1f" : "#27408f", weight: sel ? 3 : 1.5, fillColor: sel ? "#a81a1f" : "#4c6fd0", fillOpacity: sel ? 0.35 : 0.25 };
       },
       onEachFeature: (f, layer) => {
-        layer.bindTooltip(f.properties.name, { sticky: true, className: "twin-tip" });
+        layer.bindTooltip(f.properties.name, { sticky: true, className: "ci-tip" });
         layer.on("click", () => setSelectedKey(rows.find((r) => r.feature?.id === f.id)?.key ?? f.id));
       },
     }).addTo(map);
-    layers.current.fp = group;
   }, [footprints, showFootprints, selected, rows]);
 
-  // Campus reference marker (approximate, clearly styled as such).
+  // Approximate reference point. The ring is a fixed pixel size: it signals
+  // "accuracy unknown" and is NOT a distance on the ground.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ref) return;
     layers.current.ref?.remove();
     layers.current.ref = null;
     if (!showRef) return;
-    layers.current.ref = L.circleMarker([ref.lat, ref.lng], { radius: 7, color: "#f2c14e", weight: 2, dashArray: "3 3", fillOpacity: 0.15 })
-      .bindTooltip("Approximate campus reference (not surveyed)", { className: "twin-tip" })
-      .addTo(map);
+    const ring = L.circleMarker([ref.lat, ref.lng], { radius: 22, color: "#b7791f", weight: 1.5, dashArray: "4 4", fillColor: "#f2c14e", fillOpacity: 0.1, interactive: false });
+    const dot = L.circleMarker([ref.lat, ref.lng], { radius: 6, color: "#fff", weight: 2, fillColor: "#b7791f", fillOpacity: 1 })
+      .bindTooltip("Approximate campus reference · accuracy unknown", { className: "ci-tip", direction: "top", offset: [0, -6] });
+    layers.current.ref = L.layerGroup([ring, dot]).addTo(map);
   }, [ref, showRef]);
 
   const choose = (row) => {
     setSelectedKey(row.key);
-    if (row.mapped && mapRef.current) {
-      mapRef.current.flyToBounds(L.geoJSON(row.feature).getBounds(), { maxZoom: 19, duration: 0.6 });
-    }
+    if (row.mapped && mapRef.current) mapRef.current.flyToBounds(L.geoJSON(row.feature).getBounds(), { maxZoom: 19, duration: 0.5 });
   };
-
-  const unmappedCount = rows.filter((r) => !r.mapped).length;
-  const satOn = !!SAT_URL;
+  const home = () => ref && mapRef.current?.flyTo([ref.lat, ref.lng], HOME_ZOOM, { duration: 0.5 });
+  const dataset = SOURCES.length;
 
   return (
-    <div className="twin">
-      <aside className="twin-side" aria-label="Buildings">
-        <input
-          type="search" className="twin-search" placeholder="Search buildings…" value={query}
-          onChange={(e) => setQuery(e.target.value)} aria-label="Search buildings by name"
-        />
-        <div className="twin-count">{rows.length} building{rows.length === 1 ? "" : "s"} · {unmappedCount} unmapped</div>
-        <ul className="twin-list">
-          {matches.map((r) => (
-            <li key={r.key}>
-              <button type="button" className={r.key === selectedKey ? "twin-row active" : "twin-row"} onClick={() => choose(r)}>
-                <span>{r.name}</span>
-                <span className={`twin-badge ${r.status.toLowerCase()}`}>{r.mapped ? "Mapped" : STATUS_LABEL[r.status] === "Approximate" ? "Approximate" : "Unmapped"}</span>
-              </button>
-            </li>
-          ))}
-          {matches.length === 0 && <li className="twin-empty">No building matches “{query}”.</li>}
-        </ul>
-        {err && <div className="twin-note">Backend buildings unavailable: {err}</div>}
-      </aside>
+    <div className="ci-root">
+      <div className="ci-twin" data-left={leftOpen} data-right={!!selected}>
+        <aside className="ci-side" aria-label="Buildings">
+          <div className="ci-side-head">
+            <h3>Buildings</h3>
+            <button type="button" className="ci-icon-btn" onClick={() => setLeftOpen(false)} aria-label="Collapse building list" title="Collapse"><Icon name="panel" /></button>
+          </div>
+          <div className="ci-search">
+            <Icon name="search" size={15} />
+            <input type="search" placeholder="Search buildings…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search buildings by name" />
+          </div>
+          <div className="ci-side-body">
+            <p className="ci-meta" style={{ margin: "0 6px 4px" }}>{rows.length} building{rows.length === 1 ? "" : "s"} · {unmapped} unmapped. No verified category data exists, so records are grouped by mapping status.</p>
+            {campus.buildings && !campus.buildings.ok && <State kind="unavailable" compact title="Backend buildings unavailable">{campus.buildings.error}</State>}
+            {groups.map((g) => (
+              <div key={g.id}>
+                <div className="ci-group-title"><span>{g.title}</span><span>{g.items.length}</span></div>
+                {g.items.map((r) => {
+                  const p = r.feature?.properties;
+                  return (
+                    <button key={r.key} type="button" className="ci-row" aria-pressed={r.key === selectedKey} onClick={() => choose(r)}>
+                      <span className="ci-row-top"><span className="ci-row-name">{r.name}</span><MappingChip status={r.status} mapped={r.mapped} /></span>
+                      <span className="ci-row-sub">
+                        {p ? `${(p.source_ids || []).map(sourceTitle).join(", ") || "no source"} · confidence ${p.confidence}` : "Backend record only · no map data"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+            {groups.length === 0 && <State kind="empty" compact title={q ? `No building matches “${query}”` : "No buildings"}>{q ? "Try a different name." : "Add buildings in Smart Building or the door form."}</State>}
+          </div>
+        </aside>
 
-      <div className="twin-stage">
-        <div ref={el} className="twin-map" role="application" aria-label="Campus map" />
-        {footprints.length === 0 && (
-          <div className="twin-banner" role="status">
-            No verified building outlines yet. The map shows only an approximate campus reference point; buildings are listed as unmapped until outlines are verified from an official source.
+        <div className="ci-stage">
+          <div ref={el} className="ci-map" role="application" aria-label="Campus map" />
+          {!leftOpen && (
+            <div className="ci-float ci-reopen">
+              <button type="button" className="ci-icon-btn" onClick={() => setLeftOpen(true)} aria-label="Open building list" title="Buildings"><Icon name="building" /></button>
+            </div>
+          )}
+          <div className="ci-float ci-tools">
+            <div className="ci-tools-group">
+              <button type="button" className="ci-icon-btn" onClick={() => mapRef.current?.zoomIn()} aria-label="Zoom in"><Icon name="plus" /></button>
+              <button type="button" className="ci-icon-btn" onClick={() => mapRef.current?.zoomOut()} aria-label="Zoom out"><Icon name="minus" /></button>
+              <button type="button" className="ci-icon-btn" onClick={home} aria-label="Fit to campus reference point" title="Back to reference point"><Icon name="fit" /></button>
+            </div>
+            <div className="ci-tools-group">
+              <button type="button" className="ci-icon-btn" onClick={() => setLayersOpen((o) => !o)} aria-expanded={layersOpen} aria-label="Layers and legend" title="Layers"><Icon name="layers" /></button>
+            </div>
+            {layersOpen && (
+              <div className="ci-pop" role="group" aria-label="Layers">
+                <h4>Basemap</h4>
+                <label><input type="radio" name="base" checked={base === "none"} onChange={() => setBase("none")} /> Plain grid</label>
+                <label data-disabled={!CLEAN_URL}><input type="radio" name="base" disabled={!CLEAN_URL} checked={base === "clean"} onChange={() => setBase("clean")} /> Clean map</label>
+                {!CLEAN_URL && <span className="ci-meta">No licensed provider configured</span>}
+                <label data-disabled={!SAT_URL}><input type="radio" name="base" disabled={!SAT_URL} checked={base === "satellite"} onChange={() => setBase("satellite")} /> Satellite</label>
+                {!SAT_URL && <span className="ci-meta">No licensed provider configured</span>}
+                <h4>Overlays</h4>
+                <label><input type="checkbox" checked={showFootprints} onChange={(e) => setShowFootprints(e.target.checked)} /> Verified footprints ({footprints.length})</label>
+                <label><input type="checkbox" checked={showRef} onChange={(e) => setShowRef(e.target.checked)} /> Approximate reference</label>
+                <div className="ci-legend" aria-label="Legend">
+                  <span><i className="ci-sw v" />Verified footprint</span>
+                  <span><i className="ci-sw a" />Approximate point (ring is not to scale)</span>
+                  <span><i className="ci-sw u" />Unmapped: listed, not drawn</span>
+                </div>
+              </div>
+            )}
           </div>
-        )}
-        <div className="twin-controls" aria-label="Layers">
-          <div className="twin-ctl-title">Basemap</div>
-          <label><input type="radio" name="base" checked={base === "none"} onChange={() => setBase("none")} /> Plain (no tiles)</label>
-          <label className={CLEAN_URL ? "" : "disabled"} title={CLEAN_URL ? "" : "Set VITE_CLEAN_TILE_URL to a licensed provider"}>
-            <input type="radio" name="base" disabled={!CLEAN_URL} checked={base === "clean"} onChange={() => setBase("clean")} /> Clean map
-          </label>
-          <label className={satOn ? "" : "disabled"} title={satOn ? "" : "Set VITE_SATELLITE_TILE_URL and VITE_SATELLITE_ATTRIBUTION for a licensed provider"}>
-            <input type="radio" name="base" disabled={!satOn} checked={base === "satellite"} onChange={() => setBase("satellite")} /> Satellite
-          </label>
-          {!satOn && <div className="twin-hint">Satellite disabled: no licensed provider configured.</div>}
-          <div className="twin-ctl-title">Overlays</div>
-          <label><input type="checkbox" checked={showFootprints} onChange={(e) => setShowFootprints(e.target.checked)} /> Building footprints ({footprints.length})</label>
-          <label><input type="checkbox" checked={showRef} onChange={(e) => setShowRef(e.target.checked)} /> Reference point</label>
-          <div className="twin-legend" aria-label="Legend">
-            <span><i className="sw verified" /> Verified footprint</span>
-            <span><i className="sw approx" /> Approximate point</span>
-            <span><i className="sw unmapped" /> Unmapped (not drawn)</span>
-          </div>
+          {base === "none" && (
+            <div className="ci-float ci-empty-map" role="status">
+              <h4><Icon name="map" size={16} />No basemap configured</h4>
+              <p>Satellite and clean basemaps need a licensed tile provider; none is bundled. Set <code>VITE_SATELLITE_TILE_URL</code> or <code>VITE_CLEAN_TILE_URL</code> with its attribution in <code>dashboard/.env</code>.</p>
+              <p>{footprints.length === 0 ? `No verified building outlines exist yet: ${unmapped} building${unmapped === 1 ? " is" : "s are"} unmapped. Only the approximate campus reference is shown.` : `${footprints.length} verified footprint(s) shown.`}</p>
+              <span className="ci-meta">Sources on file: {dataset}. Details in Documents/CAMPUS_GEOGRAPHY.md.</span>
+            </div>
+          )}
         </div>
 
         {selected && (
-          <section className="twin-detail" aria-label={`Details for ${selected.name}`}>
-            <button type="button" className="twin-close" onClick={() => setSelectedKey(null)} aria-label="Close details">×</button>
-            <h3>{selected.name}</h3>
-            <div className="twin-kv"><span>Geometry</span><b>{STATUS_LABEL[selected.status]}{selected.feature ? ` · confidence ${selected.feature.properties.confidence}` : ""}</b></div>
-            <div className="twin-kv"><span>Backend record</span><b>{selected.backendId != null ? `Building #${selected.backendId}` : "none linked"}</b></div>
-            {selected.feature?.properties.notes && <p className="twin-notes">{selected.feature.properties.notes}</p>}
-            {!selected.mapped && <p className="twin-notes">Location not mapped — no verified outline exists, so nothing is drawn.</p>}
-            <div className="twin-live">
-              <div className="twin-ctl-title">Live status</div>
-              {selected.backendName == null && <p className="twin-unavail">Unavailable — not linked to a backend building.</p>}
-              {live && !live.available && <p className="twin-unavail">Unavailable — {liveErr ? `${liveErr}` : live.reason}</p>}
-              {live?.available && (
-                <>
-                  <div className="twin-kv"><span>Rooms</span><b>{live.rooms}</b></div>
-                  <div className="twin-kv"><span>Occupancy</span><b>{live.occupancy == null ? "Unavailable" : `${live.occupancy} (${live.reporting}/${live.rooms} rooms reporting)`}</b></div>
-                  <div className="twin-kv"><span>Room health</span><b>{Object.entries(live.health).map(([k, v]) => `${k} ${v}`).join(" · ")}</b></div>
-                  <div className="twin-note">Energy: unavailable here (not part of this read model).</div>
-                </>
-              )}
+          <aside className="ci-detail" aria-label={`Details for ${selected.name}`}>
+            <div className="ci-detail-head">
+              <div>
+                <h3>{selected.name}</h3>
+                <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <MappingChip status={selected.status} mapped={selected.mapped} />
+                  {selected.backendId != null ? <Chip tone="info">Building #{selected.backendId}</Chip> : <Chip>No backend record</Chip>}
+                </div>
+              </div>
+              <button type="button" className="ci-icon-btn" onClick={() => setSelectedKey(null)} aria-label="Close details"><Icon name="close" /></button>
             </div>
-          </section>
+            <div>
+              <p className="ci-section-title">Live status</p>
+              <BuildingSummary key={selected.key} campus={campus} row={selected} />
+            </div>
+            <div>
+              <p className="ci-section-title">Mapping and source</p>
+              <KV label="Geometry">{selected.mapped ? "Verified footprint" : selected.status === "APPROXIMATE" ? "Approximate point" : "None (unmapped)"}</KV>
+              <KV label="Confidence">{selected.feature?.properties.confidence || "NONE"}</KV>
+              <KV label="Source">{selected.feature?.properties.source_ids?.length ? selected.feature.properties.source_ids.map(sourceTitle).join(", ") : "None"}</KV>
+              <KV label="Source date">{selected.feature?.properties.source_date || "—"}</KV>
+              {selected.feature?.properties.notes && <p className="ci-meta">{selected.feature.properties.notes}</p>}
+              {!selected.mapped && <p className="ci-meta">Location not mapped: no verified outline exists, so nothing is drawn.</p>}
+            </div>
+            <button type="button" className="ci-btn" onClick={() => onOpenProfile(selected)}>Open building profile <Icon name="chevron" size={14} /></button>
+          </aside>
         )}
-        <details className="twin-sources">
-          <summary>Sources &amp; attribution</summary>
-          <ul>
-            {SOURCES.map((s) => (
-              <li key={s.id}><b>{s.title}</b>{s.accessed ? ` (accessed ${s.accessed})` : " (not retrieved)"} — {s.provides}</li>
-            ))}
-            <li>Basemap tiles: {SAT_URL || CLEAN_URL ? "provider attribution shown on the map" : "none configured"}.</li>
-          </ul>
-        </details>
       </div>
     </div>
   );
