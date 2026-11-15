@@ -60,3 +60,6 @@
   .topbar { padding: 0 12px; }
   .topbar-bldg { display: none; }
 }
+.topbar-heading { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.topbar-sep { color: var(--muted-2); }
+.topbar-crumb { font-size: 13px; }

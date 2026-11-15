@@ -176,7 +176,7 @@ export default function SmartBuildingDashboard({ canControl, onInvestigateEvent,
         <div>
           <div className="sb-header-state">
             <span className="dot sb-dot" data-state={summary?.building_state || "UNKNOWN"} style={{ width: "14px", height: "14px" }} />
-            <h2>Building: <span className="sb-occupancy-state" data-state={summary?.building_state} style={{ color: "white" }}>
+            <h2>Building: <span className="sb-occupancy-state" data-state={summary?.building_state}>
               {OCCUPANCY_LABELS[summary?.building_state] || summary?.building_state || "Unknown"}
             </span></h2>
           </div>

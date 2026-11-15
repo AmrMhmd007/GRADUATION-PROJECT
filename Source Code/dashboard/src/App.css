@@ -399,7 +399,7 @@ button.cc-metric-clickable:focus-visible { outline: 2px solid #fff; outline-offs
   background: none; border: none; padding: 0; cursor: pointer; font: inherit;
 }
 .aa-breadcrumb-root-link:hover { color: var(--red-dark); }
-.aa-breadcrumb-sep { margin: 0 6px; color: var(--border-strong); }
+.aa-breadcrumb-sep { margin: 0 6px; color: var(--muted-2); }
 .aa-breadcrumb-link {
   background: none; border: none; color: var(--navy); cursor: pointer; padding: 0; font-size: 12px;
   text-decoration: underline;
@@ -428,7 +428,7 @@ button.cc-metric-clickable:focus-visible { outline: 2px solid #fff; outline-offs
 .aa-scope-card-body { flex: 1; min-width: 0; }
 .aa-scope-card-body h3 { margin: 0 0 4px; font-size: 15px; color: var(--text); }
 .aa-scope-card-meta { margin: 0; font-size: 12px; color: var(--muted); }
-.aa-scope-card-arrow { color: var(--border-strong); font-size: 18px; }
+.aa-scope-card-arrow { color: var(--muted-2); font-size: 18px; }
 
 .aa-dept-summary {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px;

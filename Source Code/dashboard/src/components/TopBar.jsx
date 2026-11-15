@@ -32,9 +32,9 @@ export default function TopBar({ title, crumb, showMenu, onMenu, tools, alerts, 
           <IconButton className="topbar-menu" label="Open navigation menu" icon="menu" onClick={onMenu}
             aria-expanded={false} aria-controls="app-sidebar-nav" />
         )}
-        <div style={{ minWidth: 0 }}>
-          <h1 className="topbar-title">{title}</h1>
-          {crumb && <div className="topbar-crumb">{crumb}</div>}
+        <div className="topbar-heading">
+          <span className="topbar-title">{title}</span>
+          {crumb && <><span className="topbar-sep" aria-hidden="true">/</span><span className="topbar-crumb">{crumb}</span></>}
         </div>
       </div>
       <div className="topbar-right">

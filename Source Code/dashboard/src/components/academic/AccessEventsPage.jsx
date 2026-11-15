@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 
 // Stage E / E5 — production-style Access Events browser over the Stage C
@@ -127,7 +128,7 @@ export default function AccessEventsPage({ onInvestigateEvent }) {
                     <td>{e.building || <span className="muted">—</span>}</td>
                     <td>{e.user_name || <span className="muted">Unresolved credential</span>}</td>
                     <td>{e.method}</td>
-                    <td className={e.result === "granted" ? "ok" : "bad"}>{e.result}</td>
+                    <td><StatusBadge tone={e.result === "granted" ? "ok" : "bad"} size="xs">{e.result}</StatusBadge></td>
                     <td>{e.has_evidence ? "Recorded" : <span className="muted">Not recorded</span>}</td>
                     <td>
                       {e.investigation_status

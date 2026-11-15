@@ -31,3 +31,15 @@ main table tbody tr:hover td { background: var(--bg-hover); }
 .aa-status-pill.expired { background: var(--bad-bg); color: var(--bad-text); }
 .tab.active { border-bottom-color: var(--accent); color: var(--accent); }
 @media (max-width: 700px) { main { padding: 14px 12px; } }
+
+/* Page header: one compact block (title + subtitle on one baseline, tight breadcrumb). */
+.workspace-header-row { align-items: baseline; justify-content: space-between; padding-bottom: 8px; margin-bottom: 10px; }
+.workspace-header-row > div:first-child { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.workspace-subtitle { margin: 0; }
+.workspace-header .aa-breadcrumb { margin-bottom: 4px; font-size: 11px; }
+
+.cc-metric-row { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
+.sb-zone-grid { gap: 10px; grid-auto-rows: 1fr; }
+.sb-zone-card { border-radius: var(--radius-lg); }
+.sb-zone-card:hover { transform: none; }
+.sb-zone-card { display: flex; flex-direction: column; justify-content: flex-start; }

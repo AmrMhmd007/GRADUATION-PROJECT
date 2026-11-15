@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { StatusBadge } from "../ui/StatusBadge";
 import { api } from "../api/client";
 
 const POLL_MS = 5000;
@@ -284,7 +285,7 @@ export default function CommandCenter({ onOpenDoor, onInvestigateEvent }) {
                     </td>
                     <td>{e.user_name || <span className="muted">Unresolved credential</span>}</td>
                     <td>{e.method}</td>
-                    <td className={e.result === "granted" ? "ok" : "bad"}>{e.result}</td>
+                    <td><StatusBadge tone={e.result === "granted" ? "ok" : "bad"} size="xs">{e.result}</StatusBadge></td>
                     <td>
                       {e.investigation_status
                         ? <span className="aa-status-pill pending">{INVESTIGATION_LABEL[e.investigation_status] || e.investigation_status}</span>

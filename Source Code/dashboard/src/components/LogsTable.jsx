@@ -1,3 +1,5 @@
+import { StatusBadge } from "../ui/StatusBadge";
+
 export default function LogsTable({ logs, title = "Recent Access Events" }) {
   return (
     <div className="logs-panel">
@@ -22,7 +24,7 @@ export default function LogsTable({ logs, title = "Recent Access Events" }) {
                 <td>#{e.door_id}</td>
                 <td>{e.credential_id ?? "-"}</td>
                 <td>{e.method}</td>
-                <td className={e.result === "granted" ? "ok" : "bad"}>{e.result}</td>
+                <td><StatusBadge tone={e.result === "granted" ? "ok" : "bad"} size="xs">{e.result}</StatusBadge></td>
               </tr>
             ))}
           </tbody>
