@@ -4,6 +4,7 @@ import "./index.css";
 import "./ui/ui.css";
 import { ThemeProvider } from "./theme/ThemeContext";
 import App from "./App.jsx";
+import "./styles/legacy.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

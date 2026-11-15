@@ -1,0 +1,33 @@
+/* Restyle layer for the pre-overhaul module classes (.sb-*, .cc-*, .aa-*, tables).
+   Class names are unchanged so every handler and test selector keeps working;
+   this only moves them onto the dense, token-driven look. Loaded after App.css. */
+.sb-header, .home-hero {
+  background: var(--bg-surface); color: var(--text); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: var(--radius-lg); padding: 14px 18px; margin-bottom: 14px; box-shadow: var(--shadow-sm);
+}
+.sb-header-sub, .sb-header-metric .label, .home-hero-subtitle { color: var(--muted); }
+.sb-header-state h2, .sb-header-state .sb-occupancy-state { font-size: 18px; color: var(--heading, var(--text)); }
+.sb-section { border-radius: var(--radius-lg); padding: 12px 14px; margin-bottom: 12px; box-shadow: var(--shadow-sm); }
+.cc-group-title { margin: 18px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.cc-metric-tile { border-radius: var(--radius-lg); padding: 10px 14px; box-shadow: var(--shadow-sm); }
+.cc-metric-tile .value { font-size: 18px; }
+.aa-scope-card { border-radius: var(--radius-lg); }
+
+.workspace-header-row { padding-bottom: 10px; margin-bottom: 12px; }
+.workspace-title { font-size: 18px; color: var(--heading, var(--text)); }
+.workspace-subtitle { font-size: 12.5px; }
+
+/* Tables: dense rows, sticky-looking header, token colours. */
+main table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+main table th { text-align: left; font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-2); padding: 7px 10px; border-bottom: 1px solid var(--border-strong); background: var(--bg-surface-2); white-space: nowrap; }
+main table td { padding: 7px 10px; border-bottom: 1px solid var(--border); color: var(--text); }
+main table tbody tr:hover td { background: var(--bg-hover); }
+.table-scroll, .sb-section { overflow-x: auto; }
+
+.alert-banner { border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 12px; background: var(--bad-bg); border-color: var(--bad-border); color: var(--bad-text); }
+.form-error { background: var(--bad-bg); color: var(--bad-text); border: 1px solid var(--bad-border); border-radius: var(--radius-md); padding: 8px 12px; font-size: 13px; }
+.form-success { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border, var(--ok)); border-radius: var(--radius-md); padding: 8px 12px; font-size: 13px; }
+.aa-status-pill { border-radius: var(--radius-pill); }
+.aa-status-pill.expired { background: var(--bad-bg); color: var(--bad-text); }
+.tab.active { border-bottom-color: var(--accent); color: var(--accent); }
+@media (max-width: 700px) { main { padding: 14px 12px; } }
