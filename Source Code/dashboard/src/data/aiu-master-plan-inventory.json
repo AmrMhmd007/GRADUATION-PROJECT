@@ -1,5 +1,5 @@
 {
-  "inventory_version": "2026-11-15.2",
+  "inventory_version": "2026-11-15.3",
   "purpose": "Reference list of facility labels from the historical master plan. NOT geographic data: no coordinates, never merge into aiu-campus.geojson.",
   "source_id": "aiu-faculties-pdf-2020",
   "source_status": "Page images inspected at 300 dpi (printed pages 4 and 6). Labels transcribed exactly as printed, including source spellings and spacing.",
@@ -13,7 +13,7 @@
     "Lower right of centre: University Hospital, the largest building. Bottom: male staff/postgrad and student accommodation.",
     "Several peach-coloured courtyard blocks in the middle of the plan have no label."
   ],
-  "leader_line_caveat": "Facilities were matched to blocks by following dotted leader lines in a 300 dpi raster of a low-resolution image. Where one leader serves two labels, or several labels point into one cluster, the split is not recoverable and is recorded as such.",
+  "leader_line_caveat": "Leader lines are dotted and the image is low resolution. 'association.kind' records how clearly a label's block can be identified: leader (clear), shared_leader, cluster, or uncertain.",
   "facilities": [
     {
       "id": "mp-01",
@@ -23,8 +23,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "W",
       "leader_note": "shares one leader line with the next label",
-      "schematic_block": "law_business",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 1,
+      "group": "faculties",
+      "image_xy_pct": [
+        4.03,
+        28.35
+      ],
+      "association": {
+        "kind": "shared_leader",
+        "note": "One dotted leader serves this label and label 2; which block belongs to which is not recoverable."
+      }
     },
     {
       "id": "mp-02",
@@ -34,8 +43,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "W",
       "leader_note": "shares one leader line with the previous label",
-      "schematic_block": "law_business",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 2,
+      "group": "faculties",
+      "image_xy_pct": [
+        4.03,
+        30.89
+      ],
+      "association": {
+        "kind": "shared_leader",
+        "note": "One dotted leader serves this label and label 1."
+      }
     },
     {
       "id": "mp-03",
@@ -45,8 +63,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "W",
       "leader_note": "leader ends on the dark-blue cluster; split with Engineering 1 not distinguishable",
-      "schematic_block": "cs_eng1",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 3,
+      "group": "faculties",
+      "image_xy_pct": [
+        2.89,
+        37.8
+      ],
+      "association": {
+        "kind": "cluster",
+        "note": "Leader ends in the dark-blue cluster that labels 3 and 4 both point into; the split is not recoverable."
+      }
     },
     {
       "id": "mp-04",
@@ -56,8 +83,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "W",
       "leader_note": "printed with a trailing '1-'; leader ends on the dark-blue cluster",
-      "schematic_block": "cs_eng1",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 4,
+      "group": "faculties",
+      "image_xy_pct": [
+        3.95,
+        41.75
+      ],
+      "association": {
+        "kind": "cluster",
+        "note": "Leader ends in the dark-blue cluster shared with label 3."
+      }
     },
     {
       "id": "mp-05",
@@ -67,8 +103,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "W",
       "leader_note": "leader ends near the central peach courtyard blocks; block uncertain",
-      "schematic_block": "art_eng2",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 5,
+      "group": "faculties",
+      "image_xy_pct": [
+        6.75,
+        45.13
+      ],
+      "association": {
+        "kind": "uncertain",
+        "note": "Leader ends near the central peach courtyard blocks; the block is not clearly identifiable."
+      }
     },
     {
       "id": "mp-06",
@@ -78,8 +123,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "W",
       "leader_note": "printed with a trailing '2-'; leader ends on the light-blue block",
-      "schematic_block": "art_eng2",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 6,
+      "group": "faculties",
+      "image_xy_pct": [
+        13.24,
+        49.93
+      ],
+      "association": {
+        "kind": "leader",
+        "note": "Leader ends on the light-blue block."
+      }
     },
     {
       "id": "mp-07",
@@ -89,8 +143,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "W",
       "leader_note": "grey block; double space in the original",
-      "schematic_block": "utility",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 7,
+      "group": "life_services",
+      "image_xy_pct": [
+        12.1,
+        56.14
+      ],
+      "association": {
+        "kind": "leader",
+        "note": "Leader ends on the grey block."
+      }
     },
     {
       "id": "mp-08",
@@ -100,8 +163,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "SW",
       "leader_note": "spelling 'ACCOMODATION' as printed; shares one leader with the next label",
-      "schematic_block": "female_accom",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 8,
+      "group": "housing",
+      "image_xy_pct": [
+        3.95,
+        62.76
+      ],
+      "association": {
+        "kind": "shared_leader",
+        "note": "One leader serves labels 8 and 9 (female accommodation)."
+      }
     },
     {
       "id": "mp-09",
@@ -111,8 +183,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "SW",
       "leader_note": "spelling as printed; shares one leader with the previous label",
-      "schematic_block": "female_accom",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 9,
+      "group": "housing",
+      "image_xy_pct": [
+        3.95,
+        65.16
+      ],
+      "association": {
+        "kind": "shared_leader",
+        "note": "One leader serves labels 8 and 9."
+      }
     },
     {
       "id": "mp-10",
@@ -122,8 +203,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "SW",
       "leader_note": "spelling 'HOSPITABILITY' as printed",
-      "schematic_block": "tourism",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 10,
+      "group": "faculties",
+      "image_xy_pct": [
+        3.95,
+        75.18
+      ],
+      "association": {
+        "kind": "leader",
+        "note": "Leader ends on the teal block."
+      }
     },
     {
       "id": "mp-11",
@@ -133,8 +223,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "N",
       "leader_note": "hatched seating area at the top",
-      "schematic_block": "theater",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 11,
+      "group": "life_services",
+      "image_xy_pct": [
+        80.61,
+        26.09
+      ],
+      "association": {
+        "kind": "leader",
+        "note": "Leader ends on the hatched seating area."
+      }
     },
     {
       "id": "mp-12",
@@ -144,8 +243,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "N",
       "leader_note": "red ring-shaped block",
-      "schematic_block": "management",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 12,
+      "group": "admin_library",
+      "image_xy_pct": [
+        83.59,
+        30.32
+      ],
+      "association": {
+        "kind": "leader",
+        "note": "Leader ends on the red ring-shaped block."
+      }
     },
     {
       "id": "mp-13",
@@ -155,8 +263,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "N",
       "leader_note": "two-line label; orange courtyard block",
-      "schematic_block": "library",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 13,
+      "group": "admin_library",
+      "image_xy_pct": [
+        84.03,
+        34.84
+      ],
+      "association": {
+        "kind": "leader",
+        "note": "Leader ends on the orange courtyard block."
+      }
     },
     {
       "id": "mp-14",
@@ -166,8 +283,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "E",
       "leader_note": "orange-red cluster, upper right",
-      "schematic_block": "pharmacy",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 14,
+      "group": "faculties",
+      "image_xy_pct": [
+        83.86,
+        42.6
+      ],
+      "association": {
+        "kind": "leader",
+        "note": "Leader ends on the orange-red cluster."
+      }
     },
     {
       "id": "mp-15",
@@ -177,8 +303,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "E",
       "leader_note": "yellow cluster; split among the next three labels not distinguishable",
-      "schematic_block": "yellow_cluster",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 15,
+      "group": "faculties",
+      "image_xy_pct": [
+        84.03,
+        46.12
+      ],
+      "association": {
+        "kind": "cluster",
+        "note": "Leader ends in the yellow cluster that labels 15 to 18 all point into; the split is not recoverable."
+      }
     },
     {
       "id": "mp-16",
@@ -188,8 +323,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "E",
       "leader_note": "yellow cluster; block uncertain",
-      "schematic_block": "yellow_cluster",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 16,
+      "group": "faculties",
+      "image_xy_pct": [
+        82.98,
+        49.65
+      ],
+      "association": {
+        "kind": "uncertain",
+        "note": "Leader runs far left into the central orange block rather than the yellow cluster; the block is not clearly identifiable."
+      }
     },
     {
       "id": "mp-17",
@@ -199,8 +343,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "E",
       "leader_note": "yellow cluster; block uncertain",
-      "schematic_block": "yellow_cluster",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 17,
+      "group": "faculties",
+      "image_xy_pct": [
+        84.03,
+        52.47
+      ],
+      "association": {
+        "kind": "cluster",
+        "note": "Yellow cluster shared with labels 15, 16 and 18."
+      }
     },
     {
       "id": "mp-18",
@@ -210,8 +363,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "E",
       "leader_note": "yellow cluster; block uncertain",
-      "schematic_block": "yellow_cluster",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 18,
+      "group": "medical",
+      "image_xy_pct": [
+        83.86,
+        55.57
+      ],
+      "association": {
+        "kind": "cluster",
+        "note": "Yellow cluster shared with labels 15 to 17."
+      }
     },
     {
       "id": "mp-19",
@@ -221,8 +383,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "E",
       "leader_note": "small teal block between the yellow cluster and the hospital",
-      "schematic_block": "dent_hospital",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 19,
+      "group": "medical",
+      "image_xy_pct": [
+        83.86,
+        59.24
+      ],
+      "association": {
+        "kind": "uncertain",
+        "note": "Leader ends near a small teal block; the block is not clearly identifiable."
+      }
     },
     {
       "id": "mp-20",
@@ -232,8 +403,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "E",
       "leader_note": "mint block near the centre",
-      "schematic_block": "sports",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 20,
+      "group": "life_services",
+      "image_xy_pct": [
+        84.03,
+        62.34
+      ],
+      "association": {
+        "kind": "leader",
+        "note": "Leader ends on the mint block."
+      }
     },
     {
       "id": "mp-21",
@@ -243,8 +423,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "SE",
       "leader_note": "large green-teal courtyard building",
-      "schematic_block": "hospital",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 21,
+      "group": "medical",
+      "image_xy_pct": [
+        85.96,
+        69.53
+      ],
+      "association": {
+        "kind": "leader",
+        "note": "Leader ends on the large green-teal courtyard building."
+      }
     },
     {
       "id": "mp-22",
@@ -254,8 +443,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "S",
       "leader_note": "spelling as printed; shares one leader with the next label",
-      "schematic_block": "male_accom",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 22,
+      "group": "housing",
+      "image_xy_pct": [
+        69.03,
+        83.5
+      ],
+      "association": {
+        "kind": "shared_leader",
+        "note": "One leader serves labels 22 and 23 (male accommodation)."
+      }
     },
     {
       "id": "mp-23",
@@ -265,8 +463,17 @@
       "evidence": "master plan label (page image, read visually)",
       "label_side": "S",
       "leader_note": "spelling as printed; shares one leader with the previous label",
-      "schematic_block": "male_accom",
-      "built_status": "UNCONFIRMED"
+      "built_status": "UNCONFIRMED",
+      "number": 23,
+      "group": "housing",
+      "image_xy_pct": [
+        69.03,
+        85.47
+      ],
+      "association": {
+        "kind": "shared_leader",
+        "note": "One leader serves labels 22 and 23."
+      }
     }
   ],
   "facility_page_headings": [
@@ -324,5 +531,43 @@
       "original_text": "MASTER PLAN",
       "note": "labelled plan"
     }
-  ]
+  ],
+  "groups": [
+    {
+      "id": "faculties",
+      "label": "Faculties",
+      "description": "Every label that begins “Faculty of”, including the Faculty of Postgrad."
+    },
+    {
+      "id": "medical",
+      "label": "Medical school and hospitals",
+      "description": "The Medical School and the two hospitals named on the plan."
+    },
+    {
+      "id": "admin_library",
+      "label": "Administration and library",
+      "description": "University Management and the Central Library with student facilities."
+    },
+    {
+      "id": "housing",
+      "label": "Student and staff accommodation",
+      "description": "Staff and postgraduate accommodation and student accommodation, female and male."
+    },
+    {
+      "id": "life_services",
+      "label": "Campus life and services",
+      "description": "Outdoor theater, indoor sports hall and the utility building."
+    }
+  ],
+  "grouping_note": "Groups are an interpretive reading of the label names; the plan itself defines no categories.",
+  "image": {
+    "file": "public/master-plan/aiu-master-plan-p6.jpg (local, git-ignored)",
+    "pixels": [
+      1140,
+      709
+    ],
+    "sha256": "e8450643103c55afc336ab84266c6cbf69d3f2206c35cced7580144e7821af7f",
+    "origin": "embedded JPEG of PDF page 8 (printed page 6), extracted unmodified with pdfimages; native resolution 1140 x 709 px",
+    "marker_note": "image_xy_pct places a number beside each printed label, in percent of the image (x right, y down). It is NOT a geographic coordinate and does not assert which building a label belongs to; that is the 'association' field."
+  }
 }

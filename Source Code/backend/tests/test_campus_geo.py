@@ -157,7 +157,7 @@ def test_master_plan_adds_no_geometry(data):
 
 
 def test_reference_files_contain_no_coordinates():
-    for name in ("aiu-master-plan-inventory.json", "aiu-facility-matching.json", "aiu-master-plan-schematic.json"):
+    for name in ("aiu-master-plan-inventory.json", "aiu-facility-matching.json"):
         text = (_DATA / name).read_text(encoding="utf-8")
         for banned in ('"coordinates"', '"geometry"', '"lat"', '"lng"', '"lon"'):
             assert banned not in text, f"{name} must not carry {banned}"
@@ -196,20 +196,10 @@ def test_matching_covers_every_inventory_label_and_verifies_none():
     assert all(r["verification_status"] == "UNVERIFIED" and r["backend_building"] is None for r in rows)
 
 
-def test_schematic_is_labelled_and_non_geographic():
-    sch = _ref("aiu-master-plan-schematic.json")
-    assert sch["banner"] == "HISTORICAL MASTER PLAN \u2014 NOT GEOGRAPHICALLY VERIFIED"
-    assert sch["coordinate_space"] == "SCHEMATIC_PAGE_UNITS"
-    inv_ids = {f["id"] for f in _ref("aiu-master-plan-inventory.json")["facilities"]}
-    used = [l for b in sch["blocks"] for l in b["labels"]]
-    assert sorted(used) == sorted(inv_ids)            # every label placed exactly once
-    for b in sch["blocks"]:
-        assert 0 <= b["x"] <= 100 and 0 <= b["y"] <= 100
-
-
-def test_schematic_never_enters_the_geojson(data):
+def test_historical_plan_data_never_enters_the_geojson(data):
     text = geo.DATASET_PATH.read_text(encoding="utf-8")
-    assert "SCHEMATIC_PAGE_UNITS" not in text and "site_outline_page_units" not in text
+    for term in ("image_xy_pct", "SCHEMATIC_PAGE_UNITS", "site_outline_page_units"):
+        assert term not in text
     assert geo.validate(data) == []
 
 
@@ -218,43 +208,29 @@ def test_page_numbering_offset_is_documented(data):
     assert "offset" in s["page_numbering_note"] and len(s["file_sha256"]) == 64
 
 
-# ---- Phase 2A.1: schematic layout guarantees (readability, not geography) ----
-def _boxes():
-    sch = _ref("aiu-master-plan-schematic.json")
-    return sch, {b["id"]: (b["x"] - b["w"] / 2, b["y"] - b["h"] / 2, b["x"] + b["w"] / 2, b["y"] + b["h"] / 2) for b in sch["blocks"]}
+# ---- Phase 2A.2: original plan image annotations (image space, not geography) ----
+def test_no_invented_schematic_file_remains():
+    assert not (_DATA / "aiu-master-plan-schematic.json").exists()
 
 
-def test_schematic_blocks_do_not_overlap():
-    _, boxes = _boxes()
-    ids = list(boxes)
-    for i, a in enumerate(ids):
-        for b in ids[i + 1:]:
-            A, B = boxes[a], boxes[b]
-            assert A[2] <= B[0] or B[2] <= A[0] or A[3] <= B[1] or B[3] <= A[1], f"{a} overlaps {b}"
+def test_every_label_has_group_marker_and_association():
+    inv = _ref("aiu-master-plan-inventory.json")
+    groups = {g["id"] for g in inv["groups"]}
+    assert [f["number"] for f in inv["facilities"]] == list(range(1, 24))
+    for f in inv["facilities"]:
+        assert f["group"] in groups
+        x, y = f["image_xy_pct"]
+        assert 0 <= x <= 100 and 0 <= y <= 100
+        assert f["association"]["kind"] in ("leader", "shared_leader", "cluster", "uncertain")
+        assert f["association"]["note"]
+    assert {f["group"] for f in inv["facilities"]} == groups  # no empty group
 
 
-def test_schematic_blocks_sit_inside_the_site_outline():
-    sch, boxes = _boxes()
-    poly = sch["site_outline_page_units"]
-
-    def inside(px, py):
-        c = False
-        for i in range(len(poly)):
-            (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % len(poly)]
-            if (y1 > py) != (y2 > py) and px < (x2 - x1) * (py - y1) / (y2 - y1) + x1:
-                c = not c
-        return c
-
-    for bid, (x0, y0, x1, y1) in boxes.items():
-        assert all(inside(x, y) for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1))), bid
-
-
-def test_schematic_groups_are_defined_and_blocks_fit_their_markers():
-    sch, _ = _boxes()
-    groups = {g["id"] for g in sch["groups"]}
-    for b in sch["blocks"]:
-        assert b["group"] in groups
-        n = len(b["labels"])
-        # markers are 4 units apart (2x2 grid for four): the block must be wide enough
-        need_w = 4 * (min(n, 2) if n == 4 else n) + 2 if n else 0
-        assert b["w"] >= need_w, f"{b['id']} too narrow for {n} markers"
+def test_image_provenance_is_recorded_and_the_image_is_not_tracked():
+    inv = _ref("aiu-master-plan-inventory.json")
+    assert len(inv["image"]["sha256"]) == 64 and inv["image"]["pixels"] == [1140, 709]
+    assert "NOT a geographic coordinate" in inv["image"]["marker_note"]
+    import subprocess
+    root = geo.DATASET_PATH.parents[3]
+    out = subprocess.run(["git", "ls-files", "--", "Source Code/dashboard/public/master-plan"], cwd=root.parent if (root.parent / ".git").exists() else root, capture_output=True, text=True)
+    assert out.stdout.strip() == ""  # redistribution rights unconfirmed: keep local only
