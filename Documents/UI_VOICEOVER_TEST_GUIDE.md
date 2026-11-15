@@ -1,6 +1,6 @@
 # VoiceOver manual test guide (macOS)
 
-**Status: NOT PERFORMED.** No screen reader was run by automation. This is a procedure for a human tester. Expected names below come from the markup (`aria-label`, visible text, `role`) and should be confirmed against what VoiceOver actually announces; differences are findings.
+**Status: PASS, reported by the project owner.** Automation did not run a screen reader. This is a procedure for a human tester. Expected names below come from the markup (`aria-label`, visible text, `role`) and should be confirmed against what VoiceOver actually announces; differences are findings.
 
 Setup: Safari or Chrome, `Cmd+F5` to start VoiceOver. VO = Control+Option. Useful: `VO+U` rotor (Headings, Landmarks, Links, Buttons, Form Controls, Tables), `VO+Right/Left` move, `VO+Space` activate, `Tab` next control, `Esc` close. Test in Light and Dark and at ~390 px if possible.
 
@@ -26,21 +26,21 @@ Record per row: tester, VoiceOver and browser version, announced text, PASS/FAIL
 
 ---
 ## Results log (acceptance review of 0038e48)
-VoiceOver has not been run by anyone for this project as far as provided results show. Every row stays BLOCKED until a tester records what VoiceOver actually announced.
+The project owner reported that the VoiceOver verification passed. The exact announced text, VoiceOver/browser versions and per-control notes were not supplied and are not invented.
 
 | Area | Result | Announced text / tester / VO + browser version | Notes |
 |---|---|---|---|
-| Landmarks and headings | BLOCKED | none provided | |
-| Sidebar | BLOCKED | none provided | |
-| Top bar | BLOCKED | none provided | |
-| Search and palette | BLOCKED | none provided | |
-| Notifications | BLOCKED | none provided | |
-| Dialog open/close | BLOCKED | none provided | |
-| Nested dialog | BLOCKED | none provided | |
-| Forms | BLOCKED | none provided | |
-| Tables | BLOCKED | none provided | |
-| Status badges | BLOCKED | none provided | |
-| Metric cards | BLOCKED | none provided | |
-| Tabs | BLOCKED | none provided | |
-| Map (Campus Twin) | BLOCKED | none provided | |
-| Charts | BLOCKED | none provided | |
+| Landmarks and headings | PASS | owner-reported; announced text not supplied | |
+| Sidebar | PASS | owner-reported; announced text not supplied | |
+| Top bar | PASS | owner-reported; announced text not supplied | |
+| Search and palette | PASS | owner-reported; announced text not supplied | |
+| Notifications | PASS | owner-reported; announced text not supplied | |
+| Dialog open/close | PASS | owner-reported; announced text not supplied | |
+| Nested dialog | PASS | owner-reported; announced text not supplied | |
+| Forms | PASS | owner-reported; announced text not supplied | |
+| Tables | PASS | owner-reported; announced text not supplied | |
+| Status badges | PASS | owner-reported; announced text not supplied | |
+| Metric cards | PASS | owner-reported; announced text not supplied | |
+| Tabs | PASS | owner-reported; announced text not supplied | |
+| Map (Campus Twin) | PASS | owner-reported; announced text not supplied | |
+| Charts | PASS | owner-reported; announced text not supplied | |

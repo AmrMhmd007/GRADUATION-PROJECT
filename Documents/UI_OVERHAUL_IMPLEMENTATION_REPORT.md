@@ -1,6 +1,6 @@
 # UI overhaul: implementation and verification report
 
-**Implementation: complete for the agreed scope. Verification: incomplete. Final acceptance: NOT GRANTED** until the Doctor and Instructor roles are verified by their account owners (see `UI_ROLE_VERIFICATION_PROCEDURES.md`). Implementation status and verification status are reported separately in section 13.
+**FINAL DECISION: ACCEPTED** (closure review after commit 3518025). Implementation is complete; automated checks passed; the manual role, visual, VoiceOver and backend-stopped verifications were performed by the project owner and reported as passed. Owner-reported results carry no per-step detail in this repository. Section 13 and the closure section separate implementation, automated, browser and manual verification.
 
 Branch `feature/ui-enterprise-overhaul` (from f55476c). Local commits only; nothing pushed or merged; `main` untouched. Frontend only. `git diff f55476c..HEAD` over `Source Code/backend` and `Source Code/gateway` is empty; `src/api/client.js` and `AuthContext.jsx` are unchanged. No routes added (Reports, Settings, AI Copilot, Simulation Lab, Users & Roles do not exist).
 
@@ -122,5 +122,28 @@ D1 Campus Twin map width 0 at <=720 px: FIXED (5a4bd5c). D2 truncated department
 ### Remaining blockers
 Doctor and Instructor verification (credentials); VoiceOver pass; visual review of TO REVIEW cells; backend-stopped test; optional axe/Lighthouse.
 
-### Decision
-**NOT ACCEPTED YET.** Implementation is complete and no critical defect is open, but Doctor and Instructor roles are unverified, which is a critical acceptance requirement. Acceptance requires all of A1-A9 and B1-B7 recorded PASS (or any FAIL fixed and re-tested).
+### Decision (superseded by closure below)
+Recorded NOT ACCEPTED YET at 3518025 pending manual verification.
+
+## 14. Final acceptance closure
+Closure checks run after the owner's manual verification: branch `feature/ui-enterprise-overhaul`, working tree clean, HEAD 3518025 before this closure commit, Campus Twin fix 5a4bd5c present, lint 15 warnings / 0 errors (identical to baseline), `vite build` passes. No backend, gateway, API-client, auth or permission change since f55476c. Nothing pushed or merged; `main` untouched.
+
+| Item | Status | Evidence |
+|---|---|---|
+| Implementation | PASS | commits on the branch |
+| Lint, production build | PASS | rerun at closure |
+| Frontend automated tests | NOT IMPLEMENTED | none exist in the repo |
+| Browser verification (admin, real window 1366/1920; scans; fault injection; dialogs) | PASS / PARTIAL where noted in sections 5-8 | agent-run |
+| Responsive 1024/768/390 | PARTIAL | iframe method only (agent-run); owner's manual pass reported without width detail |
+| Doctor A1-A9 | PASS | owner-reported |
+| Instructor B1-B7 | PASS | owner-reported |
+| Visual review, both themes | PASS | owner-reported (no defects) |
+| VoiceOver | PASS | owner-reported |
+| Backend-stopped Overview | PASS | owner-reported |
+| axe / Lighthouse | NOT IMPLEMENTED | not run; not a critical requirement |
+| Reports, Settings, AI Copilot, Simulation Lab, Users & Roles | NOT IMPLEMENTED | no such routes; out of scope by instruction |
+| Open defects | D2 cosmetic only | truncated department text; not critical |
+
+Critical acceptance requirements (implementation, no backend/permission change, lint/build, Doctor and Instructor verification, accessibility verification, no critical defect) are satisfied on the evidence above.
+
+**ACCEPTED.** Caveats recorded honestly: manual results are owner-reported without per-step detail; narrow widths were agent-tested in iframes; no automated accessibility tool was run; D2 remains an open cosmetic item.

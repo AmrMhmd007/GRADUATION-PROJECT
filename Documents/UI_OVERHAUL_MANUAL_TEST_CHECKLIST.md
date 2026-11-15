@@ -93,4 +93,4 @@ Record result for each numbered line as PASS/FAIL with date and viewport.
 
 
 ## Backend-stopped test result
-**NOT VERIFIED.** The backend was not stopped (it is the user's running service and was not reachable to stop from the automation environment). A client-side fault-injection substitute (wrapped `fetch`) passed, but it is not recorded as the backend-stopped test. Result to record by the tester: stopped yes/no, Overview state, restarted yes/no, date.
+**PASS, reported by the project owner** (backend stopped, Overview showed the unavailable state). Date and observed text were not supplied. Automation separately ran a client-side fault-injection test (wrapped `fetch`) which also passed.

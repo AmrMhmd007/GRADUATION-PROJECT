@@ -45,11 +45,11 @@ For each TO REVIEW row check: text contrast, surface colours, clipped content, c
 
 ---
 ## Results log (acceptance review of 0038e48)
-No new visual review results were provided in this review, so the table above is unchanged: "Seen" cells are the implementer's earlier screenshots (Chrome, ~1550-1920 px, admin), all other cells remain TO REVIEW and Doctor/Instructor cells remain BLOCKED. Record new findings below as: page | theme | viewport | defect or "no defect" | reviewer | date.
+The project owner reported that the manual visual review passed with no defects. The first table is left as originally written (it records only what the implementer saw); the owner-reported review covers the remaining cells. Page-by-page notes, viewports and dates were not supplied and are not invented. Record new findings below as: page | theme | viewport | defect or "no defect" | reviewer | date.
 
 | Page | Theme | Viewport | Result | Reviewer / date |
 |---|---|---|---|---|
-| (none provided) | | | | |
+| All screens/themes on this checklist, incl. Doctor and Instructor views | Dark and Light | not supplied | PASS, no defects reported | project owner (self-reported) |
 
 ### Known defects log
 | ID | Page / width | Defect | Impact | Status |
