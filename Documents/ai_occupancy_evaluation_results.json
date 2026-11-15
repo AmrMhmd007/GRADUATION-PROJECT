@@ -1,0 +1,1592 @@
+{
+ "source": "SIMULATED",
+ "warning": "Computed on simulated data with invented noise models. Not a real-world accuracy figure.",
+ "baseline_run": {
+  "source": "SIMULATED",
+  "engine_version": "occ-fusion-1.0",
+  "scenarios": [
+   "empty_room",
+   "normal_lecture",
+   "students_enter_leave",
+   "pir_false_positives",
+   "mmwave_stationary",
+   "co2_after_departure",
+   "sensor_failure",
+   "stale_telemetry",
+   "conflicting_sensors",
+   "schedule_mismatch_empty",
+   "unscheduled_occupancy",
+   "pir_only_zone",
+   "co2_only_zone"
+  ],
+  "overall": {
+   "steps": 1560,
+   "pir_only": {
+    "n": 1560,
+    "tp": 438,
+    "fp": 155,
+    "tn": 670,
+    "fn": 297,
+    "accuracy": 0.7103,
+    "precision": 0.7386,
+    "recall": 0.5959,
+    "f1": 0.6596,
+    "false_positive_rate": 0.1879,
+    "false_negative_rate": 0.4041
+   },
+   "schedule_only": {
+    "n": 1560,
+    "tp": 446,
+    "fp": 98,
+    "tn": 727,
+    "fn": 289,
+    "accuracy": 0.7519,
+    "precision": 0.8199,
+    "recall": 0.6068,
+    "f1": 0.6974,
+    "false_positive_rate": 0.1188,
+    "false_negative_rate": 0.3932
+   },
+   "fusion_fail_safe": {
+    "n": 1560,
+    "tp": 730,
+    "fp": 226,
+    "tn": 599,
+    "fn": 5,
+    "accuracy": 0.8519,
+    "precision": 0.7636,
+    "recall": 0.9932,
+    "f1": 0.8634,
+    "false_positive_rate": 0.2739,
+    "false_negative_rate": 0.0068
+   },
+   "fusion_decided_only": {
+    "n": 1257,
+    "tp": 636,
+    "fp": 17,
+    "tn": 599,
+    "fn": 5,
+    "accuracy": 0.9825,
+    "precision": 0.974,
+    "recall": 0.9922,
+    "f1": 0.983,
+    "false_positive_rate": 0.0276,
+    "false_negative_rate": 0.0078,
+    "coverage": 0.8058
+   },
+   "fusion_uncertain_steps": 303,
+   "fusion_confident_errors": 22,
+   "fusion_calibration": {
+    "n": 1501,
+    "brier": 0.0415,
+    "ece": 0.0551,
+    "bins": [
+     {
+      "range": [
+       0.0,
+       0.2
+      ],
+      "n": 645,
+      "mean_predicted": 0.027,
+      "observed_occupied": 0.006
+     },
+     {
+      "range": [
+       0.2,
+       0.4
+      ],
+      "n": 107,
+      "mean_predicted": 0.302,
+      "observed_occupied": 0.093
+     },
+     {
+      "range": [
+       0.4,
+       0.6
+      ],
+      "n": 63,
+      "mean_predicted": 0.481,
+      "observed_occupied": 0.762
+     },
+     {
+      "range": [
+       0.6,
+       0.8
+      ],
+      "n": 47,
+      "mean_predicted": 0.704,
+      "observed_occupied": 0.617
+     },
+     {
+      "range": [
+       0.8,
+       1.0
+      ],
+      "n": 639,
+      "mean_predicted": 0.938,
+      "observed_occupied": 0.978
+     }
+    ]
+   }
+  },
+  "per_scenario": {
+   "empty_room": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 22,
+     "tn": 98,
+     "fn": 0,
+     "accuracy": 0.8167,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "false_positive_rate": 0.1833,
+     "false_negative_rate": null
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 0,
+     "tn": 120,
+     "fn": 0,
+     "accuracy": 1.0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": null
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 0,
+     "fp": 10,
+     "tn": 110,
+     "fn": 0,
+     "accuracy": 0.9167,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "false_positive_rate": 0.0833,
+     "false_negative_rate": null
+    },
+    "fusion_decided_only": {
+     "n": 110,
+     "tp": 0,
+     "fp": 0,
+     "tn": 110,
+     "fn": 0,
+     "accuracy": 1.0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": null,
+     "coverage": 0.9167
+    },
+    "fusion_uncertain_steps": 10,
+    "fusion_confident_errors": 0,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0153,
+     "ece": 0.0439,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 116,
+       "mean_predicted": 0.024,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.6,
+        0.8
+       ],
+       "n": 4,
+       "mean_predicted": 0.615,
+       "observed_occupied": 0.0
+      }
+     ]
+    }
+   },
+   "normal_lecture": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 71,
+     "fp": 11,
+     "tn": 25,
+     "fn": 13,
+     "accuracy": 0.8,
+     "precision": 0.8659,
+     "recall": 0.8452,
+     "f1": 0.8554,
+     "false_positive_rate": 0.3056,
+     "false_negative_rate": 0.1548
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 80,
+     "fp": 0,
+     "tn": 36,
+     "fn": 4,
+     "accuracy": 0.9667,
+     "precision": 1.0,
+     "recall": 0.9524,
+     "f1": 0.9756,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 0.0476
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 83,
+     "fp": 4,
+     "tn": 32,
+     "fn": 1,
+     "accuracy": 0.9583,
+     "precision": 0.954,
+     "recall": 0.9881,
+     "f1": 0.9708,
+     "false_positive_rate": 0.1111,
+     "false_negative_rate": 0.0119
+    },
+    "fusion_decided_only": {
+     "n": 116,
+     "tp": 82,
+     "fp": 1,
+     "tn": 32,
+     "fn": 1,
+     "accuracy": 0.9828,
+     "precision": 0.988,
+     "recall": 0.988,
+     "f1": 0.988,
+     "false_positive_rate": 0.0303,
+     "false_negative_rate": 0.012,
+     "coverage": 0.9667
+    },
+    "fusion_uncertain_steps": 4,
+    "fusion_confident_errors": 2,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0188,
+     "ece": 0.0053,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 34,
+       "mean_predicted": 0.026,
+       "observed_occupied": 0.029
+      },
+      {
+       "range": [
+        0.2,
+        0.4
+       ],
+       "n": 3,
+       "mean_predicted": 0.223,
+       "observed_occupied": 0.333
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 83,
+       "mean_predicted": 0.99,
+       "observed_occupied": 0.988
+      }
+     ]
+    }
+   },
+   "students_enter_leave": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 63,
+     "fp": 7,
+     "tn": 48,
+     "fn": 2,
+     "accuracy": 0.925,
+     "precision": 0.9,
+     "recall": 0.9692,
+     "f1": 0.9333,
+     "false_positive_rate": 0.1273,
+     "false_negative_rate": 0.0308
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 0,
+     "tn": 55,
+     "fn": 65,
+     "accuracy": 0.4583,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 1.0
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 65,
+     "fp": 5,
+     "tn": 50,
+     "fn": 0,
+     "accuracy": 0.9583,
+     "precision": 0.9286,
+     "recall": 1.0,
+     "f1": 0.963,
+     "false_positive_rate": 0.0909,
+     "false_negative_rate": 0.0
+    },
+    "fusion_decided_only": {
+     "n": 114,
+     "tp": 63,
+     "fp": 1,
+     "tn": 50,
+     "fn": 0,
+     "accuracy": 0.9912,
+     "precision": 0.9844,
+     "recall": 1.0,
+     "f1": 0.9921,
+     "false_positive_rate": 0.0196,
+     "false_negative_rate": 0.0,
+     "coverage": 0.95
+    },
+    "fusion_uncertain_steps": 6,
+    "fusion_confident_errors": 1,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0209,
+     "ece": 0.0139,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 50,
+       "mean_predicted": 0.019,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.2,
+        0.4
+       ],
+       "n": 3,
+       "mean_predicted": 0.327,
+       "observed_occupied": 0.333
+      },
+      {
+       "range": [
+        0.4,
+        0.6
+       ],
+       "n": 1,
+       "mean_predicted": 0.453,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.6,
+        0.8
+       ],
+       "n": 4,
+       "mean_predicted": 0.758,
+       "observed_occupied": 0.75
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 62,
+       "mean_predicted": 0.988,
+       "observed_occupied": 0.984
+      }
+     ]
+    }
+   },
+   "pir_false_positives": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 26,
+     "tn": 94,
+     "fn": 0,
+     "accuracy": 0.7833,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "false_positive_rate": 0.2167,
+     "false_negative_rate": null
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 0,
+     "tn": 120,
+     "fn": 0,
+     "accuracy": 1.0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": null
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 0,
+     "fp": 21,
+     "tn": 99,
+     "fn": 0,
+     "accuracy": 0.825,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "false_positive_rate": 0.175,
+     "false_negative_rate": null
+    },
+    "fusion_decided_only": {
+     "n": 102,
+     "tp": 0,
+     "fp": 3,
+     "tn": 99,
+     "fn": 0,
+     "accuracy": 0.9706,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "false_positive_rate": 0.0294,
+     "false_negative_rate": null,
+     "coverage": 0.85
+    },
+    "fusion_uncertain_steps": 18,
+    "fusion_confident_errors": 3,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0379,
+     "ece": 0.0718,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 113,
+       "mean_predicted": 0.03,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.6,
+        0.8
+       ],
+       "n": 4,
+       "mean_predicted": 0.627,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 3,
+       "mean_predicted": 0.918,
+       "observed_occupied": 0.0
+      }
+     ]
+    }
+   },
+   "mmwave_stationary": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 28,
+     "fp": 0,
+     "tn": 20,
+     "fn": 72,
+     "accuracy": 0.4,
+     "precision": 1.0,
+     "recall": 0.28,
+     "f1": 0.4375,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 0.72
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 0,
+     "tn": 20,
+     "fn": 100,
+     "accuracy": 0.1667,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 1.0
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 98,
+     "fp": 1,
+     "tn": 19,
+     "fn": 2,
+     "accuracy": 0.975,
+     "precision": 0.9899,
+     "recall": 0.98,
+     "f1": 0.9849,
+     "false_positive_rate": 0.05,
+     "false_negative_rate": 0.02
+    },
+    "fusion_decided_only": {
+     "n": 105,
+     "tp": 84,
+     "fp": 0,
+     "tn": 19,
+     "fn": 2,
+     "accuracy": 0.981,
+     "precision": 1.0,
+     "recall": 0.9767,
+     "f1": 0.9882,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 0.0233,
+     "coverage": 0.875
+    },
+    "fusion_uncertain_steps": 15,
+    "fusion_confident_errors": 2,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0476,
+     "ece": 0.1354,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 20,
+       "mean_predicted": 0.012,
+       "observed_occupied": 0.05
+      },
+      {
+       "range": [
+        0.2,
+        0.4
+       ],
+       "n": 1,
+       "mean_predicted": 0.227,
+       "observed_occupied": 1.0
+      },
+      {
+       "range": [
+        0.4,
+        0.6
+       ],
+       "n": 8,
+       "mean_predicted": 0.477,
+       "observed_occupied": 0.875
+      },
+      {
+       "range": [
+        0.6,
+        0.8
+       ],
+       "n": 7,
+       "mean_predicted": 0.659,
+       "observed_occupied": 1.0
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 84,
+       "mean_predicted": 0.891,
+       "observed_occupied": 1.0
+      }
+     ]
+    }
+   },
+   "co2_after_departure": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 38,
+     "fp": 12,
+     "tn": 58,
+     "fn": 12,
+     "accuracy": 0.8,
+     "precision": 0.76,
+     "recall": 0.76,
+     "f1": 0.76,
+     "false_positive_rate": 0.1714,
+     "false_negative_rate": 0.24
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 50,
+     "fp": 0,
+     "tn": 70,
+     "fn": 0,
+     "accuracy": 1.0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 0.0
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 50,
+     "fp": 12,
+     "tn": 58,
+     "fn": 0,
+     "accuracy": 0.9,
+     "precision": 0.8065,
+     "recall": 1.0,
+     "f1": 0.8929,
+     "false_positive_rate": 0.1714,
+     "false_negative_rate": 0.0
+    },
+    "fusion_decided_only": {
+     "n": 109,
+     "tp": 49,
+     "fp": 2,
+     "tn": 58,
+     "fn": 0,
+     "accuracy": 0.9817,
+     "precision": 0.9608,
+     "recall": 1.0,
+     "f1": 0.98,
+     "false_positive_rate": 0.0333,
+     "false_negative_rate": 0.0,
+     "coverage": 0.9083
+    },
+    "fusion_uncertain_steps": 11,
+    "fusion_confident_errors": 2,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0248,
+     "ece": 0.043,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 62,
+       "mean_predicted": 0.023,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.2,
+        0.4
+       ],
+       "n": 3,
+       "mean_predicted": 0.294,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.4,
+        0.6
+       ],
+       "n": 1,
+       "mean_predicted": 0.454,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.6,
+        0.8
+       ],
+       "n": 4,
+       "mean_predicted": 0.732,
+       "observed_occupied": 0.25
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 50,
+       "mean_predicted": 0.99,
+       "observed_occupied": 0.98
+      }
+     ]
+    }
+   },
+   "sensor_failure": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 49,
+     "fp": 3,
+     "tn": 27,
+     "fn": 41,
+     "accuracy": 0.6333,
+     "precision": 0.9423,
+     "recall": 0.5444,
+     "f1": 0.6901,
+     "false_positive_rate": 0.1,
+     "false_negative_rate": 0.4556
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 90,
+     "fp": 0,
+     "tn": 30,
+     "fn": 0,
+     "accuracy": 1.0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 0.0
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 90,
+     "fp": 2,
+     "tn": 28,
+     "fn": 0,
+     "accuracy": 0.9833,
+     "precision": 0.9783,
+     "recall": 1.0,
+     "f1": 0.989,
+     "false_positive_rate": 0.0667,
+     "false_negative_rate": 0.0
+    },
+    "fusion_decided_only": {
+     "n": 112,
+     "tp": 82,
+     "fp": 2,
+     "tn": 28,
+     "fn": 0,
+     "accuracy": 0.9821,
+     "precision": 0.9762,
+     "recall": 1.0,
+     "f1": 0.988,
+     "false_positive_rate": 0.0667,
+     "false_negative_rate": 0.0,
+     "coverage": 0.9333
+    },
+    "fusion_uncertain_steps": 8,
+    "fusion_confident_errors": 2,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0269,
+     "ece": 0.0457,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 28,
+       "mean_predicted": 0.012,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.4,
+        0.6
+       ],
+       "n": 1,
+       "mean_predicted": 0.471,
+       "observed_occupied": 1.0
+      },
+      {
+       "range": [
+        0.6,
+        0.8
+       ],
+       "n": 11,
+       "mean_predicted": 0.732,
+       "observed_occupied": 1.0
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 80,
+       "mean_predicted": 0.954,
+       "observed_occupied": 0.975
+      }
+     ]
+    }
+   },
+   "stale_telemetry": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 24,
+     "fp": 4,
+     "tn": 46,
+     "fn": 46,
+     "accuracy": 0.5833,
+     "precision": 0.8571,
+     "recall": 0.3429,
+     "f1": 0.4898,
+     "false_positive_rate": 0.08,
+     "false_negative_rate": 0.6571
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 70,
+     "fp": 10,
+     "tn": 40,
+     "fn": 0,
+     "accuracy": 0.9167,
+     "precision": 0.875,
+     "recall": 1.0,
+     "f1": 0.9333,
+     "false_positive_rate": 0.2,
+     "false_negative_rate": 0.0
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 70,
+     "fp": 42,
+     "tn": 8,
+     "fn": 0,
+     "accuracy": 0.65,
+     "precision": 0.625,
+     "recall": 1.0,
+     "f1": 0.7692,
+     "false_positive_rate": 0.84,
+     "false_negative_rate": 0.0
+    },
+    "fusion_decided_only": {
+     "n": 56,
+     "tp": 48,
+     "fp": 0,
+     "tn": 8,
+     "fn": 0,
+     "accuracy": 1.0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 0.0,
+     "coverage": 0.4667
+    },
+    "fusion_uncertain_steps": 64,
+    "fusion_confident_errors": 0,
+    "fusion_calibration": {
+     "n": 61,
+     "brier": 0.0144,
+     "ece": 0.0673,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 9,
+       "mean_predicted": 0.023,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.2,
+        0.4
+       ],
+       "n": 1,
+       "mean_predicted": 0.205,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.4,
+        0.6
+       ],
+       "n": 1,
+       "mean_predicted": 0.541,
+       "observed_occupied": 1.0
+      },
+      {
+       "range": [
+        0.6,
+        0.8
+       ],
+       "n": 7,
+       "mean_predicted": 0.755,
+       "observed_occupied": 1.0
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 43,
+       "mean_predicted": 0.965,
+       "observed_occupied": 1.0
+      }
+     ]
+    }
+   },
+   "conflicting_sensors": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 50,
+     "fp": 36,
+     "tn": 34,
+     "fn": 0,
+     "accuracy": 0.7,
+     "precision": 0.5814,
+     "recall": 1.0,
+     "f1": 0.7353,
+     "false_positive_rate": 0.5143,
+     "false_negative_rate": 0.0
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 0,
+     "tn": 70,
+     "fn": 50,
+     "accuracy": 0.5833,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 1.0
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 48,
+     "fp": 34,
+     "tn": 36,
+     "fn": 2,
+     "accuracy": 0.7,
+     "precision": 0.5854,
+     "recall": 0.96,
+     "f1": 0.7273,
+     "false_positive_rate": 0.4857,
+     "false_negative_rate": 0.04
+    },
+    "fusion_decided_only": {
+     "n": 73,
+     "tp": 33,
+     "fp": 2,
+     "tn": 36,
+     "fn": 2,
+     "accuracy": 0.9452,
+     "precision": 0.9429,
+     "recall": 0.9429,
+     "f1": 0.9429,
+     "false_positive_rate": 0.0526,
+     "false_negative_rate": 0.0571,
+     "coverage": 0.6083
+    },
+    "fusion_uncertain_steps": 47,
+    "fusion_confident_errors": 4,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0851,
+     "ece": 0.0732,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 58,
+       "mean_predicted": 0.067,
+       "observed_occupied": 0.034
+      },
+      {
+       "range": [
+        0.2,
+        0.4
+       ],
+       "n": 18,
+       "mean_predicted": 0.278,
+       "observed_occupied": 0.389
+      },
+      {
+       "range": [
+        0.4,
+        0.6
+       ],
+       "n": 9,
+       "mean_predicted": 0.462,
+       "observed_occupied": 0.889
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 35,
+       "mean_predicted": 0.973,
+       "observed_occupied": 0.943
+      }
+     ]
+    }
+   },
+   "schedule_mismatch_empty": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 13,
+     "tn": 107,
+     "fn": 0,
+     "accuracy": 0.8917,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "false_positive_rate": 0.1083,
+     "false_negative_rate": null
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 70,
+     "tn": 50,
+     "fn": 0,
+     "accuracy": 0.4167,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "false_positive_rate": 0.5833,
+     "false_negative_rate": null
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 0,
+     "fp": 10,
+     "tn": 110,
+     "fn": 0,
+     "accuracy": 0.9167,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "false_positive_rate": 0.0833,
+     "false_negative_rate": null
+    },
+    "fusion_decided_only": {
+     "n": 111,
+     "tp": 0,
+     "fp": 1,
+     "tn": 110,
+     "fn": 0,
+     "accuracy": 0.991,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "false_positive_rate": 0.009,
+     "false_negative_rate": null,
+     "coverage": 0.925
+    },
+    "fusion_uncertain_steps": 9,
+    "fusion_confident_errors": 1,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0172,
+     "ece": 0.0417,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 113,
+       "mean_predicted": 0.016,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.2,
+        0.4
+       ],
+       "n": 4,
+       "mean_predicted": 0.26,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.6,
+        0.8
+       ],
+       "n": 2,
+       "mean_predicted": 0.615,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 1,
+       "mean_predicted": 0.93,
+       "observed_occupied": 0.0
+      }
+     ]
+    }
+   },
+   "unscheduled_occupancy": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 54,
+     "fp": 14,
+     "tn": 36,
+     "fn": 16,
+     "accuracy": 0.75,
+     "precision": 0.7941,
+     "recall": 0.7714,
+     "f1": 0.7826,
+     "false_positive_rate": 0.28,
+     "false_negative_rate": 0.2286
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 18,
+     "tn": 32,
+     "fn": 70,
+     "accuracy": 0.2667,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "false_positive_rate": 0.36,
+     "false_negative_rate": 1.0
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 70,
+     "fp": 11,
+     "tn": 39,
+     "fn": 0,
+     "accuracy": 0.9083,
+     "precision": 0.8642,
+     "recall": 1.0,
+     "f1": 0.9272,
+     "false_positive_rate": 0.22,
+     "false_negative_rate": 0.0
+    },
+    "fusion_decided_only": {
+     "n": 111,
+     "tp": 70,
+     "fp": 2,
+     "tn": 39,
+     "fn": 0,
+     "accuracy": 0.982,
+     "precision": 0.9722,
+     "recall": 1.0,
+     "f1": 0.9859,
+     "false_positive_rate": 0.0488,
+     "false_negative_rate": 0.0,
+     "coverage": 0.925
+    },
+    "fusion_uncertain_steps": 9,
+    "fusion_confident_errors": 2,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0212,
+     "ece": 0.0299,
+     "bins": [
+      {
+       "range": [
+        0.0,
+        0.2
+       ],
+       "n": 42,
+       "mean_predicted": 0.031,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.2,
+        0.4
+       ],
+       "n": 5,
+       "mean_predicted": 0.286,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.4,
+        0.6
+       ],
+       "n": 1,
+       "mean_predicted": 0.539,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 72,
+       "mean_predicted": 0.968,
+       "observed_occupied": 0.972
+      }
+     ]
+    }
+   },
+   "pir_only_zone": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 61,
+     "fp": 7,
+     "tn": 35,
+     "fn": 17,
+     "accuracy": 0.8,
+     "precision": 0.8971,
+     "recall": 0.7821,
+     "f1": 0.8357,
+     "false_positive_rate": 0.1667,
+     "false_negative_rate": 0.2179
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 78,
+     "fp": 0,
+     "tn": 42,
+     "fn": 0,
+     "accuracy": 1.0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 0.0
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 78,
+     "fp": 32,
+     "tn": 10,
+     "fn": 0,
+     "accuracy": 0.7333,
+     "precision": 0.7091,
+     "recall": 1.0,
+     "f1": 0.8298,
+     "false_positive_rate": 0.7619,
+     "false_negative_rate": 0.0
+    },
+    "fusion_decided_only": {
+     "n": 69,
+     "tp": 56,
+     "fp": 3,
+     "tn": 10,
+     "fn": 0,
+     "accuracy": 0.9565,
+     "precision": 0.9492,
+     "recall": 1.0,
+     "f1": 0.9739,
+     "false_positive_rate": 0.2308,
+     "false_negative_rate": 0.0,
+     "coverage": 0.575
+    },
+    "fusion_uncertain_steps": 51,
+    "fusion_confident_errors": 3,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.109,
+     "ece": 0.2524,
+     "bins": [
+      {
+       "range": [
+        0.2,
+        0.4
+       ],
+       "n": 37,
+       "mean_predicted": 0.299,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.4,
+        0.6
+       ],
+       "n": 22,
+       "mean_predicted": 0.481,
+       "observed_occupied": 1.0
+      },
+      {
+       "range": [
+        0.6,
+        0.8
+       ],
+       "n": 4,
+       "mean_predicted": 0.741,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 57,
+       "mean_predicted": 0.898,
+       "observed_occupied": 0.982
+      }
+     ]
+    }
+   },
+   "co2_only_zone": {
+    "steps": 120,
+    "pir_only": {
+     "n": 120,
+     "tp": 0,
+     "fp": 0,
+     "tn": 42,
+     "fn": 78,
+     "accuracy": 0.35,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 1.0
+    },
+    "schedule_only": {
+     "n": 120,
+     "tp": 78,
+     "fp": 0,
+     "tn": 42,
+     "fn": 0,
+     "accuracy": 1.0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positive_rate": 0.0,
+     "false_negative_rate": 0.0
+    },
+    "fusion_fail_safe": {
+     "n": 120,
+     "tp": 78,
+     "fp": 42,
+     "tn": 0,
+     "fn": 0,
+     "accuracy": 0.65,
+     "precision": 0.65,
+     "recall": 1.0,
+     "f1": 0.7879,
+     "false_positive_rate": 1.0,
+     "false_negative_rate": 0.0
+    },
+    "fusion_decided_only": {
+     "n": 69,
+     "tp": 69,
+     "fp": 0,
+     "tn": 0,
+     "fn": 0,
+     "accuracy": 1.0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "false_positive_rate": null,
+     "false_negative_rate": 0.0,
+     "coverage": 0.575
+    },
+    "fusion_uncertain_steps": 51,
+    "fusion_confident_errors": 0,
+    "fusion_calibration": {
+     "n": 120,
+     "brier": 0.0869,
+     "ece": 0.2065,
+     "bins": [
+      {
+       "range": [
+        0.2,
+        0.4
+       ],
+       "n": 32,
+       "mean_predicted": 0.338,
+       "observed_occupied": 0.0
+      },
+      {
+       "range": [
+        0.4,
+        0.6
+       ],
+       "n": 19,
+       "mean_predicted": 0.489,
+       "observed_occupied": 0.474
+      },
+      {
+       "range": [
+        0.8,
+        1.0
+       ],
+       "n": 69,
+       "mean_predicted": 0.802,
+       "observed_occupied": 1.0
+      }
+     ]
+    }
+   }
+  },
+  "warning": "Computed on simulated data with invented noise models. Not a real-world accuracy figure."
+ },
+ "ablations": {
+  "no_schedule_prior": {
+   "fusion_fail_safe": {
+    "accuracy": 0.8385,
+    "precision": 0.7472,
+    "recall": 0.9932,
+    "f1": 0.8528,
+    "false_positive_rate": 0.2994,
+    "false_negative_rate": 0.0068
+   },
+   "fusion_decided_only": {
+    "accuracy": 0.9799,
+    "precision": 0.968,
+    "recall": 0.9909,
+    "f1": 0.9793,
+    "false_positive_rate": 0.0302,
+    "false_negative_rate": 0.0091,
+    "coverage": 0.7346
+   },
+   "uncertain_steps": 414,
+   "confident_errors": 23,
+   "brier": 0.0495,
+   "ece": 0.0359
+  },
+  "no_history_prior": {
+   "fusion_fail_safe": {
+    "accuracy": 0.8571,
+    "precision": 0.7695,
+    "recall": 0.9946,
+    "f1": 0.8677,
+    "false_positive_rate": 0.2655,
+    "false_negative_rate": 0.0054
+   },
+   "fusion_decided_only": {
+    "accuracy": 0.9823,
+    "precision": 0.9717,
+    "recall": 0.9936,
+    "f1": 0.9825,
+    "false_positive_rate": 0.0288,
+    "false_negative_rate": 0.0064,
+    "coverage": 0.7981
+   },
+   "uncertain_steps": 315,
+   "confident_errors": 22,
+   "brier": 0.0507,
+   "ece": 0.0359
+  },
+  "no_co2": {
+   "fusion_fail_safe": {
+    "accuracy": 0.8391,
+    "precision": 0.748,
+    "recall": 0.9932,
+    "f1": 0.8533,
+    "false_positive_rate": 0.2982,
+    "false_negative_rate": 0.0068
+   },
+   "fusion_decided_only": {
+    "accuracy": 0.9707,
+    "precision": 0.9497,
+    "recall": 0.9909,
+    "f1": 0.9699,
+    "false_positive_rate": 0.0477,
+    "false_negative_rate": 0.0091,
+    "coverage": 0.7436
+   },
+   "uncertain_steps": 400,
+   "confident_errors": 34,
+   "brier": 0.0424,
+   "ece": 0.0448
+  },
+  "no_priors_no_co2": {
+   "fusion_fail_safe": {
+    "accuracy": 0.8327,
+    "precision": 0.7404,
+    "recall": 0.9932,
+    "f1": 0.8484,
+    "false_positive_rate": 0.3103,
+    "false_negative_rate": 0.0068
+   },
+   "fusion_decided_only": {
+    "accuracy": 0.9712,
+    "precision": 0.9498,
+    "recall": 0.9903,
+    "f1": 0.9696,
+    "false_positive_rate": 0.0453,
+    "false_negative_rate": 0.0097,
+    "coverage": 0.7128
+   },
+   "uncertain_steps": 448,
+   "confident_errors": 32,
+   "brier": 0.0603,
+   "ece": 0.0231
+  }
+ },
+ "harsher_simulator_noise": {
+  "changes": {
+   "mmwave_detect": 0.8,
+   "pir_empty_fp": 0.08,
+   "mmwave_empty_fp": 0.08,
+   "co2_per_person_ppm": 12,
+   "co2_noise_sd_ppm": 20
+  },
+  "overall": {
+   "fusion_fail_safe": {
+    "accuracy": 0.7897,
+    "precision": 0.694,
+    "recall": 0.9905,
+    "f1": 0.8162,
+    "false_positive_rate": 0.3891,
+    "false_negative_rate": 0.0095
+   },
+   "fusion_decided_only": {
+    "accuracy": 0.9487,
+    "precision": 0.9185,
+    "recall": 0.9882,
+    "f1": 0.9521,
+    "false_positive_rate": 0.0935,
+    "false_negative_rate": 0.0118,
+    "coverage": 0.7365
+   },
+   "uncertain_steps": 411,
+   "confident_errors": 59,
+   "brier": 0.0702,
+   "ece": 0.0477
+  },
+  "pir_only": {
+   "n": 1560,
+   "tp": 438,
+   "fp": 263,
+   "tn": 562,
+   "fn": 297,
+   "accuracy": 0.641,
+   "precision": 0.6248,
+   "recall": 0.5959,
+   "f1": 0.61,
+   "false_positive_rate": 0.3188,
+   "false_negative_rate": 0.4041
+  },
+  "schedule_only": {
+   "n": 1560,
+   "tp": 446,
+   "fp": 98,
+   "tn": 727,
+   "fn": 289,
+   "accuracy": 0.7519,
+   "precision": 0.8199,
+   "recall": 0.6068,
+   "f1": 0.6974,
+   "false_positive_rate": 0.1188,
+   "false_negative_rate": 0.3932
+  }
+ }
+}
