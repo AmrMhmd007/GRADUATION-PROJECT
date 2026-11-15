@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import useEscapeKey from "../../hooks/useEscapeKey";
+import useDialogFocus from "../../hooks/useDialogFocus";
 import { api, ApiError } from "../../api/client";
 import ScheduledAccessSection from "./ScheduledAccessSection";
 import StaffAnomalySection from "./StaffAnomalySection";
@@ -23,6 +25,8 @@ const ACADEMIC_TITLES = [
 // the existing AccessEvent model is door/credential-keyed. That join isn't
 // built yet, so it's left out here rather than faked.
 export default function StaffProfile({ staff, college, department, onClose, onStaffRemoved, onStaffUpdated }) {
+  useEscapeKey(onClose);
+  const dlgRef = useDialogFocus();
   const [assignedDoors, setAssignedDoors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState(null);
@@ -198,7 +202,7 @@ export default function StaffProfile({ staff, college, department, onClose, onSt
 
   return (
     <div className="aa-modal-backdrop" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Staff profile" className="aa-modal" onClick={(e) => e.stopPropagation()}>
+      <div ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Staff profile" className="aa-modal" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
 
         <div className="aa-profile-header">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useDialogFocus from "../../hooks/useDialogFocus";
 import { api } from "../../api/client";
 import useEscapeKey from "../../hooks/useEscapeKey";
 import { HealthPill, SourceBadge } from "./Badges";
@@ -12,6 +13,7 @@ export default function RoomIntelPanel({ room, onClose, onOpenRoomProfile }) {
   const [timeline, setTimeline] = useState([]);
   const [err, setErr] = useState(null);
   useEscapeKey(onClose);
+  const dlgRef = useDialogFocus();
 
   useEffect(() => {
     let live = true;
@@ -24,7 +26,7 @@ export default function RoomIntelPanel({ room, onClose, onOpenRoomProfile }) {
   const occ = profile?.occupancy;
   return (
     <div className="room-profile-overlay" onClick={onClose}>
-      <div className="room-profile-card" role="dialog" aria-modal="true" aria-labelledby="ri-title" onClick={(e) => e.stopPropagation()}>
+      <div className="room-profile-card" ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ri-title" onClick={(e) => e.stopPropagation()}>
         <div className="room-profile-header">
           <h2 id="ri-title">{room.name}</h2>
           <div className="ph-actions">

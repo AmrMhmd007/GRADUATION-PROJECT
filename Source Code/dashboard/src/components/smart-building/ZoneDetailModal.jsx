@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import useDialogFocus from "../../hooks/useDialogFocus";
 import { api } from "../../api/client";
 import AutomationLogFeed from "./AutomationLogFeed";
 import { formatElapsedSince, formatWatts, OCCUPANCY_LABELS, pickBestSchedule } from "./sbUtils";
@@ -63,6 +64,7 @@ function DeviceRow({ device, canControl, onToggleOn, onToggleAuto, busy }) {
 
 export default function ZoneDetailModal({ zoneId, onClose, canControl }) {
   useEscapeKey(onClose);
+  const dlgRef = useDialogFocus();
   const [zone, setZone] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [err, setErr] = useState(null);
@@ -140,7 +142,7 @@ export default function ZoneDetailModal({ zoneId, onClose, canControl }) {
   if (!zone) {
     return (
       <div className="room-profile-overlay" onClick={onClose}>
-        <div role="dialog" aria-modal="true" aria-label="Zone details" className="room-profile-card" onClick={(e) => e.stopPropagation()}>
+        <div ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Zone details" className="room-profile-card" onClick={(e) => e.stopPropagation()}>
           <p className="muted">{err || "Loading zone…"}</p>
         </div>
       </div>
@@ -154,7 +156,7 @@ export default function ZoneDetailModal({ zoneId, onClose, canControl }) {
 
   return (
     <div className="room-profile-overlay" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Zone details" className="room-profile-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "680px" }}>
+      <div ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Zone details" className="room-profile-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "680px" }}>
         <div className="room-profile-header">
           <div>
             <h2>{zone.name}</h2>

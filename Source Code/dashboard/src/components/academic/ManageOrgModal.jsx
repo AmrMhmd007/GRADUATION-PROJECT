@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import useEscapeKey from "../../hooks/useEscapeKey";
+import useDialogFocus from "../../hooks/useDialogFocus";
 import { api, ApiError } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -9,6 +11,8 @@ import ConfirmDialog from "./ConfirmDialog";
 // (departments/staff/courses/scope grants) — this UI surfaces that 409
 // as a clear message rather than silently failing.
 export default function ManageOrgModal({ onClose, onChanged }) {
+  useEscapeKey(onClose);
+  const dlgRef = useDialogFocus();
   const [colleges, setColleges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState(null);
@@ -166,7 +170,7 @@ export default function ManageOrgModal({ onClose, onChanged }) {
 
   return (
     <div className="aa-modal-backdrop" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Manage organization" className="aa-modal aa-manage-modal" onClick={(e) => e.stopPropagation()}>
+      <div ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Manage organization" className="aa-modal aa-manage-modal" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
         <h2 className="aa-title">Manage Colleges &amp; Departments</h2>
         <p className="aa-subtitle">Add, rename, or remove colleges and their departments. Deleting is blocked while staff, courses, or sub-departments still depend on it.</p>

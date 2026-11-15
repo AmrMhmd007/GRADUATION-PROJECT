@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useDialogFocus from "../hooks/useDialogFocus";
 import { api } from "../api/client";
 import useEscapeKey from "../hooks/useEscapeKey";
 import DoorAnomalyPanel from "./academic/DoorAnomalyPanel";
@@ -40,6 +41,7 @@ export default function RoomProfile({
   onOpenZone,
 }) {
   useEscapeKey(onClose);
+  const dlgRef = useDialogFocus();
   const [busy, setBusy] = useState(false);
   const [requested, setRequested] = useState(false);
   const [newPlugLabel, setNewPlugLabel] = useState("");
@@ -93,7 +95,7 @@ export default function RoomProfile({
 
   return (
     <div className="room-profile-overlay" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Room profile" className="room-profile-card" onClick={(e) => e.stopPropagation()}>
+      <div ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Room profile" className="room-profile-card" onClick={(e) => e.stopPropagation()}>
         <div className="room-profile-header">
           <div>
             <h2>{door.name}</h2>

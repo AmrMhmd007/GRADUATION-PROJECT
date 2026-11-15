@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import useEscapeKey from "../../hooks/useEscapeKey";
+import useDialogFocus from "../../hooks/useDialogFocus";
 import { api } from "../../api/client";
 
 // High-risk destructive workflow for permanently deleting a College and its
@@ -8,6 +10,7 @@ import { api } from "../../api/client";
 // here but VERIFIED ONLY by the backend (POST .../cascade-delete) — this
 // component never itself decides whether the name or password is correct.
 export default function DeleteCollegeModal({ college, onClose, onDeleted }) {
+  const dlgRef = useDialogFocus();
   const [impact, setImpact] = useState(null);
   const [loadErr, setLoadErr] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -15,6 +18,7 @@ export default function DeleteCollegeModal({ college, onClose, onDeleted }) {
   const [confirmName, setConfirmName] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  useEscapeKey(() => { if (!busy) onClose(); });
   const [err, setErr] = useState(null);
 
   useEffect(() => {
@@ -57,7 +61,7 @@ export default function DeleteCollegeModal({ college, onClose, onDeleted }) {
 
   return (
     <div className="aa-modal-backdrop aa-danger-modal" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Delete college" className="aa-modal" style={{ maxWidth: 480 }}>
+      <div ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Delete college" className="aa-modal" style={{ maxWidth: 480 }}>
         <h3>Delete "{college.name}"?</h3>
 
         <div className="aa-danger-banner">

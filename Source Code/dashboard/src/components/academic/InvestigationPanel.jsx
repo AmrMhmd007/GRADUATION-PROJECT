@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useDialogFocus from "../../hooks/useDialogFocus";
 import { api, ApiError } from "../../api/client";
 import Breadcrumb from "./Breadcrumb";
 import useEscapeKey from "../../hooks/useEscapeKey";
@@ -25,6 +26,7 @@ function fmt(iso) {
 
 export default function InvestigationPanel({ eventId, canManageStatus, onClose }) {
   useEscapeKey(onClose);
+  const dlgRef = useDialogFocus();
   const [detail, setDetail] = useState(null);
   const [timeline, setTimeline] = useState(null);
   const [err, setErr] = useState(null);
@@ -79,7 +81,7 @@ export default function InvestigationPanel({ eventId, canManageStatus, onClose }
 
   return (
     <div className="aa-modal-backdrop" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Access event investigation" className="aa-modal" style={{ maxWidth: "780px" }} onClick={(e) => e.stopPropagation()}>
+      <div ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Access event investigation" className="aa-modal" style={{ maxWidth: "780px" }} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
         <Breadcrumb crumbs={[{ label: "Investigation" }, { label: `Access Event #${eventId}` }]} />
 

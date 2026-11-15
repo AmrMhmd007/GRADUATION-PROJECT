@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import useEscapeKey from "../../hooks/useEscapeKey";
+import useDialogFocus from "../../hooks/useDialogFocus";
 import { api } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -17,6 +19,8 @@ function fmtTime(t) {
 // enforced server-side (app/routers/academic.py) — this UI just surfaces
 // the real backend 409 text verbatim, never a generic "Something went wrong".
 export default function CourseAssignmentsModal({ course, staffOptions, onClose, onChanged }) {
+  useEscapeKey(onClose);
+  const dlgRef = useDialogFocus();
   const [assignments, setAssignments] = useState([]);
   const [schedules, setSchedules] = useState([]);
   const [doors, setDoors] = useState([]);
@@ -257,7 +261,7 @@ export default function CourseAssignmentsModal({ course, staffOptions, onClose, 
 
   return (
     <div className="aa-modal-backdrop" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Course assignments" className="aa-modal aa-modal-wide" onClick={(e) => e.stopPropagation()}>
+      <div ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Course assignments" className="aa-modal aa-modal-wide" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
         <h2 className="aa-title">{course.code} — {course.name}</h2>
         <p className="aa-subtitle">Course Assignments &mdash; instructor, section, semester, and room/schedule.</p>

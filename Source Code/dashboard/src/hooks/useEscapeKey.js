@@ -1,16 +1,21 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { createDialogStack } from "./dialogStack";
 
-// Stage E-hardening / E15 (accessibility): every modal in this app closes on
-// a backdrop click, but none of them responded to Escape — a real keyboard-
-// only gap. One small shared hook rather than duplicating the same
-// addEventListener/cleanup in every modal component.
+const stack = createDialogStack();
+
+// Escape closes the modal. Stack-aware: with nested dialogs only the topmost
+// one closes. (Previously every open modal's window listener fired at once.)
 export default function useEscapeKey(onClose, active = true) {
+  const cb = useRef(onClose);
+  useEffect(() => { cb.current = onClose; });
   useEffect(() => {
-    if (!active || !onClose) return undefined;
+    if (!active) return undefined;
+    const token = {};
+    stack.push(token);
     function handleKeyDown(e) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && stack.isTop(token) && cb.current) cb.current();
     }
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, active]);
+    return () => { window.removeEventListener("keydown", handleKeyDown); stack.remove(token); };
+  }, [active]);
 }
