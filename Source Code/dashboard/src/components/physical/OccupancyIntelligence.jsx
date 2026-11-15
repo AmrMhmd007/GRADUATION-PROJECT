@@ -10,6 +10,13 @@ import { fmtDateTime } from "./util";
 
 const STATE_TONE = { OCCUPIED: "info", VACANT: "ok", UNCERTAIN: "warn" };
 const STATE_FILL = { OCCUPIED: "#28256c", VACANT: "#7cc4ac", UNCERTAIN: "#e8b84a" };
+const REASON_TEXT = {
+  no_live_evidence: "no live evidence (everything is missing, stale, invalid or failed)",
+  hard_conflict: "presence sensors contradict each other",
+  insufficient_margin: "the evidence is not strong enough either way",
+  vacant_needs_stillness_capable_sensor: "a PIR alone cannot show a room is empty (it misses still people); no live mmWave or people counter confirms it",
+  expected_sensor_silent: "a registered mmWave or people counter is silent",
+};
 const pct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 
 function SourceChip({ source }) {
@@ -71,7 +78,7 @@ function EvidenceTable({ contributions }) {
               <td>{String(c.reading)}</td>
               <td>{c.age_s == null ? "—" : `${Math.round(c.age_s)} s`}</td>
               <td className="oi-num">{c.state === "used" ? (c.llr > 0 ? "+" : "") + c.llr.toFixed(2) : "—"}</td>
-              <td><Chip tone={c.state === "used" ? "ok" : c.state === "redundant" || c.state === "trend_sample" ? "muted" : "warn"}>{c.state}</Chip>
+              <td><Chip tone={c.state === "used" ? "ok" : ["redundant", "trend_sample", "superseded", "ignored"].includes(c.state) ? "muted" : "warn"}>{c.state}</Chip>
                 <div className="ci-meta">{c.note}</div></td>
             </tr>
           ))}
@@ -87,14 +94,20 @@ function DecisionPanel({ decision, extraNotes }) {
     <div className="oi-decision">
       <div className="ci-stats">
         <Stat label="State" value={d.state} sub={d.leaning ? `leaning ${d.leaning.toLowerCase()}` : undefined} tone={STATE_TONE[d.state]} />
-        <Stat label="Confidence" value={d.reasons?.includes("no_live_evidence") ? undefined : pct(d.confidence)}
+        <Stat label={d.state === "UNCERTAIN" ? "Leaning probability" : "Confidence"} value={d.reasons?.includes("no_live_evidence") ? undefined : pct(d.confidence)}
           unavailableReason="No live evidence" sub={d.p_occupied != null ? `P(occupied) ${d.p_occupied.toFixed(2)}` : undefined} />
         <Stat label="Last evidence" value={d.last_evidence_at ? fmtDateTime(d.last_evidence_at) : undefined}
           unavailableReason={d.last_reading_at ? `Newest reading ${fmtDateTime(d.last_reading_at)} is stale or invalid` : "None received"}
           sub={d.evidence_age_s != null ? `${Math.round(d.evidence_age_s)} s old` : undefined} />
       </div>
       <p className="oi-summary" role="status">{d.summary}</p>
-      {d.reasons?.length > 0 && <p className="ci-meta">Why uncertain: {d.reasons.join(", ").replaceAll("_", " ")}</p>}
+      {d.reasons?.length > 0 && <p className="ci-meta">Why uncertain: {d.reasons.map((r) => REASON_TEXT[r] || r.replaceAll("_", " ")).join("; ")}</p>}
+      {d.expected_silent?.length > 0 && (
+        <div className="ci-state" data-kind="unavailable">
+          <strong>Expected sensor not reporting</strong>
+          <span>{d.expected_silent.join(", ")} is registered for this zone but has no live reading, so a vacant verdict is withheld.</span>
+        </div>
+      )}
       {(d.conflict.hard || d.conflict.soft) && (
         <div className="ci-state" data-kind={d.conflict.hard ? "error" : "unavailable"}>
           <strong>{d.conflict.hard ? "Hard sensor conflict" : "Soft sensor conflict"}</strong>
@@ -112,26 +125,40 @@ function DecisionPanel({ decision, extraNotes }) {
   );
 }
 
-function EvaluationTable({ evaluation }) {
-  const o = evaluation.overall;
-  const rows = [["PIR only", o.pir_only], ["Timetable only", o.schedule_only],
-    ["Fusion (uncertain → treated as occupied)", o.fusion_fail_safe], ["Fusion (decided steps only)", o.fusion_decided_only]];
+function MetricsTable({ overall }) {
+  const rows = [["PIR only", overall.pir_only], ["Timetable only", overall.schedule_only],
+    ["Fusion (uncertain → treated as occupied)", overall.fusion_fail_safe], ["Fusion (decided steps only)", overall.fusion_decided_only]];
   const f = (v) => (v == null ? "—" : v.toFixed(3));
   return (
+    <div className="oi-scroll">
+      <table className="ci-table">
+        <thead><tr><th>Predictor</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>False pos. rate</th><th>False neg. rate</th></tr></thead>
+        <tbody>
+          {rows.map(([n, m]) => (
+            <tr key={n}><td>{n}{m.coverage != null ? <span className="ci-meta"> · coverage {pct(m.coverage)}</span> : null}</td>
+              <td>{f(m.accuracy)}</td><td>{f(m.precision)}</td><td>{f(m.recall)}</td><td>{f(m.f1)}</td>
+              <td>{f(m.false_positive_rate)}</td><td>{f(m.false_negative_rate)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="ci-meta">{overall.fusion_uncertain_steps} uncertain steps · {overall.fusion_confident_errors} confident errors
+        · Brier {overall.fusion_calibration.brier ?? "—"} · calibration error {overall.fusion_calibration.ece ?? "—"}</p>
+    </div>
+  );
+}
+
+function EvaluationTable({ evaluation }) {
+  return (
     <Card title="Evaluation on simulated scenarios" icon="cpu" actions={<Chip tone="warn">SIMULATED · not real-world accuracy</Chip>}>
-      <div className="oi-scroll">
-        <table className="ci-table">
-          <thead><tr><th>Predictor</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>False pos. rate</th><th>False neg. rate</th></tr></thead>
-          <tbody>
-            {rows.map(([n, m]) => (
-              <tr key={n}><td>{n}{m.coverage != null ? <span className="ci-meta"> · coverage {pct(m.coverage)}</span> : null}</td>
-                <td>{f(m.accuracy)}</td><td>{f(m.precision)}</td><td>{f(m.recall)}</td><td>{f(m.f1)}</td>
-                <td>{f(m.false_positive_rate)}</td><td>{f(m.false_negative_rate)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="ci-meta">{evaluation.warning} Calibration: Brier {o.fusion_calibration.brier}, ECE {o.fusion_calibration.ece}.</p>
+      <h4 className="oi-h">Core scenarios ({evaluation.overall.fusion_fail_safe.n} steps)</h4>
+      <MetricsTable overall={evaluation.overall} />
+      {evaluation.stress && (
+        <>
+          <h4 className="oi-h">Stress scenarios: sensor outage and correlated misses ({evaluation.stress.overall.fusion_fail_safe.n} steps)</h4>
+          <MetricsTable overall={evaluation.stress.overall} />
+        </>
+      )}
+      <p className="ci-meta">{evaluation.warning}</p>
     </Card>
   );
 }
@@ -177,7 +204,7 @@ function Simulation() {
       <Card title="Scenario" icon="layers" actions={<SourceChip source="SIMULATED" />}>
         <label className="oi-field">Scenario
           <select value={name} onChange={(e) => setName(e.target.value)} aria-label="Simulation scenario">
-            {scenarios.map((s) => <option key={s.name} value={s.name}>{s.name.replaceAll("_", " ")}</option>)}
+            {scenarios.map((s) => <option key={s.name} value={s.name}>{s.name.replaceAll("_", " ")}{s.group === "stress" ? " (stress)" : ""}</option>)}
           </select>
         </label>
         {sc && (
@@ -258,7 +285,7 @@ function LiveZone() {
           </Card>
           <Card title="Recent sensor events (last 3 hours)" icon="info">
             {cur.timeline.length ? (
-              <ul className="oi-list">{cur.timeline.slice(-12).reverse().map((e, i) => <li key={i}>{fmtDateTime(e.t)} — {e.occupied ? "presence" : "clear"}</li>)}</ul>
+              <ul className="oi-list">{cur.timeline.slice(-12).reverse().map((e, i) => <li key={i}>{fmtDateTime(e.t)} — {e.occupied ? "presence" : "clear"} <Chip tone={e.source === "REAL" ? "ok" : "warn"}>{e.source}</Chip></li>)}</ul>
             ) : <State kind="empty" compact title="No sensor events">Nothing was recorded for this zone in the last 3 hours.</State>}
           </Card>
           <Card title="Automation advice (read-only)" icon="gear"
