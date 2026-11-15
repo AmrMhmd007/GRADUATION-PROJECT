@@ -1,0 +1,49 @@
+{
+  "template_version": "2026-11-15",
+  "how_to_use": "Copy the entry object once per piece of evidence, fill it in, and add it to the 'entries' list of a copy of this file named aiu-evidence-intake-log.json. Leave unknown fields as null. Do not type coordinates here: coordinates belong only in the original file you attach. Never guess a value.",
+  "allowed_values": {
+    "evidence_class": ["OFFICIAL_UNIVERSITY", "GOVERNMENT_CADASTRAL", "LICENSED_IMAGERY", "SECONDARY", "UNVERIFIED_OBSERVATION"],
+    "item_type": ["campus_boundary", "building_location", "building_footprint", "building_name", "imagery_date_and_licence"],
+    "permission_status": ["GRANTED_IN_WRITING", "PUBLIC_TERMS_ALLOW", "REFUSED", "NOT_ASKED", "UNKNOWN"],
+    "reviewer_decision": ["PENDING", "ACCEPTED", "REJECTED", "NEEDS_MORE"]
+  },
+  "entry": {
+    "entry_id": null,
+    "item_ids": ["B1"],
+    "targets": ["aiu-campus-boundary"],
+    "evidence_class": null,
+    "item_type": null,
+    "title": null,
+    "collected_by": null,
+    "collected_on": null,
+    "source": {
+      "issuer": null,
+      "url": null,
+      "document_title": null,
+      "document_or_capture_date": null,
+      "version_or_edition": null,
+      "contact_person_or_office": null,
+      "how_obtained": null
+    },
+    "files": [
+      {"path": null, "kind": "screenshot | pdf | cad | gis | photo | email | other", "sha256": null, "description": null}
+    ],
+    "what_it_shows": null,
+    "coordinate_system_stated_by_source": null,
+    "accuracy_stated_by_source": null,
+    "permission": {
+      "status": null,
+      "granted_by": null,
+      "date": null,
+      "scope": null,
+      "attribution_text_required": null,
+      "may_trace_vector_data": null,
+      "may_redistribute": null,
+      "licence_or_terms_reference": null
+    },
+    "limitations_noted": null,
+    "reviewer": {"name": null, "decision": "PENDING", "date": null, "notes": null},
+    "records_to_update": []
+  },
+  "entries": []
+}
