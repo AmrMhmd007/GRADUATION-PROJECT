@@ -50,3 +50,8 @@ main table tbody tr:hover td { background: var(--bg-hover); }
 .aa-status-pill.active { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
 .aa-status-pill.pending { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
 .aa-status-pill.expired { background: var(--bad-bg); color: var(--bad-text); border-color: var(--bad-border); }
+
+/* Academic toolbars: search and filters group on the left; the first action button sits right. */
+.aa-toolbar { justify-content: flex-start; }
+.aa-toolbar > button:not(.secondary):first-of-type, .aa-toolbar > button:first-of-type { margin-left: auto; }
+.aa-toolbar > select, .aa-toolbar > .aa-search { height: var(--control-h); }

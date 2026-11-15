@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { resultTone } from "./resultTone";
 import { StatusBadge } from "../ui/StatusBadge";
 import { api } from "../api/client";
 
@@ -285,7 +286,7 @@ export default function CommandCenter({ onOpenDoor, onInvestigateEvent }) {
                     </td>
                     <td>{e.user_name || <span className="muted">Unresolved credential</span>}</td>
                     <td>{e.method}</td>
-                    <td><StatusBadge tone={e.result === "granted" ? "ok" : "bad"} size="xs">{e.result}</StatusBadge></td>
+                    <td><StatusBadge tone={resultTone(e.result)} size="xs">{e.result}</StatusBadge></td>
                     <td>
                       {e.investigation_status
                         ? <StatusBadge tone="warn">{INVESTIGATION_LABEL[e.investigation_status] || e.investigation_status}</StatusBadge>

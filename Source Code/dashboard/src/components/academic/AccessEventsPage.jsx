@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { resultTone } from "../resultTone";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 
@@ -128,7 +129,7 @@ export default function AccessEventsPage({ onInvestigateEvent }) {
                     <td>{e.building || <span className="muted">—</span>}</td>
                     <td>{e.user_name || <span className="muted">Unresolved credential</span>}</td>
                     <td>{e.method}</td>
-                    <td><StatusBadge tone={e.result === "granted" ? "ok" : "bad"} size="xs">{e.result}</StatusBadge></td>
+                    <td><StatusBadge tone={resultTone(e.result)} size="xs">{e.result}</StatusBadge></td>
                     <td>{e.has_evidence ? "Recorded" : <span className="muted">Not recorded</span>}</td>
                     <td>
                       {e.investigation_status

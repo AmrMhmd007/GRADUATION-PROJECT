@@ -1,3 +1,4 @@
+import { resultTone } from "./resultTone";
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { Card, MetricCard, PageHeader, StatusBadge, Button } from "../ui";
@@ -55,6 +56,7 @@ export default function SystemHome({
   const [automation, setAutomation] = useState(null);
   const [health, setHealth] = useState(null);
   const [energy, setEnergy] = useState(undefined); // undefined = loading, null = unavailable
+  const [energyErr, setEnergyErr] = useState(null);
   const [loadErr, setLoadErr] = useState(null);
   const [loadedAt, setLoadedAt] = useState(null);
 
@@ -79,6 +81,7 @@ export default function SystemHome({
         setLoadErr(core.reason?.message || "request failed");
       }
       setEnergy(en.status === "fulfilled" ? en.value : null);
+      setEnergyErr(en.status === "rejected" ? (en.reason?.message || "request failed") : null);
     })();
     return () => { cancelled = true; };
   }, []);
@@ -126,7 +129,7 @@ export default function SystemHome({
 
       <div className="home-kpis">
         <MetricCard icon="bolt" label="Energy (now)" value={energyKw} unit=" kW" source={energySource}
-          unavailableReason={energy === undefined ? "Loading…" : energy === null ? "Energy intelligence not available for this account" : "No fresh power readings"}
+          unavailableReason={energy === undefined ? "Loading…" : energy === null ? `Energy data could not be loaded (${String(energyErr || "request failed").slice(0, 80)})` : "No fresh power readings"}
           sub={energy ? `${energy.devices_counted} metered, ${energy.devices_unknown_or_stale} unknown or stale` : undefined}
           onClick={() => onSelectTab("physical")} />
         <MetricCard icon="users" label="Zones occupied" value={automation ? `${automation.zones_occupied}/${automation.zones_total}` : null}
@@ -134,7 +137,7 @@ export default function SystemHome({
         <MetricCard icon="cpu" label="Devices online" value={health && health.length ? `${online}/${health.length}` : null}
           unavailableReason={health && health.length === 0 ? "No hardware has reported a heartbeat yet" : loadErr ? "Unavailable" : "Loading…"}
           tone={health && health.length && online < health.length ? "warn" : undefined} onClick={() => onSelectTab("smart")} />
-        <MetricCard icon="alert" label="Unresolved alerts" value={unresolvedAlertCount} tone={unresolvedAlertCount > 0 ? "bad" : "ok"}
+        <MetricCard icon="alert" label="Unresolved alerts" value={loadErr ? null : unresolvedAlertCount} unavailableReason="Couldn't refresh; last known value hidden" tone={loadErr ? undefined : unresolvedAlertCount > 0 ? "bad" : "ok"}
           onClick={() => onSelectTab("command")} />
       </div>
 
@@ -158,7 +161,7 @@ export default function SystemHome({
               <ul className="home-feed">
                 {summary.recent_events.slice(0, 7).map((e) => (
                   <li key={e.event_id}>
-                    <StatusBadge tone={e.result === "granted" ? "ok" : "bad"} size="xs">{e.result}</StatusBadge>
+                    <StatusBadge tone={resultTone(e.result)} size="xs">{e.result}</StatusBadge>
                     <span className="home-feed-main"><strong>{e.door_name || `Door #${e.door_id}`}</strong> <span className="muted">{e.user_name || "Unresolved credential"} · {e.method}</span></span>
                     {e.investigation_status && <StatusBadge tone="warn" size="xs">{INVESTIGATION_LABEL[e.investigation_status] || e.investigation_status}</StatusBadge>}
                     <time className="muted">{timeAgo(e.event_time)}</time>
