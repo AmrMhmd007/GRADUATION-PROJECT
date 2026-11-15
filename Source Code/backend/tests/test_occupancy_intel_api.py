@@ -33,7 +33,9 @@ def test_requires_admin(client, instructor_token):
 
 def test_scenario_list_and_run(client, admin_token):
     r = client.get("/api/occupancy-intel/simulation/scenarios", headers=_h(admin_token)).json()
-    assert r["source"] == "SIMULATED" and len(r["scenarios"]) == 13
+    assert r["source"] == "SIMULATED" and len(r["scenarios"]) == 15
+    groups = [x["group"] for x in r["scenarios"]]
+    assert groups.count("core") == 13 and groups.count("stress") == 2
     run = client.get("/api/occupancy-intel/simulation/scenarios/normal_lecture", headers=_h(admin_token)).json()
     assert run["source"] == "SIMULATED" and len(run["timeline"]) == 120
     assert {"t_min", "truth_occupied", "state", "p_occupied", "confidence"} <= set(run["timeline"][0])

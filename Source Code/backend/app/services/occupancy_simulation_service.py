@@ -52,6 +52,7 @@ class Scenario:
     # (sensor, from_min, to_min, mode)
     faults: tuple = ()
     expected_behaviour: str = ""
+    group: str = "core"   # "core" = the 13-scenario headline set; "stress" = harsher sensor-failure cases
 
 
 def _s(*a):
@@ -106,6 +107,15 @@ SCENARIOS: dict = {s.name: s for s in [
              segments=_s((10, 20, 25, 0.9), (20, 80, 25, 0.15), (80, 88, 10, 0.9)),
              sessions=_s((10, 88)), sensors=("pir",),
              expected_behaviour="Works with one sensor type; stays cautious when the PIR goes quiet."),
+    Scenario("stress_mmwave_outage_still", "Three motionless people; the mmWave goes offline for 70 minutes; PIR stays quiet; no session timetabled.", 114, 120,
+             segments=_s((10, 110, 3, 0.03)),
+             faults=_s(("mmwave", 30, 100, "offline")), group="stress",
+             expected_behaviour="Never a confident VACANT while the expected mmWave is silent: UNCERTAIN."),
+    Scenario("stress_mmwave_blind_spots", "Four nearly motionless people; the mmWave misses them in 8-minute bursts (correlated misses) while the PIR is quiet.", 115, 120,
+             segments=_s((10, 110, 4, 0.05)),
+             faults=_s(("mmwave", 20, 28, "false_negative"), ("mmwave", 40, 48, "false_negative"),
+                       ("mmwave", 60, 68, "false_negative"), ("mmwave", 80, 88, "false_negative")), group="stress",
+             expected_behaviour="KNOWN LIMITATION: when every presence sensor misses together the engine reports VACANT; only the existing verification window protects equipment."),
     Scenario("co2_only_zone", "A zone that has only a CO2 sensor; lecture timetabled.", 113, 120,
              segments=_s((10, 20, 25, 0.9), (20, 80, 25, 0.15), (80, 88, 10, 0.9)),
              sessions=_s((10, 88)), sensors=("co2",),
@@ -210,14 +220,22 @@ def generate(name: str) -> SimRun:
             if kind == "co2":
                 co2_buf.append(ev)
 
-        visible = [e for k in ("pir", "mmwave") for e in bufs[k] if e.ts is not None and (now - e.ts).total_seconds() <= 180]
+        # Recent samples of each presence sensor, plus its latest reading however old (like the database's
+        # last_seen row), so a silent sensor shows up as STALE evidence instead of vanishing.
+        visible = []
+        for k in ("pir", "mmwave"):
+            recent = [e for e in bufs[k] if e.ts is not None and (now - e.ts).total_seconds() <= 180]
+            visible += recent
+            if k in latest and latest[k] not in recent:
+                visible.append(latest[k])
         visible += [e for e in co2_buf if (now - e.ts).total_seconds() <= 660]
         steps.append(SimStep(t=t, now=now, people=people, occupied=people > 0, schedule=sched, visible=visible))
     return SimRun(sc, steps, records)
 
 
-def scenario_names() -> list:
-    return list(SCENARIOS)
+def scenario_names(group: str | None = "core") -> list:
+    """Core scenarios by default (the 13 behind the headline evaluation); group=None returns all."""
+    return [n for n, s in SCENARIOS.items() if group is None or s.group == group]
 
 
 def describe(name: str) -> dict:
@@ -226,7 +244,7 @@ def describe(name: str) -> dict:
             "sensors": list(sc.sensors), "has_timetable": sc.has_timetable,
             "sessions_min": [list(x) for x in sc.sessions], "faults": [list(f) for f in sc.faults],
             "segments": [list(x) for x in sc.segments], "expected_behaviour": sc.expected_behaviour,
-            "source": SOURCE, "step_seconds": STEP_S}
+            "source": SOURCE, "step_seconds": STEP_S, "group": sc.group}
 
 
 def records_digest(name: str) -> str:

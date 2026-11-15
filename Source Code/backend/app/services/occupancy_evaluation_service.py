@@ -35,19 +35,31 @@ def _schedule_only(step) -> bool:
     return bool(step.schedule.has_timetable and step.schedule.in_session)
 
 
-def run_scenario(name: str, config: FusionConfig = DEFAULT_CONFIG) -> dict:
+def run_scenario(name: str, config: FusionConfig = DEFAULT_CONFIG, keep_decisions: bool = False) -> dict:
     run = sim.generate(name)
     history: list = []
     rows = []
+    decisions = []
+    expected = tuple(run.scenario.sensors)   # the zone is known to have these sensor types
     for st in run.steps:
-        d = fuse(1, st.now, st.visible, st.schedule, list(history), config)
+        d = fuse(1, st.now, st.visible, st.schedule, list(history), config, expected_kinds=expected)
+        if keep_decisions:
+            decisions.append(d)
         if d.state in ("OCCUPIED", "VACANT") and d.confidence >= HISTORY_MIN_CONFIDENCE:
             history.append(HistoryObs(st.now, d.state == "OCCUPIED", d.data_source if d.data_source in ("REAL", "SIMULATED") else "SIMULATED"))
         rows.append({"t": st.t, "truth": st.occupied, "people": st.people, "fusion": d.state,
                      "p_occupied": d.p_occupied, "confidence": d.confidence,
                      "hard_conflict": d.conflict["hard"], "reasons": d.reasons,
                      "pir_only": _pir_only(st, run), "schedule_only": _schedule_only(st)})
-    return {"scenario": name, "rows": rows}
+    out = {"scenario": name, "rows": rows}
+    if keep_decisions:
+        out["decisions"] = decisions
+    return out
+
+
+def decision_at(name: str, t: int, config: FusionConfig = DEFAULT_CONFIG):
+    """The full Decision at minute t, computed exactly as the evaluation computes it."""
+    return run_scenario(name, config, keep_decisions=True)["decisions"][t]
 
 
 def _binary_metrics(pairs) -> dict:
@@ -103,7 +115,7 @@ def summarise(rows) -> dict:
 
 
 def evaluate(config: FusionConfig = DEFAULT_CONFIG, names=None) -> dict:
-    names = names or sim.scenario_names()
+    names = names or sim.scenario_names()   # core group by default: the 13 scenarios / 1,560 steps
     per, all_rows = {}, []
     for n in names:
         r = run_scenario(n, config)

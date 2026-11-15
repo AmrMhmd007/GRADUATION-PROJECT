@@ -77,6 +77,12 @@ class FusionConfig:
     use_schedule: bool = True
     use_history: bool = True
     use_co2: bool = True
+    # Safety gate: a PIR cannot see still people, so 'no motion' alone may never produce VACANT.
+    vacant_requires_stillness_sensor: bool = True
+    stillness_kinds: tuple = ("mmwave", "people_counter")
+    # Reporting only: independent-sensor evidence is over-confident when errors are correlated, so
+    # a probability is never displayed as certain. Decisions use the unclipped value.
+    max_reported_confidence: float = 0.99
 
 
 DEFAULT_CONFIG = FusionConfig()
@@ -104,6 +110,15 @@ class HistoryObs:
     ts: datetime.datetime
     occupied: bool
     source: str = "REAL"
+
+
+def _safe_reading(v):
+    """Echo a reading for explanation without ever emitting NaN/inf (not valid JSON) or arbitrary objects."""
+    if v is None or isinstance(v, (bool, int, str)):
+        return v if not isinstance(v, str) else v[:40]
+    if isinstance(v, float):
+        return round(v, 1) if math.isfinite(v) else str(v)
+    return f"<{type(v).__name__}>"
 
 
 def _sigmoid(x: float) -> float:
@@ -189,18 +204,20 @@ def _co2_llr(ppm: float, slope, cfg: FusionConfig):
 def _history_logit(history: list, now: datetime.datetime, cfg: FusionConfig):
     num = den = 0.0
     n = 0
+    used_sources: set = set()
     for h in history:
         age = (now - h.ts).total_seconds()
         if age < 0 or age > cfg.history_window_s:
             continue
+        used_sources.add(h.source)
         w = 0.5 ** (age / cfg.history_half_life_s)
         num += w * (1.0 if h.occupied else 0.0)
         den += w
         n += 1
     if n == 0:
-        return 0.0, None, 0
+        return 0.0, None, 0, used_sources
     frac = num / den
-    return cfg.history_max_logit * (2 * frac - 1) * min(1.0, n / 3.0), frac, n
+    return cfg.history_max_logit * (2 * frac - 1) * min(1.0, n / 3.0), frac, n, used_sources
 
 
 @dataclass
@@ -220,6 +237,7 @@ class Decision:
     contributions: list             # explanation, one item per evidence / prior
     priors: dict
     missing_kinds: list
+    expected_silent: list           # expected stillness-capable sensors with no live evidence
     summary: str
     engine_version: str = ENGINE_VERSION
 
@@ -232,7 +250,8 @@ class Decision:
 
 
 def fuse(zone_id, now: datetime.datetime, evidence: list, schedule: ScheduleContext | None = None,
-         history: list | None = None, config: FusionConfig = DEFAULT_CONFIG) -> Decision:
+         history: list | None = None, config: FusionConfig = DEFAULT_CONFIG,
+         expected_kinds=None) -> Decision:
     cfg = config
     schedule = schedule or ScheduleContext()
     history = history or []
@@ -243,7 +262,7 @@ def fuse(zone_id, now: datetime.datetime, evidence: list, schedule: ScheduleCont
     usable: dict = {}  # kind -> list of dict(item)
     for e in evidence:
         item = {"kind": e.kind, "sensor_id": e.sensor_id, "source": e.source, "status": e.status,
-                "reading": e.value if not isinstance(e.value, float) else round(e.value, 1),
+                "reading": _safe_reading(e.value),
                 "observed_at": e.ts.isoformat() if e.ts else None, "age_s": None, "freshness": None,
                 "llr": 0.0, "state": None, "note": ""}
         if e.kind in KINDS:
@@ -267,6 +286,13 @@ def fuse(zone_id, now: datetime.datetime, evidence: list, schedule: ScheduleCont
         item["freshness"] = round(f, 3)
         item["_ev"] = e
         usable.setdefault(e.kind, []).append(item)
+
+    # an old sample beyond the stale limit is only "stale" if the sensor has nothing newer; otherwise it is superseded
+    live_sensors = {(k, it["sensor_id"]) for k, lst in usable.items() for it in lst}
+    for it in contribs:
+        if it["state"] == "stale" and (it["kind"], it["sensor_id"]) in live_sensors:
+            it["state"] = "superseded"
+            it["note"] = "older sample, superseded by a newer reading from the same sensor"
 
     # ---- presence-class sensors ------------------------------------------------
     chosen: dict = {}
@@ -367,32 +393,36 @@ def fuse(zone_id, now: datetime.datetime, evidence: list, schedule: ScheduleCont
                                             "no session is timetabled now") + "; a timetable is a prior only, not proof of presence"}
     else:
         prior_items["schedule"] = {"logit": 0.0, "note": "no timetable used (none configured or disabled)"}
-    hist_logit, hist_frac, hist_n = (0.0, None, 0)
+    hist_logit, hist_frac, hist_n, hist_sources = (0.0, None, 0, set())
     if cfg.use_history:
-        hist_logit, hist_frac, hist_n = _history_logit(history, now, cfg)
+        hist_logit, hist_frac, hist_n, hist_sources = _history_logit(history, now, cfg)
     prior_items["history"] = {"logit": round(hist_logit, 3), "occupied_fraction": None if hist_frac is None else round(hist_frac, 3),
-                              "observations": hist_n,
+                              "observations": hist_n, "sources": sorted(hist_sources),
                               "note": "recent observations (decayed); a prior only" if hist_n else "no recent history"}
     prior_logit = max(-cfg.prior_clip, min(cfg.prior_clip, sched_logit + hist_logit))
 
     # ---- combine -----------------------------------------------------------------
     live = [v for v in chosen.values()]
-    sources_used = {c["source"] for c in live}
+    # Provenance covers the priors too: REAL sensors with SIMULATED history is MIXED, never REAL.
+    sources_used = {c["source"] for c in live} | (hist_sources if hist_n else set())
     data_source = "NONE" if not live else ("MIXED" if len(sources_used) > 1 else next(iter(sources_used)))
     ts_list = [datetime.datetime.fromisoformat(c["observed_at"]) for c in live]
     last_at = max(ts_list) if ts_list else None
     any_ts = [e.ts for e in evidence if e.ts is not None and e.ts <= now + datetime.timedelta(seconds=cfg.clock_skew_s)]
     missing = [k for k in KINDS if k not in present_kinds and (k != "co2" or cfg.use_co2)]
+    expected_silent = sorted(k for k in (expected_kinds or ()) if k in cfg.stillness_kinds and k not in chosen)
     conflict = {"hard": hard, "soft": soft, "details": details}
 
     def build(state, conf, p, leaning, reasons, summary):
+        cap = cfg.max_reported_confidence
+        conf = min(conf, cap)
         return Decision(zone_id=zone_id, state=state, confidence=round(conf, 3),
-                        p_occupied=None if p is None else round(p, 3), leaning=leaning, reasons=reasons,
+                        p_occupied=None if p is None else round(min(max(p, 1 - cap), cap), 3), leaning=leaning, reasons=reasons,
                         conflict=conflict, data_source=data_source, evaluated_at=now, last_evidence_at=last_at,
                         last_reading_at=max(any_ts) if any_ts else None,
                         evidence_age_s=None if last_at is None else round((now - last_at).total_seconds(), 1),
                         contributions=contribs, priors={"logit_total": round(prior_logit, 3), **prior_items},
-                        missing_kinds=missing, summary=summary)
+                        missing_kinds=missing, expected_silent=expected_silent, summary=summary)
 
     if not live:
         why = "no live evidence: " + ("all readings are stale, invalid or failed" if evidence else "no sensor has reported")
@@ -422,6 +452,13 @@ def fuse(zone_id, now: datetime.datetime, evidence: list, schedule: ScheduleCont
     if state == "UNCERTAIN" and hard and "hard_conflict" not in reasons:
         reasons.append("hard_conflict")
 
+    if state == "VACANT" and cfg.vacant_requires_stillness_sensor:
+        if not any(k in chosen and chosen[k]["llr"] < 0 for k in cfg.stillness_kinds):
+            state = "UNCERTAIN"
+            reasons.append("vacant_needs_stillness_capable_sensor")
+        elif expected_silent:
+            state = "UNCERTAIN"
+            reasons.append("expected_sensor_silent")
     leaning = None
     if state == "UNCERTAIN":
         leaning = "OCCUPIED" if p > 0.5 else "VACANT" if p < 0.5 else None
@@ -430,7 +467,7 @@ def fuse(zone_id, now: datetime.datetime, evidence: list, schedule: ScheduleCont
         conf = p if state == "OCCUPIED" else 1 - p
     top = sorted((c for c in live), key=lambda c: -abs(c["llr"]))[:3]
     bits = ", ".join(f"{c['kind']} ({c['llr']:+.2f})" for c in top)
-    summary = (f"{state}" + (f" (leaning {leaning})" if leaning else "") + f" at {conf * 100:.0f}% from {bits}"
+    summary = (f"{state}" + (f" (leaning {leaning})" if leaning else "") + f" at {min(conf, cfg.max_reported_confidence) * 100:.0f}% from {bits}"
                + ("; hard conflict between presence sensors" if hard else "")
                + ("; timetable and history were only priors" if (sched_logit or hist_logit) else ""))
     return build(state, conf, p, leaning, reasons, summary)

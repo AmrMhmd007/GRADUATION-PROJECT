@@ -25,30 +25,39 @@ def _brief(o):
             "ece": o["fusion_calibration"]["ece"]}
 
 
+def _both(cfg):
+    core = ev.evaluate(cfg)["overall"]
+    stress = ev.evaluate(cfg, sim.scenario_names("stress"))["overall"]
+    return {"core": _brief(core), "stress": _brief(stress)}
+
+
 def main(out_path):
+    stress_names = sim.scenario_names("stress")
     base = ev.evaluate()
-    result = {"source": "SIMULATED", "warning": base["warning"], "baseline_run": base}
-    ab = {}
-    for name, cfg in {"no_schedule_prior": FusionConfig(use_schedule=False), "no_history_prior": FusionConfig(use_history=False),
-                      "no_co2": FusionConfig(use_co2=False),
-                      "no_priors_no_co2": FusionConfig(use_schedule=False, use_history=False, use_co2=False)}.items():
-        ab[name] = _brief(ev.evaluate(cfg)["overall"])
-    result["ablations"] = ab
+    result = {"source": "SIMULATED", "warning": base["warning"], "baseline_run": base,
+              "stress_run": ev.evaluate(DEFAULT_CONFIG, stress_names)}
+    variants = {
+        "hardened_default": DEFAULT_CONFIG,
+        "old_no_stillness_gate": FusionConfig(vacant_requires_stillness_sensor=False),
+        "no_hold_window": FusionConfig(hold_s={"pir": 0, "mmwave": 0, "people_counter": 0}),
+        "no_schedule_prior": FusionConfig(use_schedule=False),
+        "no_history_prior": FusionConfig(use_history=False),
+        "no_co2": FusionConfig(use_co2=False),
+        "no_priors_no_co2": FusionConfig(use_schedule=False, use_history=False, use_co2=False),
+    }
+    result["variants"] = {k: _both(c) for k, c in variants.items()}
     saved = (sim.MMWAVE_DETECT, sim.PIR_EMPTY_FP, sim.MMWAVE_EMPTY_FP, sim.CO2_PER_PERSON, sim.CO2_NOISE_SD)
     try:
         sim.MMWAVE_DETECT, sim.PIR_EMPTY_FP, sim.MMWAVE_EMPTY_FP, sim.CO2_PER_PERSON, sim.CO2_NOISE_SD = 0.80, 0.08, 0.08, 12.0, 20.0
-        result["harsher_simulator_noise"] = {"changes": {"mmwave_detect": 0.80, "pir_empty_fp": 0.08, "mmwave_empty_fp": 0.08,
-                                                         "co2_per_person_ppm": 12, "co2_noise_sd_ppm": 20},
-                                             "overall": _brief(ev.evaluate(DEFAULT_CONFIG)["overall"]),
-                                             "pir_only": ev.evaluate()["overall"]["pir_only"],
-                                             "schedule_only": ev.evaluate()["overall"]["schedule_only"]}
+        harsh_core, harsh_stress = ev.evaluate(DEFAULT_CONFIG), ev.evaluate(DEFAULT_CONFIG, stress_names)
+        result["harsher_simulator_noise"] = {
+            "changes": {"mmwave_detect": 0.80, "pir_empty_fp": 0.08, "mmwave_empty_fp": 0.08, "co2_per_person_ppm": 12, "co2_noise_sd_ppm": 20},
+            "core": harsh_core["overall"], "stress": harsh_stress["overall"],
+            "core_old_no_stillness_gate": _brief(ev.evaluate(variants["old_no_stillness_gate"])["overall"])}
     finally:
         sim.MMWAVE_DETECT, sim.PIR_EMPTY_FP, sim.MMWAVE_EMPTY_FP, sim.CO2_PER_PERSON, sim.CO2_NOISE_SD = saved
     Path(out_path).write_text(json.dumps(result, indent=1), encoding="utf-8")
-    o = base["overall"]
-    print(json.dumps({k: o[k] for k in ("pir_only", "schedule_only", "fusion_fail_safe", "fusion_decided_only")}, indent=1))
-    print("ablations:", json.dumps(ab, indent=1))
-    print("harsher:", json.dumps(result["harsher_simulator_noise"], indent=1))
+    print("wrote", out_path)
 
 
 if __name__ == "__main__":

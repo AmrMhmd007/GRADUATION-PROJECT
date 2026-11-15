@@ -78,13 +78,17 @@ def collect(db, zone: models.Zone, now_utc: datetime.datetime | None = None,
                .filter(models.OccupancyEvent.zone_id == zone.zone_id, models.OccupancyEvent.source == "sensor",
                        models.OccupancyEvent.created_at >= since).all()
                if e.sensor_id in sensor_src and sensor_src[e.sensor_id] in ("REAL", "SIMULATED")]
-    return {"evidence": evidence, "schedule": schedule, "history": history, "notes": notes}
+    expected = {MODELLED_SENSORS[x.sensor_type] for x in zone.sensors if x.sensor_type in MODELLED_SENSORS}
+    if reading is not None:
+        expected.add("people_counter")
+    return {"evidence": evidence, "schedule": schedule, "history": history, "notes": notes,
+            "expected_kinds": sorted(expected)}
 
 
 def evaluate_zone(db, zone: models.Zone, now_utc=None, now_local=None) -> dict:
     now_utc = now_utc or datetime.datetime.utcnow()
     c = collect(db, zone, now_utc, now_local)
-    d = fuse(zone.zone_id, now_utc, c["evidence"], c["schedule"], c["history"])
+    d = fuse(zone.zone_id, now_utc, c["evidence"], c["schedule"], c["history"], expected_kinds=c["expected_kinds"])
     return {"zone_id": zone.zone_id, "room": zone.name, "decision": d.to_dict(), "notes": c["notes"],
             "existing_automation_state": zone.occupancy_state, "mode": "LIVE_DATABASE"}
 

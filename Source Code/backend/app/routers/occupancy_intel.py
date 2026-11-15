@@ -67,7 +67,9 @@ def zone_decision(zone_id: int, db: Session = Depends(get_db), admin=Depends(sec
         raise HTTPException(status_code=404, detail="Zone not found")
     out = intel.evaluate_zone(db, zone)
     since = datetime.datetime.utcnow() - datetime.timedelta(hours=3)
-    out["timeline"] = [{"t": e.created_at.isoformat(), "occupied": e.occupancy_state, "kind": "sensor_event"}
+    src = {s.sensor_id: s.data_source for s in zone.sensors}
+    out["timeline"] = [{"t": e.created_at.isoformat(), "occupied": e.occupancy_state, "kind": "sensor_event",
+                        "source": src.get(e.sensor_id) or "UNKNOWN"}
                        for e in db.query(models.OccupancyEvent)
                        .filter(models.OccupancyEvent.zone_id == zone_id, models.OccupancyEvent.created_at >= since)
                        .order_by(models.OccupancyEvent.created_at).limit(300).all()]
@@ -81,13 +83,13 @@ def zone_advice(zone_id: int, db: Session = Depends(get_db), admin=Depends(secur
         raise HTTPException(status_code=404, detail="Zone not found")
     now = datetime.datetime.utcnow()
     c = intel.collect(db, zone, now)
-    d = fusion.fuse(zone.zone_id, now, c["evidence"], c["schedule"], c["history"])
+    d = fusion.fuse(zone.zone_id, now, c["evidence"], c["schedule"], c["history"], expected_kinds=c["expected_kinds"])
     return {"decision": d.to_dict(), "advice": intel.automation_advice(db, zone, d, now)}
 
 
 @router.get("/simulation/scenarios")
 def list_scenarios(admin=Depends(security.require_unrestricted_admin)):
-    return {"source": "SIMULATED", "scenarios": [sim.describe(n) for n in sim.scenario_names()]}
+    return {"source": "SIMULATED", "scenarios": [sim.describe(n) for n in sim.scenario_names(None)]}
 
 
 @router.get("/simulation/scenarios/{name}")
@@ -112,16 +114,15 @@ def scenario_decision(name: str, t: int = Query(..., ge=0), admin=Depends(securi
     if t >= len(run.steps):
         raise HTTPException(status_code=422, detail=f"t must be below {len(run.steps)}")
     st = run.steps[t]
-    hist = [fusion.HistoryObs(s.now, r["fusion"] == "OCCUPIED", "SIMULATED")
-            for s, r in zip(run.steps[:t], evaluation.run_scenario(name)["rows"][:t])
-            if r["fusion"] in ("OCCUPIED", "VACANT") and r["confidence"] >= evaluation.HISTORY_MIN_CONFIDENCE]
-    d = fusion.fuse(None, st.now, st.visible, st.schedule, hist)
+    d = evaluation.decision_at(name, t)
     return {"source": "SIMULATED", "t_min": t, "truth_occupied": st.occupied, "people": st.people, "decision": d.to_dict()}
 
 
 @functools.lru_cache(maxsize=1)
 def _evaluation_cached():
-    return evaluation.evaluate()
+    out = evaluation.evaluate()
+    out["stress"] = evaluation.evaluate(names=sim.scenario_names("stress"))
+    return out
 
 
 @router.get("/simulation/evaluation")
