@@ -68,31 +68,59 @@ Legacy tables/modals keep custom markup; many inline styles remain; `Departments
 ## 12. Git
 Branch `feature/ui-enterprise-overhaul`. Commits: 623077c, 12c86be, b3cd6b1, 5919e44, 62859e2, eaded23, 682c854, cb7096d, 5a61449, ef9ebae (modal focus), 99c3494 (shared dialog/badges), bb474da (result tones, toolbar, honest states), 5a4bd5c (Campus Twin map width fix at <=720 px), 3c0b292 (previous final report) and the final acceptance-docs commit.
 
-## 13. Requirement classification
-### Implementation status
-| Requirement | Status |
-|---|---|
-| Design system, themes, shell, Overview | PASS (implemented) |
-| Module polish and legacy restyle | PASS (implemented) |
-| Modal focus trap / restore / nested Escape | PASS (implemented) |
-| Shared component adoption | PARTIAL (badges, confirm dialog, shell; tables and large modals intentionally unmigrated) |
-| Responsive layouts | PASS (implemented; one defect found and fixed in this pass) |
-| Reports, Settings, AI Copilot, Simulation Lab, Users & Roles | NOT IMPLEMENTED (routes do not exist; deliberately not invented) |
+## 13. Final acceptance review (0038e48)
+Repository check: branch `feature/ui-enterprise-overhaul`, HEAD 0038e48, working tree clean, Campus Twin fix 5a4bd5c present, no change to backend, gateway, `src/api` or `AuthContext.jsx` since f55476c. Nothing pushed or merged. No manual test results were supplied for this review, so no blocked item has been upgraded.
 
-### Verification status
+### Implementation status
 | Item | Status |
 |---|---|
-| Lint 15 warnings / 0 errors; build | PASS |
-| Backend/API/auth/permission unchanged | PASS (diff empty) |
-| 1366 and 1920 px, real window | PASS |
-| 1024 / 768 / 390 px interactive tests | PARTIAL (iframe method only; drawer, dialogs, nested dialog, tables, form, map controls tested) |
-| Keyboard (real keystrokes on Overview and bell; synthetic on dialogs) | PARTIAL |
-| Dark and Light visual review | PARTIAL (about 12 of ~35 screen/theme cells seen; list in `UI_VISUAL_REVIEW_CHECKLIST.md`) |
-| Error/empty/stale/SIMULATED states | PARTIAL (401, REAL, MIXED unexercised) |
-| Doctor role | BLOCKED (credentials) |
-| Instructor role | BLOCKED (credentials) |
-| VoiceOver / any screen reader | BLOCKED (not performed; guide written) |
-| Automated axe/Lighthouse | BLOCKED (no tooling installed) |
-| Frontend automated tests | N/A (none exist) |
+| Design system, themes, shell, Overview, module restyle | PASS |
+| Modal focus trap / restore / nested Escape | PASS |
+| Shared component adoption | PARTIAL (intentional; see `UI_COMPONENTS.md`) |
+| Reports, Settings, AI Copilot, Simulation Lab, Users & Roles | NOT IMPLEMENTED (no such routes; not in scope) |
 
-**Acceptance decision: NOT ACCEPTED YET.** Required to accept: Doctor and Instructor procedures passed; the TO REVIEW rows of the visual checklist inspected; a VoiceOver pass (recommended).
+### Automated verification
+| Item | Status |
+|---|---|
+| Lint 15 warnings / 0 errors (baseline) | PASS |
+| Production build | PASS |
+| Frontend test suite | NOT IMPLEMENTED (none exists) |
+| Backend regression | NOT VERIFIED this phase (no backend change; last full run at Phase 3B) |
+| axe / Lighthouse | BLOCKED (not installed) |
+
+### Browser verification (admin only)
+| Item | Status |
+|---|---|
+| 1366 and 1920 px, real window | PASS |
+| Dark/Light theme switch and persistence | PASS |
+| Scripted contrast/overflow/label scans | PASS (not a substitute for visual review) |
+| Visual review, both themes | PARTIAL (see `UI_VISUAL_REVIEW_CHECKLIST.md`) |
+| Fault-injected API error/empty states | PASS (client-side injection); 401, REAL, MIXED unexercised -> PARTIAL overall |
+| Backend actually stopped | NOT VERIFIED |
+
+### Manual role verification
+| Item | Status |
+|---|---|
+| Doctor (A1-A9) | BLOCKED |
+| Instructor (B1-B7) | BLOCKED |
+
+### Accessibility verification
+| Item | Status |
+|---|---|
+| Real-keystroke Tab and bell test; synthetic dialog tests | PARTIAL |
+| VoiceOver (all controls) | BLOCKED |
+
+### Responsive verification
+| Item | Status |
+|---|---|
+| 1366, 1920 px real window | PASS |
+| 1024, 768, 390 px | PARTIAL (iframe method; one defect found and fixed) |
+
+### Defects
+D1 Campus Twin map width 0 at <=720 px: FIXED (5a4bd5c). D2 truncated department text in Academic > Doctors: OPEN, cosmetic, not critical (smallest fix: `title` attribute or wrapping). No critical defect is open.
+
+### Remaining blockers
+Doctor and Instructor verification (credentials); VoiceOver pass; visual review of TO REVIEW cells; backend-stopped test; optional axe/Lighthouse.
+
+### Decision
+**NOT ACCEPTED YET.** Implementation is complete and no critical defect is open, but Doctor and Instructor roles are unverified, which is a critical acceptance requirement. Acceptance requires all of A1-A9 and B1-B7 recorded PASS (or any FAIL fixed and re-tested).

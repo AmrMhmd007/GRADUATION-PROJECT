@@ -90,3 +90,7 @@ Record result for each numbered line as PASS/FAIL with date and viewport.
 
 ## Related guides
 `UI_ROLE_VERIFICATION_PROCEDURES.md` (Doctor and Instructor, separate), `UI_VOICEOVER_TEST_GUIDE.md`, `UI_VISUAL_REVIEW_CHECKLIST.md`.
+
+
+## Backend-stopped test result
+**NOT VERIFIED.** The backend was not stopped (it is the user's running service and was not reachable to stop from the automation environment). A client-side fault-injection substitute (wrapped `fetch`) passed, but it is not recorded as the backend-stopped test. Result to record by the tester: stopped yes/no, Overview state, restarted yes/no, date.

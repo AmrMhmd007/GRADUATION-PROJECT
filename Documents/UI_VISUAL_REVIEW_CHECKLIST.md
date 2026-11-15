@@ -41,3 +41,18 @@
 | Instructor view | BLOCKED (credentials) | BLOCKED (credentials) |
 
 For each TO REVIEW row check: text contrast, surface colours, clipped content, chart legibility, map readability, badge correctness, spacing, dialog fit, control alignment. Log defects with page, theme, width and screenshot.
+
+
+---
+## Results log (acceptance review of 0038e48)
+No new visual review results were provided in this review, so the table above is unchanged: "Seen" cells are the implementer's earlier screenshots (Chrome, ~1550-1920 px, admin), all other cells remain TO REVIEW and Doctor/Instructor cells remain BLOCKED. Record new findings below as: page | theme | viewport | defect or "no defect" | reviewer | date.
+
+| Page | Theme | Viewport | Result | Reviewer / date |
+|---|---|---|---|---|
+| (none provided) | | | | |
+
+### Known defects log
+| ID | Page / width | Defect | Impact | Status |
+|---|---|---|---|---|
+| D1 | Campus Twin, <=720 px | Map collapsed to 0 px width | Map unusable on narrow screens | FIXED in 5a4bd5c; verified in 390 px iframe |
+| D2 (minor, open) | Academic > Doctors table | Department text such as "Electronics and comm" is truncated by existing cell styling | Cosmetic; full text not visible without widening. Smallest safe fix: add `title` attribute with full text, or allow wrapping in that column | OPEN, not critical |

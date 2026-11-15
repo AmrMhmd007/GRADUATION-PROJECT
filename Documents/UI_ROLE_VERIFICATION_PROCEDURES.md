@@ -36,3 +36,27 @@ Common expectations for both roles:
 | B7 | Theme, widths, sign-out | As A8, A9 |
 
 Record: tester, date, browser, theme, width, PASS/FAIL, screenshot or HAR for each failing step.
+
+
+---
+## Results log (acceptance review of 0038e48)
+Entries are only what a tester actually reports or what was observed. As of this review **no Doctor or Instructor results have been provided**, so every step is BLOCKED. Do not edit a row to PASS or FAIL without tester, date, browser, theme and width.
+
+| Step | Result | Tester / date / browser / theme / width | Notes |
+|---|---|---|---|
+| A1 | BLOCKED | none provided | no credentials available to automation |
+| A2 | BLOCKED | none provided | no credentials available to automation |
+| A3 | BLOCKED | none provided | no credentials available to automation |
+| A4 | BLOCKED | none provided | no credentials available to automation |
+| A5 | BLOCKED | none provided | no credentials available to automation |
+| A6 | BLOCKED | none provided | no credentials available to automation |
+| A7 | BLOCKED | none provided | no credentials available to automation |
+| A8 | BLOCKED | none provided | no credentials available to automation |
+| A9 | BLOCKED | none provided | no credentials available to automation |
+| B1 | BLOCKED | none provided | no credentials available to automation |
+| B2 | BLOCKED | none provided | no credentials available to automation |
+| B3 | BLOCKED | none provided | no credentials available to automation |
+| B4 | BLOCKED | none provided | no credentials available to automation |
+| B5 | BLOCKED | none provided | no credentials available to automation |
+| B6 | BLOCKED | none provided | no credentials available to automation |
+| B7 | BLOCKED | none provided | no credentials available to automation |

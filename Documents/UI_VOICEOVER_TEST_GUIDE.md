@@ -22,3 +22,25 @@ Setup: Safari or Chrome, `Cmd+F5` to start VoiceOver. VO = Control+Option. Usefu
 | Charts | Energy AI Simulation, Occupancy AI | Record whether charts expose a text alternative (known gap: SVG charts rely on surrounding text) |
 
 Record per row: tester, VoiceOver and browser version, announced text, PASS/FAIL, notes.
+
+
+---
+## Results log (acceptance review of 0038e48)
+VoiceOver has not been run by anyone for this project as far as provided results show. Every row stays BLOCKED until a tester records what VoiceOver actually announced.
+
+| Area | Result | Announced text / tester / VO + browser version | Notes |
+|---|---|---|---|
+| Landmarks and headings | BLOCKED | none provided | |
+| Sidebar | BLOCKED | none provided | |
+| Top bar | BLOCKED | none provided | |
+| Search and palette | BLOCKED | none provided | |
+| Notifications | BLOCKED | none provided | |
+| Dialog open/close | BLOCKED | none provided | |
+| Nested dialog | BLOCKED | none provided | |
+| Forms | BLOCKED | none provided | |
+| Tables | BLOCKED | none provided | |
+| Status badges | BLOCKED | none provided | |
+| Metric cards | BLOCKED | none provided | |
+| Tabs | BLOCKED | none provided | |
+| Map (Campus Twin) | BLOCKED | none provided | |
+| Charts | BLOCKED | none provided | |
