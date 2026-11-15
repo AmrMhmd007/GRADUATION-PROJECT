@@ -1,5 +1,5 @@
 {
-  "schematic_version": "2026-11-15.1",
+  "schematic_version": "2026-11-15.2",
   "banner": "HISTORICAL MASTER PLAN \u2014 NOT GEOGRAPHICALLY VERIFIED",
   "coordinate_space": "SCHEMATIC_PAGE_UNITS",
   "coordinate_note": "x, y, w, h are positions on a 100 x 100 sketch of the printed plan (x right, y down, block centres). They are not latitude/longitude, have no scale, no orientation and no relation to the ground. Do not convert them to geographic coordinates.",
@@ -7,242 +7,280 @@
   "drawn_by": "hand-placed abstraction of the printed plan; the source image is not traced or embedded",
   "site_outline_page_units": [
     [
-      12,
-      22
+      8,
+      16
     ],
     [
-      48,
-      14
+      46,
+      10
     ],
     [
-      94,
-      34
+      96,
+      32
     ],
     [
-      88,
-      78
+      92,
+      80
     ],
     [
-      72,
+      74,
       98
     ],
     [
-      48,
-      92
+      44,
+      95
     ],
     [
-      18,
-      78
+      12,
+      80
     ]
   ],
   "blocks": [
     {
       "id": "law_business",
-      "x": 27,
-      "y": 29,
-      "w": 18,
-      "h": 6,
-      "fill": "#2f6fc4",
+      "x": 24,
+      "y": 26,
+      "w": 20,
+      "h": 7,
       "labels": [
         "mp-01",
         "mp-02"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "academic"
     },
     {
       "id": "cs_eng1",
-      "x": 33,
-      "y": 38,
-      "w": 12,
+      "x": 25,
+      "y": 37,
+      "w": 14,
       "h": 11,
-      "fill": "#1c3f8f",
       "labels": [
         "mp-03",
         "mp-04"
       ],
-      "placement_confidence": "LOW"
+      "placement_confidence": "LOW",
+      "group": "academic"
     },
     {
       "id": "art_eng2",
-      "x": 37,
-      "y": 47,
-      "w": 17,
+      "x": 27,
+      "y": 50,
+      "w": 22,
       "h": 7,
-      "fill": "#6fa8ee",
       "labels": [
         "mp-05",
         "mp-06"
       ],
-      "placement_confidence": "LOW"
+      "placement_confidence": "LOW",
+      "group": "academic"
     },
     {
       "id": "utility",
-      "x": 30,
-      "y": 56,
-      "w": 7,
+      "x": 22,
+      "y": 60,
+      "w": 9,
       "h": 7,
-      "fill": "#5d6678",
       "labels": [
         "mp-07"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "services"
     },
     {
       "id": "female_accom",
-      "x": 39,
-      "y": 65,
-      "w": 21,
-      "h": 11,
-      "fill": "#b49be0",
+      "x": 30,
+      "y": 72,
+      "w": 24,
+      "h": 12,
       "labels": [
         "mp-08",
         "mp-09"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "housing"
     },
     {
       "id": "tourism",
-      "x": 45,
-      "y": 75,
-      "w": 10,
+      "x": 40,
+      "y": 85,
+      "w": 14,
       "h": 6,
-      "fill": "#1fa6c4",
       "labels": [
         "mp-10"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "academic"
     },
     {
       "id": "theater",
-      "x": 45,
-      "y": 26,
-      "w": 5,
-      "h": 5,
-      "fill": "#8c90a6",
+      "x": 44,
+      "y": 21,
+      "w": 8,
+      "h": 6,
       "labels": [
         "mp-11"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "campus_life"
     },
     {
       "id": "management",
-      "x": 53,
-      "y": 30,
-      "w": 8,
-      "h": 7,
-      "fill": "#d24b2a",
+      "x": 54,
+      "y": 27,
+      "w": 10,
+      "h": 8,
       "labels": [
         "mp-12"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "admin_library"
     },
     {
       "id": "library",
-      "x": 62,
+      "x": 63,
       "y": 37,
-      "w": 9,
-      "h": 8,
-      "fill": "#f08a3c",
+      "w": 12,
+      "h": 9,
       "labels": [
         "mp-13"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "admin_library"
     },
     {
       "id": "pharmacy",
-      "x": 81,
-      "y": 38,
-      "w": 14,
-      "h": 10,
-      "fill": "#f26a1b",
+      "x": 82,
+      "y": 37,
+      "w": 16,
+      "h": 9,
       "labels": [
         "mp-14"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "academic"
     },
     {
       "id": "yellow_cluster",
-      "x": 79,
+      "x": 80,
       "y": 52,
-      "w": 27,
-      "h": 14,
-      "fill": "#f2d13c",
+      "w": 26,
+      "h": 13,
       "labels": [
         "mp-15",
         "mp-16",
         "mp-17",
         "mp-18"
       ],
-      "placement_confidence": "LOW"
+      "placement_confidence": "LOW",
+      "group": "academic"
     },
     {
       "id": "dent_hospital",
-      "x": 67,
-      "y": 57,
-      "w": 7,
-      "h": 5,
-      "fill": "#5fb3a5",
+      "x": 62,
+      "y": 58,
+      "w": 10,
+      "h": 6,
       "labels": [
         "mp-19"
       ],
-      "placement_confidence": "LOW"
+      "placement_confidence": "LOW",
+      "group": "health"
     },
     {
       "id": "sports",
-      "x": 55,
+      "x": 50,
       "y": 60,
-      "w": 8,
-      "h": 6,
-      "fill": "#8de0c4",
+      "w": 11,
+      "h": 7,
       "labels": [
         "mp-20"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "campus_life"
     },
     {
       "id": "hospital",
-      "x": 71,
-      "y": 67,
-      "w": 18,
-      "h": 14,
-      "fill": "#4f8f84",
+      "x": 70,
+      "y": 70,
+      "w": 22,
+      "h": 15,
       "labels": [
         "mp-21"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "health"
     },
     {
       "id": "male_accom",
-      "x": 60,
-      "y": 82,
-      "w": 15,
-      "h": 12,
-      "fill": "#7a5ce0",
+      "x": 58,
+      "y": 88,
+      "w": 20,
+      "h": 10,
       "labels": [
         "mp-22",
         "mp-23"
       ],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "housing"
     },
     {
       "id": "unlabelled_peach_1",
-      "x": 45,
+      "x": 44,
       "y": 43,
-      "w": 9,
+      "w": 10,
       "h": 9,
-      "fill": "#f0b98a",
       "labels": [],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "unlabelled"
     },
     {
       "id": "unlabelled_peach_2",
-      "x": 57,
-      "y": 51,
+      "x": 54,
+      "y": 49,
       "w": 10,
       "h": 9,
-      "fill": "#f0b98a",
       "labels": [],
-      "placement_confidence": "MEDIUM"
+      "placement_confidence": "MEDIUM",
+      "group": "unlabelled"
     }
-  ]
+  ],
+  "groups": [
+    {
+      "id": "academic",
+      "label": "Faculties (by label name)",
+      "color": "#3f5f9a"
+    },
+    {
+      "id": "health",
+      "label": "Hospitals (by label name)",
+      "color": "#2f7f78"
+    },
+    {
+      "id": "housing",
+      "label": "Accommodation (by label name)",
+      "color": "#8575b0"
+    },
+    {
+      "id": "admin_library",
+      "label": "Management and library (by label name)",
+      "color": "#b0763c"
+    },
+    {
+      "id": "campus_life",
+      "label": "Theater and sports (by label name)",
+      "color": "#6a8f5c"
+    },
+    {
+      "id": "services",
+      "label": "Utility (by label name)",
+      "color": "#6b7280"
+    },
+    {
+      "id": "unlabelled",
+      "label": "No label on the plan",
+      "color": "#cbd5e1"
+    }
+  ],
+  "grouping_note": "Groups are an interpretive reading of the label names only; the plan itself defines no categories. Colours carry no meaning beyond grouping."
 }

@@ -216,3 +216,45 @@ def test_schematic_never_enters_the_geojson(data):
 def test_page_numbering_offset_is_documented(data):
     s = next(x for x in data["dataset"]["sources"] if x["id"] == "aiu-faculties-pdf-2020")
     assert "offset" in s["page_numbering_note"] and len(s["file_sha256"]) == 64
+
+
+# ---- Phase 2A.1: schematic layout guarantees (readability, not geography) ----
+def _boxes():
+    sch = _ref("aiu-master-plan-schematic.json")
+    return sch, {b["id"]: (b["x"] - b["w"] / 2, b["y"] - b["h"] / 2, b["x"] + b["w"] / 2, b["y"] + b["h"] / 2) for b in sch["blocks"]}
+
+
+def test_schematic_blocks_do_not_overlap():
+    _, boxes = _boxes()
+    ids = list(boxes)
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            A, B = boxes[a], boxes[b]
+            assert A[2] <= B[0] or B[2] <= A[0] or A[3] <= B[1] or B[3] <= A[1], f"{a} overlaps {b}"
+
+
+def test_schematic_blocks_sit_inside_the_site_outline():
+    sch, boxes = _boxes()
+    poly = sch["site_outline_page_units"]
+
+    def inside(px, py):
+        c = False
+        for i in range(len(poly)):
+            (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % len(poly)]
+            if (y1 > py) != (y2 > py) and px < (x2 - x1) * (py - y1) / (y2 - y1) + x1:
+                c = not c
+        return c
+
+    for bid, (x0, y0, x1, y1) in boxes.items():
+        assert all(inside(x, y) for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1))), bid
+
+
+def test_schematic_groups_are_defined_and_blocks_fit_their_markers():
+    sch, _ = _boxes()
+    groups = {g["id"] for g in sch["groups"]}
+    for b in sch["blocks"]:
+        assert b["group"] in groups
+        n = len(b["labels"])
+        # markers are 4 units apart (2x2 grid for four): the block must be wide enough
+        need_w = 4 * (min(n, 2) if n == 4 else n) + 2 if n else 0
+        assert b["w"] >= need_w, f"{b['id']} too narrow for {n} markers"
