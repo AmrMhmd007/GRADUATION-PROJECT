@@ -57,7 +57,7 @@ export default function DeleteCollegeModal({ college, onClose, onDeleted }) {
 
   return (
     <div className="aa-modal-backdrop aa-danger-modal" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="aa-modal" style={{ maxWidth: 480 }}>
+      <div role="dialog" aria-modal="true" aria-label="Delete college" className="aa-modal" style={{ maxWidth: 480 }}>
         <h3>Delete "{college.name}"?</h3>
 
         <div className="aa-danger-banner">

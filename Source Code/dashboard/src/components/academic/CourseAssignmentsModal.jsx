@@ -257,7 +257,7 @@ export default function CourseAssignmentsModal({ course, staffOptions, onClose, 
 
   return (
     <div className="aa-modal-backdrop" onClick={onClose}>
-      <div className="aa-modal aa-modal-wide" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Course assignments" className="aa-modal aa-modal-wide" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
         <h2 className="aa-title">{course.code} — {course.name}</h2>
         <p className="aa-subtitle">Course Assignments &mdash; instructor, section, semester, and room/schedule.</p>

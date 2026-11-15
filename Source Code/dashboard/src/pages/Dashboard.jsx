@@ -939,7 +939,7 @@ export default function Dashboard() {
                 <div className="door-search">
                   <input
                     type="search"
-                    placeholder="Search doors by name, code, or building…"
+                    aria-label="Search doors" placeholder="Search doors by name, code, or building…"
                     value={doorSearch}
                     onChange={(e) => setDoorSearch(e.target.value)}
                   />
@@ -1028,7 +1028,7 @@ export default function Dashboard() {
               <div className="door-search">
                 <input
                   type="search"
-                  placeholder="Search doors by name, code, or building…"
+                  aria-label="Search doors" placeholder="Search doors by name, code, or building…"
                   value={doorSearch}
                   onChange={(e) => setDoorSearch(e.target.value)}
                 />

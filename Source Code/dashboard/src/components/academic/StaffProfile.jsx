@@ -198,7 +198,7 @@ export default function StaffProfile({ staff, college, department, onClose, onSt
 
   return (
     <div className="aa-modal-backdrop" onClick={onClose}>
-      <div className="aa-modal" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Staff profile" className="aa-modal" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
 
         <div className="aa-profile-header">

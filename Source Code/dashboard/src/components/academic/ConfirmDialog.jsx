@@ -7,7 +7,7 @@ export default function ConfirmDialog({ title, message, confirmLabel = "Delete",
   useEscapeKey(onCancel, !busy);
   return (
     <div className="aa-modal-backdrop" onClick={onCancel}>
-      <div className="aa-modal aa-confirm-modal" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Confirm action" className="aa-modal aa-confirm-modal" onClick={(e) => e.stopPropagation()}>
         <h3>{title}</h3>
         <p className="aa-subtitle">{message}</p>
         <div className="aa-confirm-actions">

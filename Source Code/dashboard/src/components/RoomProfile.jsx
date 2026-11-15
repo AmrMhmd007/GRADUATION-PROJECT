@@ -93,7 +93,7 @@ export default function RoomProfile({
 
   return (
     <div className="room-profile-overlay" onClick={onClose}>
-      <div className="room-profile-card" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Room profile" className="room-profile-card" onClick={(e) => e.stopPropagation()}>
         <div className="room-profile-header">
           <div>
             <h2>{door.name}</h2>

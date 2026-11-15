@@ -166,7 +166,7 @@ export default function ManageOrgModal({ onClose, onChanged }) {
 
   return (
     <div className="aa-modal-backdrop" onClick={onClose}>
-      <div className="aa-modal aa-manage-modal" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Manage organization" className="aa-modal aa-manage-modal" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
         <h2 className="aa-title">Manage Colleges &amp; Departments</h2>
         <p className="aa-subtitle">Add, rename, or remove colleges and their departments. Deleting is blocked while staff, courses, or sub-departments still depend on it.</p>

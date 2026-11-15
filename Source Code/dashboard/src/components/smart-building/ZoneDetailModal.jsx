@@ -140,7 +140,7 @@ export default function ZoneDetailModal({ zoneId, onClose, canControl }) {
   if (!zone) {
     return (
       <div className="room-profile-overlay" onClick={onClose}>
-        <div className="room-profile-card" onClick={(e) => e.stopPropagation()}>
+        <div role="dialog" aria-modal="true" aria-label="Zone details" className="room-profile-card" onClick={(e) => e.stopPropagation()}>
           <p className="muted">{err || "Loading zone…"}</p>
         </div>
       </div>
@@ -154,7 +154,7 @@ export default function ZoneDetailModal({ zoneId, onClose, canControl }) {
 
   return (
     <div className="room-profile-overlay" onClick={onClose}>
-      <div className="room-profile-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "680px" }}>
+      <div role="dialog" aria-modal="true" aria-label="Zone details" className="room-profile-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "680px" }}>
         <div className="room-profile-header">
           <div>
             <h2>{zone.name}</h2>

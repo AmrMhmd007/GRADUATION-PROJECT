@@ -64,26 +64,26 @@ export default function AccessEventsPage({ onInvestigateEvent }) {
       </p>
 
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", margin: "12px 0" }}>
-        <select value={filters.result} onChange={(e) => applyFilter("result", e.target.value)}>
+        <select aria-label="Result" value={filters.result} onChange={(e) => applyFilter("result", e.target.value)}>
           {RESULT_OPTIONS.map((r) => <option key={r} value={r}>{r ? r[0].toUpperCase() + r.slice(1) : "Any result"}</option>)}
         </select>
-        <select value={filters.method} onChange={(e) => applyFilter("method", e.target.value)}>
+        <select aria-label="Method" value={filters.method} onChange={(e) => applyFilter("method", e.target.value)}>
           <option value="">Any method</option>
           <option value="card">Card</option>
           <option value="admin_override">Admin override</option>
           <option value="schedule">Schedule</option>
         </select>
         <input
-          type="number" placeholder="Door ID" style={{ width: "100px" }}
+          type="number" aria-label="Door ID" placeholder="Door ID" style={{ width: "100px" }}
           value={filters.door_id} onChange={(e) => applyFilter("door_id", e.target.value)}
         />
         <input
           type="datetime-local" value={filters.since} onChange={(e) => applyFilter("since", e.target.value)}
-          title="Since"
+          title="Since" aria-label="Since"
         />
         <input
           type="datetime-local" value={filters.until} onChange={(e) => applyFilter("until", e.target.value)}
-          title="Until"
+          title="Until" aria-label="Until"
         />
       </div>
 

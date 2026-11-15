@@ -79,7 +79,7 @@ export default function InvestigationPanel({ eventId, canManageStatus, onClose }
 
   return (
     <div className="aa-modal-backdrop" onClick={onClose}>
-      <div className="aa-modal" style={{ maxWidth: "780px" }} onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Access event investigation" className="aa-modal" style={{ maxWidth: "780px" }} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
         <Breadcrumb crumbs={[{ label: "Investigation" }, { label: `Access Event #${eventId}` }]} />
 
