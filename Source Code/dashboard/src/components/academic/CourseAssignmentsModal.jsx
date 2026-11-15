@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import useEscapeKey from "../../hooks/useEscapeKey";
 import useDialogFocus from "../../hooks/useDialogFocus";
 import { api } from "../../api/client";
@@ -357,7 +358,7 @@ export default function CourseAssignmentsModal({ course, staffOptions, onClose, 
                         <td>{a.semester || "—"}</td>
                         <td>{a.academic_year || "—"}</td>
                         <td>{a.room_name ? `${a.room_name} (${a.room_code})` : "—"}</td>
-                        <td><span className={`aa-status-pill ${a.status === "inactive" ? "expired" : "active"}`}>{a.status === "inactive" ? "Inactive" : "Active"}</span></td>
+                        <td><StatusBadge tone={a.status === "inactive" ? "bad" : "ok"}>{a.status === "inactive" ? "Inactive" : "Active"}</StatusBadge></td>
                         <td>
                           <span className="aa-card-footer-actions">
                             <button type="button" className="link-button" onClick={() => startEdit(a)}>Edit</button>

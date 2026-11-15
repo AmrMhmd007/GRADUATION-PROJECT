@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import StaffCard from "./StaffCard";
 import StaffProfile from "./StaffProfile";
@@ -442,7 +443,7 @@ function CoursesTab({ department, courses, staff, onChanged }) {
                   <td>{c.credit_hours ?? "—"}</td>
                   <td>{c.level || "—"}</td>
                   <td>{c.semester || "—"}</td>
-                  <td><span className={`aa-status-pill ${c.status === "inactive" ? "expired" : "active"}`}>{c.status === "inactive" ? "Inactive" : "Active"}</span></td>
+                  <td><StatusBadge tone={c.status === "inactive" ? "bad" : "ok"}>{c.status === "inactive" ? "Inactive" : "Active"}</StatusBadge></td>
                   <td onClick={(e) => e.stopPropagation()}>
                     <span className="aa-card-footer-actions">
                       <button type="button" className="link-button" onClick={() => setAssignmentsCourse(c)}>Assignments</button>

@@ -132,7 +132,7 @@ export default function AccessEventsPage({ onInvestigateEvent }) {
                     <td>{e.has_evidence ? "Recorded" : <span className="muted">Not recorded</span>}</td>
                     <td>
                       {e.investigation_status
-                        ? <span className="aa-status-pill pending">{STATUS_LABEL[e.investigation_status] || e.investigation_status}</span>
+                        ? <StatusBadge tone="warn">{STATUS_LABEL[e.investigation_status] || e.investigation_status}</StatusBadge>
                         : <span className="muted">—</span>}
                     </td>
                     <td>

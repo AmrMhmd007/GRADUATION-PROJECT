@@ -1,3 +1,4 @@
+import { StatusBadge } from "../../ui/StatusBadge";
 // Professional staff card — Name / Role / Academic Title / Courses / Status
 // at a glance, deliberately not a spreadsheet-style table row (feature #3:
 // "Professional Doctor/TA Profiles"). System ROLE (doctor/instructor, which
@@ -23,9 +24,9 @@ export default function StaffCard({ staff, onOpenProfile }) {
           {courseNames.length > 0 ? `Courses: ${courseNames.join(", ")}` : "No courses assigned"}
         </p>
       </div>
-      <span className={`aa-status-pill ${staff.status === "inactive" ? "expired" : "active"}`}>
+      <StatusBadge tone={staff.status === "inactive" ? "bad" : "ok"}>
         {staff.status === "inactive" ? "Inactive" : "Active"}
-      </span>
+      </StatusBadge>
     </button>
   );
 }

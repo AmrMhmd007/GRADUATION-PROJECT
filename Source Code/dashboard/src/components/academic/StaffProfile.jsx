@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import useEscapeKey from "../../hooks/useEscapeKey";
 import useDialogFocus from "../../hooks/useDialogFocus";
 import { api, ApiError } from "../../api/client";
@@ -215,9 +216,9 @@ export default function StaffProfile({ staff, college, department, onClose, onSt
               {roleLabel}{staff.academic_title ? ` · ${staff.academic_title}` : ""} &middot;{" "}
               {hasAcademicAssignment ? <>{department?.name || "(no department)"} &middot; {college?.name}</> : "Unassigned (no college/department)"}
             </p>
-            <span className={`aa-status-pill ${staff.status === "inactive" ? "expired" : "active"}`}>
+            <StatusBadge tone={staff.status === "inactive" ? "bad" : "ok"}>
               {staff.status === "inactive" ? "Inactive" : "Active"}
-            </span>
+            </StatusBadge>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
             <button type="button" className="link-button" onClick={() => { setEditing((v) => !v); setEditErr(null); }}>

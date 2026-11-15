@@ -1,26 +1,19 @@
-import useEscapeKey from "../../hooks/useEscapeKey";
-import useDialogFocus from "../../hooks/useDialogFocus";
+import { ConfirmationDialog } from "../../ui";
 
-// Generic confirmation dialog for destructive actions (delete college,
-// delete department, etc.) — reused so every "are you sure?" in Academic
-// Administration looks and behaves the same way.
+// Confirmation for destructive actions in Academic Administration. Same props
+// as before; now rendered with the shared ConfirmationDialog (portal, focus
+// trap, Escape, focus return). While `busy`, cancelling is ignored, exactly as
+// the previous implementation ignored Escape while busy.
 export default function ConfirmDialog({ title, message, confirmLabel = "Delete", busy, onConfirm, onCancel }) {
-  useEscapeKey(onCancel, !busy);
-  const dlgRef = useDialogFocus();
   return (
-    <div className="aa-modal-backdrop" onClick={onCancel}>
-      <div ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Confirm action" className="aa-modal aa-confirm-modal" onClick={(e) => e.stopPropagation()}>
-        <h3>{title}</h3>
-        <p className="aa-subtitle">{message}</p>
-        <div className="aa-confirm-actions">
-          <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
-            Cancel
-          </button>
-          <button type="button" className="aa-danger-button" onClick={onConfirm} disabled={busy}>
-            {busy ? "Deleting…" : confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ConfirmationDialog
+      open
+      title={title}
+      message={message}
+      confirmLabel={busy ? "Deleting…" : confirmLabel}
+      busy={busy}
+      onConfirm={onConfirm}
+      onCancel={busy ? () => {} : onCancel}
+    />
   );
 }

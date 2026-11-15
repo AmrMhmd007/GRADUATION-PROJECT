@@ -20,6 +20,9 @@ export default function useDialogFocus() {
     (el.querySelector("[data-autofocus]") || el.querySelector(FOCUSABLE) || el).focus({ preventScroll: true });
     function onKey(e) {
       if (e.key !== "Tab" || !stack.isTop(token)) return;
+      const a = document.activeElement;
+      // A portal dialog (shared Modal) opened over this one owns the keyboard.
+      if (a && !el.contains(a) && a.closest && a.closest('[role="dialog"]')) return;
       const items = [...el.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null);
       if (!items.length) { e.preventDefault(); el.focus(); return; }
       const first = items[0], last = items[items.length - 1];

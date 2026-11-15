@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import { DECISION_LABELS, timeOfDay } from "./sbUtils";
 
@@ -115,7 +116,7 @@ export default function AutomationLogFeed({ logs, onInvestigateEvent }) {
               <span className="sb-log-decision" data-decision={log.decision}>
                 {DECISION_LABELS[log.decision] || log.decision}
               </span>
-              {needsAttention && <span className="aa-status-pill expired">Needs attention</span>}
+              {needsAttention && <StatusBadge tone="bad">Needs attention</StatusBadge>}
             </div>
             <div className="sb-log-reason">
               {log.occupancy_snapshot && <>Occupancy: <strong>{log.occupancy_snapshot}</strong> · </>}

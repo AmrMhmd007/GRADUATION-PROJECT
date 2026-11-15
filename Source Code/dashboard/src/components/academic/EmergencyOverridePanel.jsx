@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 
 // Feature #8 — Emergency Access / Override.
@@ -118,7 +119,7 @@ export default function EmergencyOverridePanel({ doorId, currentlyLocked, onInve
       {!loading && isActive && (
         <div className="emergency-override-active">
           <div className="emergency-override-row">
-            <span className="aa-status-pill expired">ACTIVE EMERGENCY {active.action.toUpperCase()}</span>
+            <StatusBadge tone="bad">ACTIVE EMERGENCY {active.action.toUpperCase()}</StatusBadge>
             <span className="emergency-override-countdown">Expires in {formatCountdown(secondsRemaining)}</span>
           </div>
           <dl className="aa-profile-grid" style={{ marginTop: "8px" }}>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import CourseAssignmentsModal from "./CourseAssignmentsModal";
 import ConfirmDialog from "./ConfirmDialog";
@@ -297,7 +298,7 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
                   </td>
                   <td>{c.department_name || "—"}</td>
                   <td>{c.credit_hours ?? "—"}</td>
-                  <td><span className={`aa-status-pill ${c.status === "inactive" ? "expired" : "active"}`}>{c.status === "inactive" ? "Inactive" : "Active"}</span></td>
+                  <td><StatusBadge tone={c.status === "inactive" ? "bad" : "ok"}>{c.status === "inactive" ? "Inactive" : "Active"}</StatusBadge></td>
                   <td onClick={(e) => e.stopPropagation()}>
                     <span className="aa-card-footer-actions">
                       <button type="button" className="link-button" onClick={() => openAssignments(c)}>Assignments</button>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import StaffProfile from "./StaffProfile";
 
@@ -244,9 +245,9 @@ export default function StaffManagement({ role, roleLabel, roleLabelPlural, coll
                   <td>{s.academic_title || "—"}</td>
                   <td>{(s.assigned_courses || []).length}</td>
                   <td onClick={(e) => e.stopPropagation()}>
-                    <span className={`aa-status-pill ${s.status === "inactive" ? "expired" : "active"}`}>
+                    <StatusBadge tone={s.status === "inactive" ? "bad" : "ok"}>
                       {s.status === "inactive" ? "Inactive" : "Active"}
-                    </span>
+                    </StatusBadge>
                   </td>
                   <td onClick={(e) => e.stopPropagation()}>
                     <button type="button" className="link-button" onClick={() => openProfile(s)}>View / Manage</button>

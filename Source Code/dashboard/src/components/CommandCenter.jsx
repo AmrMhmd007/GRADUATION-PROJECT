@@ -214,9 +214,9 @@ export default function CommandCenter({ onOpenDoor, onInvestigateEvent }) {
                       {o.action.toUpperCase()} by {o.created_by_name || `Admin #${o.created_by_id}`} &mdash; "{o.reason}"
                     </div>
                   </div>
-                  <span className="aa-status-pill expired">
+                  <StatusBadge tone="bad">
                     {o.seconds_remaining != null ? `${Math.floor(o.seconds_remaining / 60)}m left` : "Active"}
-                  </span>
+                  </StatusBadge>
                 </li>
               ))}
             </ul>
@@ -288,7 +288,7 @@ export default function CommandCenter({ onOpenDoor, onInvestigateEvent }) {
                     <td><StatusBadge tone={e.result === "granted" ? "ok" : "bad"} size="xs">{e.result}</StatusBadge></td>
                     <td>
                       {e.investigation_status
-                        ? <span className="aa-status-pill pending">{INVESTIGATION_LABEL[e.investigation_status] || e.investigation_status}</span>
+                        ? <StatusBadge tone="warn">{INVESTIGATION_LABEL[e.investigation_status] || e.investigation_status}</StatusBadge>
                         : <span className="muted">—</span>}
                     </td>
                     <td>

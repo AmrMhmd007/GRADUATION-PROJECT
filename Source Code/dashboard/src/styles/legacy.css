@@ -43,3 +43,10 @@ main table tbody tr:hover td { background: var(--bg-hover); }
 .sb-zone-card { border-radius: var(--radius-lg); }
 .sb-zone-card:hover { transform: none; }
 .sb-zone-card { display: flex; flex-direction: column; justify-content: flex-start; }
+
+/* Remaining hand-written status pills (those carrying inline style or computed classes)
+   share the StatusBadge look so both render identically. */
+.aa-status-pill { display: inline-flex; align-items: center; padding: 1px 8px; font-size: var(--fs-xs, 11px); font-weight: 650; border: 1px solid var(--border-strong); background: var(--bg-surface-2); color: var(--muted); line-height: 1.6; }
+.aa-status-pill.active { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+.aa-status-pill.pending { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+.aa-status-pill.expired { background: var(--bad-bg); color: var(--bad-text); border-color: var(--bad-border); }

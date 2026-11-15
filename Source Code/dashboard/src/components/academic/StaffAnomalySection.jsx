@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 
 const SEVERITY_CLASS = {
@@ -40,10 +41,10 @@ export default function StaffAnomalySection({ staff }) {
           <>
             <div style={{ display: "flex", gap: "8px", marginBottom: "8px", flexWrap: "wrap" }}>
               {report.summary.ELEVATED_RISK_INDICATOR > 0 && (
-                <span className="aa-status-pill expired">{report.summary.ELEVATED_RISK_INDICATOR} Elevated Risk</span>
+                <StatusBadge tone="bad">{report.summary.ELEVATED_RISK_INDICATOR} Elevated Risk</StatusBadge>
               )}
-              {report.summary.ANOMALOUS > 0 && <span className="aa-status-pill pending">{report.summary.ANOMALOUS} Anomalous</span>}
-              {report.summary.UNUSUAL > 0 && <span className="aa-status-pill pending">{report.summary.UNUSUAL} Unusual</span>}
+              {report.summary.ANOMALOUS > 0 && <StatusBadge tone="warn">{report.summary.ANOMALOUS} Anomalous</StatusBadge>}
+              {report.summary.UNUSUAL > 0 && <StatusBadge tone="warn">{report.summary.UNUSUAL} Unusual</StatusBadge>}
             </div>
             <ul className="aa-course-list">
               {report.indicators.map((ind, i) => (

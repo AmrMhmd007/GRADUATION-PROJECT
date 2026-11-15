@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -214,7 +215,7 @@ export default function DepartmentsManagement({ colleges, onChanged, onOpenColle
                   <td>{d.tas_count || 0}</td>
                   <td>{d.courses_count || 0}</td>
                   <td onClick={(e) => e.stopPropagation()}>
-                    <span className={`aa-status-pill ${d.status === "inactive" ? "expired" : "active"}`}>{d.status === "inactive" ? "Inactive" : "Active"}</span>
+                    <StatusBadge tone={d.status === "inactive" ? "bad" : "ok"}>{d.status === "inactive" ? "Inactive" : "Active"}</StatusBadge>
                   </td>
                   <td onClick={(e) => e.stopPropagation()}>
                     <span className="aa-card-footer-actions">

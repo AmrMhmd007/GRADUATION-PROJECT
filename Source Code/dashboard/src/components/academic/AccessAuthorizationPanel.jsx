@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 
 // Stage B — "Access Decision UX" / "Authorization Source" (admin-only,
@@ -150,7 +151,7 @@ export default function AccessAuthorizationPanel({ doorId, door, onChecked }) {
                 {assignments.map((a) => (
                   <li key={a.assignment_id} className="aa-access-window-row">
                     <div>{a.instructor_name || `User #${a.instructor_id}`}</div>
-                    <span className="aa-status-pill active">Permanent</span>
+                    <StatusBadge tone="ok">Permanent</StatusBadge>
                   </li>
                 ))}
               </ul>
