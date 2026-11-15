@@ -458,6 +458,19 @@ export const api = {
   occIntelEvaluation: () => request("/api/occupancy-intel/simulation/evaluation"),
   occIntelZone: (zoneId) => request(`/api/occupancy-intel/zones/${zoneId}`),
   occIntelAdvice: (zoneId) => request(`/api/occupancy-intel/zones/${zoneId}/advice`),
+  // Energy intelligence (read-only; see backend routers/energy_intel.py)
+  energyIntelStatus: () => request("/api/energy-intel/status"),
+  energyIntelCurrent: (zoneId) => request(`/api/energy-intel/current${zoneId ? `?zone_id=${zoneId}` : ""}`),
+  energyIntelSeries: (zoneId, hours = 168) =>
+    request(`/api/energy-intel/series?scope=${zoneId ? "zone" : "building"}${zoneId ? `&zone_id=${zoneId}` : ""}&hours=${hours}`),
+  energyIntelForecast: (zoneId, horizon = 24, model) =>
+    request(`/api/energy-intel/forecast?horizon=${horizon}${zoneId ? `&zone_id=${zoneId}` : ""}${model ? `&model=${model}` : ""}`),
+  energyIntelAnomalies: (zoneId) => request(`/api/energy-intel/anomalies/${zoneId}`),
+  energyIntelRecommendations: (zoneId) => request(`/api/energy-intel/recommendations/${zoneId}`),
+  energyIntelScenarios: () => request("/api/energy-intel/simulation/scenarios"),
+  energyIntelScenario: (name, model, originHour) =>
+    request(`/api/energy-intel/simulation/scenarios/${encodeURIComponent(name)}?model=${model}&origin_hour=${originHour}`),
+  energyIntelEvaluation: () => request("/api/energy-intel/simulation/evaluation"),
   deviceFaults: (status) => request(`/api/device-faults${status ? `?status=${status}` : ""}`),
   deviceFaultAction: (id, action, body = {}) =>
     request(`/api/device-faults/${id}/${action}`, { method: "POST", body }),

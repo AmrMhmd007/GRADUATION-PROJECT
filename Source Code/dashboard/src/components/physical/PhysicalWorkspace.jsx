@@ -12,6 +12,7 @@ const BuildingProfile = lazy(() => import("./BuildingProfile"));
 const CampusTwinMap = lazy(() => import("./CampusTwinMap"));
 const HistoricalMasterPlan = lazy(() => import("./HistoricalMasterPlan"));
 const OccupancyIntelligence = lazy(() => import("./OccupancyIntelligence"));
+const EnergyIntelligence = lazy(() => import("./EnergyIntelligence"));
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -20,6 +21,7 @@ const TABS = [
   { key: "map", label: "Rooms Grid" },
   { key: "occupancy", label: "Occupancy" },
   { key: "occai", label: "Occupancy AI" },
+  { key: "energy", label: "Energy AI" },
   { key: "faults", label: "Device Faults" },
   { key: "face", label: "Face ID" },
 ];
@@ -53,6 +55,7 @@ export default function PhysicalWorkspace({ onOpenRoomProfile }) {
             {tab === "map" && <CampusMap onOpenRoomProfile={onOpenRoomProfile} />}
             {tab === "occupancy" && <OccupancyOverview />}
             {tab === "occai" && <Suspense fallback={loading}><OccupancyIntelligence /></Suspense>}
+            {tab === "energy" && <Suspense fallback={loading}><EnergyIntelligence /></Suspense>}
             {tab === "faults" && <DeviceFaultsAdmin />}
             {tab === "face" && <FaceIdAdmin />}
           </>
