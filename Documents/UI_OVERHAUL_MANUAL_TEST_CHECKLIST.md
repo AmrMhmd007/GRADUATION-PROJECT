@@ -38,3 +38,21 @@ Run `npm run dev` in `Source Code/dashboard`, sign in as admin, then repeat key 
 ## Accessibility
 - [ ] Keyboard-only: sidebar, top bar, dropdowns (arrows/Escape), dialogs (focus trapped, focus returns).
 - [ ] Reduced-motion OS setting disables transitions.
+
+## Roles (must be run by a person with each credential)
+Roles in the app: `admin`, `doctor`, `instructor` (see `models.py`).
+- [ ] Doctor: no sidebar/search/palette; door cards, Room Profile, StaffToday work in both themes and at 390 px.
+- [ ] Instructor: same as doctor; confirm actions the server forbids stay forbidden.
+- [ ] Admin: every row above.
+
+## Error and empty states
+- [ ] Stop the backend: Overview shows unavailable/error text, not zeros presented as data; modules show their error states.
+- [ ] Fresh database: empty lists show their empty messages.
+- [ ] Scoped (non-unrestricted) admin: Overview Energy card shows Unavailable (endpoint refused).
+
+## Keyboard
+- [ ] Tab through sidebar, top bar, bell panel, account menu: visible focus ring everywhere, Escape closes popovers/dialogs, focus returns to the trigger.
+- [ ] Open Room Profile, Zone detail and an Academic modal: Escape closes; note whether Tab leaves the dialog (known gap for legacy modals).
+
+## Widths
+- [ ] 1920, 1550, 1366, 1024, 768, 390 px on every module: no page-level horizontal scroll; tables scroll inside their card.
