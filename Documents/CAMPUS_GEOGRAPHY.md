@@ -1,6 +1,6 @@
 # Campus geography: data model, sources and licensing
 
-*Phase 2A, 2026-11-15, branch `feature/campus-digital-twin`. Status: foundation only. **No verified building outline exists yet.** Not browser-verified; checked by lint, production build and 15 backend tests.*
+*Phase 2A, 2026-11-15, branch `feature/campus-digital-twin`. Status: foundation only. **No verified building outline exists yet.** Not browser-verified; see sections 13-14.*
 
 ## 1. What exists
 
@@ -96,9 +96,8 @@ Limitations: the plan has **no scale bar and no north arrow**; it is not current
 |---|---|
 | `dashboard/src/data/aiu-master-plan-inventory.json` | 23 label lines exactly as printed (source spellings kept, e.g. ACCOMODATION, HOSPITABILITY), relative arrangement, leader-line caveats, page-heading facilities |
 | `dashboard/src/data/aiu-facility-matching.json` | One row per label: backend building, satellite match, confidence, status, missing evidence. All `UNVERIFIED` |
-| `dashboard/src/data/aiu-master-plan-schematic.json` | Abstract sketch in 100x100 page units, banner "HISTORICAL MASTER PLAN — NOT GEOGRAPHICALLY VERIFIED"; shown in the "Historical Plan" tab |
 
-None of these contains latitude/longitude or geometry, and tests fail if one does or if schematic terms enter the GeoJSON. Page 4 (General view) is an unlabelled aerial rendering; it was inspected and used for nothing beyond noting a "MAIN CONFERENCE HALL" sign on a drawn building.
+None of these contains latitude/longitude or geometry, and tests fail if one does or if historical-plan terms enter the GeoJSON. The earlier invented schematic (`aiu-master-plan-schematic.json`) was removed in Phase 2A.2. Page 4 (General view) is an unlabelled aerial rendering; it was inspected and used for nothing beyond noting a "MAIN CONFERENCE HALL" sign on a drawn building.
 
 Reading limits: leader lines were followed on a low-resolution raster. Several labels share one leader (Law/Business; each Accommodation pair) or point into one cluster (Sciences, Postgrad, Dentistry, Medical School in the yellow cluster; Computer Science and Engineering 1; Art & Design and Engineering 2). Those splits are marked `LOW` and drawn dashed. The "facility page headings" (Administration Building, Conference Hall, Library, University Hospital, Student Entertainment) are not assumed equal to any master-plan label except the identical "UNIVERSITY HOSPITAL".
 
@@ -123,6 +122,20 @@ Where the data comes from (all existing endpoints; one wrapper `api.energyCurren
 
 Campus Twin: collapsible building list (grouped by mapping status, because no verified category data exists), search, floating zoom, fit and layers controls, legend, a right-hand detail panel, and a designed "No basemap configured" state when no licensed provider is set. The approximate reference point has a dashed ring of fixed screen size meaning "accuracy unknown", not a distance. Footprints are drawn only for VERIFIED polygons (none exist).
 
-Historical Plan: numbered markers (1 to 23, reference numbers added in this view, not printed on the plan), one colour per interpretive group, dashed outlines for uncertain label-to-block readings, searchable label list preserving source spellings, zoom, pan and fit, banner and source attribution. Block positions were re-laid out so none overlap and all sit inside the site outline (tested); positions remain a conceptual sketch with no scale or north.
+Historical Plan: superseded by section 14.
 
 Verification status: see the Phase 2A.1 report. Browser rendering was **not** verified in a real browser (none can run in the build environment); behaviour was tested in jsdom against a mocked API and layout previews were rendered with a non-browser engine.
+
+## 14. Phase 2A.2: real basemap and original plan image (2026-11-15)
+
+**Why the map was blank:** no basemap provider was configured, so Leaflet drew only the CSS grid behind an empty layer.
+
+**Campus Twin basemap.** Default is OpenStreetMap standard raster tiles (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, the URL the OSM tile usage policy specifies), with the required "© OpenStreetMap contributors" attribution and a "Report a map issue" link. It is a development/evaluation default only: it is street cartography, **not satellite imagery**, and heavy or production use needs a provider or self-hosted tiles under the tile policy. No prefetching or bulk download is done. Set `VITE_DISABLE_OSM=true` to turn it off. Satellite and Clean layers remain separate, optional, licensed-provider settings; none is configured.
+
+States: loading chip, partial-failure chip, and a total-failure card with Retry and "Use plain grid". Leaflet size is re-validated by a ResizeObserver, window resize and fullscreen changes (covers tab switches). A fullscreen button was added. The reference point is still the only geometry, shown with a fixed-pixel dashed uncertainty ring (not to scale) and the caption "Approximate reference only". No building outline was added.
+
+**Historical Plan.** The original page image (printed p.6 / PDF p.8, 1140x709 px) is displayed in a zoom/pan viewer (buttons, wheel, drag, keyboard) with 23 numbered pins placed beside the printed labels, a searchable directory grouped into five functional groups, and association confidence per label (leader, shared leader, cluster, uncertain). Pin positions (`image_xy_pct`) are percentages of the image, never coordinates. The disclaimer "HISTORICAL MASTER PLAN — NOT GEOGRAPHICALLY VERIFIED" stays visible.
+
+**The image is not committed.** The repo is public and redistribution rights are unconfirmed, so `dashboard/public/master-plan/` is git-ignored; a test checks it is untracked. To enable the viewer, place `aiu-master-plan-p6.jpg` (sha256 in the inventory `image` block) there. Without it the tab shows an "image not installed" state and the directory only.
+
+**Verification.** Python tests, lint and production build were run. UI behaviour was tested in jsdom against mocked APIs, and layout previews came from a non-browser renderer. **Not verified in a real browser:** actual OSM tile loading, Leaflet fullscreen, responsive layout, pixel-level pin placement.
