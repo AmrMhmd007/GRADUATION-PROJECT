@@ -114,3 +114,15 @@ Nothing is configured, no tile was downloaded, and no capture date is claimed. F
 | Google Maps | Not researched. The uniRank page embeds it with its own key; that key is not used. | | Not evaluated |
 
 A university graduation project is likely non-commercial, but that is the owner's call. To enable a layer, the owner opens an account with a provider, accepts its terms, checks the capture date over the campus, and sets `VITE_SATELLITE_TILE_URL` and `VITE_SATELLITE_ATTRIBUTION`. Record provider, date and licence here when done.
+
+## 13. Campus Intelligence UI (Phase 2A.1, 2026-11-15)
+
+The Physical workspace now has seven tabs: **Overview** (new default), **Campus Twin**, **Historical Plan**, **Rooms Grid** (the previous "Campus Map" floor/room grid, unchanged), Occupancy, Device Faults and Face ID. Opening a building from the Overview or the Twin shows a **Building profile** with eight sections: Overview, Rooms, Sensors, Devices, Occupancy, Energy, Automation events, Mapping and source.
+
+Where the data comes from (all existing endpoints; one wrapper `api.energyCurrent` was added for `GET /api/energy/current`, no backend change): buildings, zones, rooms-intel campus map, hardware health, occupancy overview, automation summary and logs, sensors, zone devices, energy current. A failed or forbidden call renders as "Unavailable" with the API's reason; a building with no backend record shows "No backend record". Power is shown split into real and simulated; "None" is shown for real power when no real meter reading exists, never 0 W metered. SIMULATED sources are badged.
+
+Campus Twin: collapsible building list (grouped by mapping status, because no verified category data exists), search, floating zoom, fit and layers controls, legend, a right-hand detail panel, and a designed "No basemap configured" state when no licensed provider is set. The approximate reference point has a dashed ring of fixed screen size meaning "accuracy unknown", not a distance. Footprints are drawn only for VERIFIED polygons (none exist).
+
+Historical Plan: numbered markers (1 to 23, reference numbers added in this view, not printed on the plan), one colour per interpretive group, dashed outlines for uncertain label-to-block readings, searchable label list preserving source spellings, zoom, pan and fit, banner and source attribution. Block positions were re-laid out so none overlap and all sit inside the site outline (tested); positions remain a conceptual sketch with no scale or north.
+
+Verification status: see the Phase 2A.1 report. Browser rendering was **not** verified in a real browser (none can run in the build environment); behaviour was tested in jsdom against a mocked API and layout previews were rendered with a non-browser engine.
