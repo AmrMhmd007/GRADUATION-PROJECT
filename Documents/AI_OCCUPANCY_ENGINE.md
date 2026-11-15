@@ -1,6 +1,6 @@
 # AI occupancy engine: architecture and design
 
-*Phase 3A, 2026-11-15, branch `feature/campus-digital-twin`. Engine version `occ-fusion-1.0`. Results are in `AI_OCCUPANCY_EVALUATION.md`.*
+*Phase 3A, hardened in Phase 3A.1 (2026-11-15), branch `feature/campus-digital-twin`. Engine version `occ-fusion-1.0` (behaviour changes listed in section 13). Results are in `AI_OCCUPANCY_EVALUATION.md`.*
 
 ## 1. What it is, and what it is not
 
@@ -36,7 +36,7 @@ It does **not** replace the existing automation engine, write to the database, p
 | `backend/app/services/occupancy_intel_service.py` | Read-only database adapter and advisory automation gate |
 | `backend/app/routers/occupancy_intel.py` | API (admin only), registered in `main.py` |
 | `backend/scripts/evaluate_occupancy_fusion.py` | Writes `Documents/ai_occupancy_evaluation_results.json` |
-| `backend/tests/test_occupancy_fusion.py`, `test_occupancy_simulation.py`, `test_occupancy_intel_api.py` | 81 tests |
+| `backend/tests/test_occupancy_fusion.py`, `test_occupancy_simulation.py`, `test_occupancy_intel_api.py`, `test_occupancy_hardening.py` | 121 tests |
 | `dashboard/src/components/physical/OccupancyIntelligence.jsx` (+ CSS, `api/client.js`, tab in `PhysicalWorkspace.jsx`) | "Occupancy AI" tab |
 
 No database table, column or migration was added.
@@ -108,19 +108,21 @@ The PIR is deliberately weak on "no motion" because it cannot see still people; 
 
 ```
 P ≥ 0.75 and some live evidence is positive  → OCCUPIED
-P ≤ 0.25 and some live evidence is negative  → VACANT
+P ≤ 0.25 and some live evidence is negative  → VACANT, but only if a live mmWave or people counter is negative
+                                                (a PIR cannot see still people) and no registered mmWave or
+                                                people counter is silent (Phase 3A.1)
 otherwise                                     → UNCERTAIN
 ```
 
-`confidence` is P(state) for decided states, the leading side's probability for `UNCERTAIN` (with `leaning`), and 0 with `p_occupied = null` when there is no live evidence. Gates and conflict rules can only move a decision toward `UNCERTAIN`.
+`confidence` is P(state) for decided states (reported values are capped at 0.99 so nothing is shown as certain; decisions use the uncapped value), the leading side's probability for `UNCERTAIN` (with `leaning`), and 0 with `p_occupied = null` when there is no live evidence. Gates and conflict rules can only move a decision toward `UNCERTAIN`.
 
 ## 7. Output (`Decision`)
 
-`state`, `confidence`, `p_occupied`, `leaning`, `reasons` (why uncertain: `no_live_evidence`, `hard_conflict`, `insufficient_margin`), `conflict {hard, soft, details}`, `data_source` (`REAL`, `SIMULATED`, `MIXED` or `NONE`), `evaluated_at`, `last_evidence_at` (newest reading used), `last_reading_at` (newest received, even if stale), `evidence_age_s`, `contributions` (one item per reading with age, freshness, LLR, status and a note), `priors`, `missing_kinds`, a one-line `summary`, and `engine_version`.
+`state`, `confidence`, `p_occupied`, `leaning`, `reasons` (why uncertain: `no_live_evidence`, `hard_conflict`, `insufficient_margin`, `vacant_needs_stillness_capable_sensor`, `expected_sensor_silent`), `expected_silent` (registered mmWave or people counter with no live reading), `conflict {hard, soft, details}`, `data_source` (`REAL`, `SIMULATED`, `MIXED` or `NONE`; it now also counts the source of history observations used as a prior), `evaluated_at`, `last_evidence_at` (newest reading used), `last_reading_at` (newest received, even if stale), `evidence_age_s`, `contributions` (one item per reading with age, freshness, LLR, status and a note), `priors`, `missing_kinds`, a one-line `summary`, and `engine_version`.
 
 ## 8. Simulator
 
-`occupancy_simulation_service` starts at a fixed Monday 09:00 UTC, steps one minute at a time, and uses one `random.Random` per sensor seeded from the scenario seed. It reads no clock and no database. Records are rounded and their SHA-256 is pinned in `test_occupancy_simulation.py`, so any change has to be deliberate.
+`occupancy_simulation_service` has 13 core scenarios (the headline evaluation) and 2 stress scenarios (`stress_mmwave_outage_still`, `stress_mmwave_blind_spots`, reported separately). It starts at a fixed Monday 09:00 UTC, steps one minute at a time, and uses one `random.Random` per sensor seeded from the scenario seed. It reads no clock and no database. Records are rounded and their SHA-256 is pinned in `test_occupancy_simulation.py`, so any change has to be deliberate.
 
 | Scenario | Situation |
 |---|---|
@@ -147,10 +149,10 @@ Every record carries `"source": "SIMULATED"`. The simulator's noise parameters d
 | `GET /api/occupancy-intel/zones/{zone_id}` | Fuse the zone's real database evidence now; also returns notes (for example "CO2 unavailable"), the existing automation state and the last 3 hours of sensor events |
 | `GET /api/occupancy-intel/zones/{zone_id}/advice` | The decision plus the advisory automation gate (section 10) |
 | `POST /api/occupancy-intel/evaluate` | Stateless: fuse evidence supplied in the body (each reading must declare `REAL` or `SIMULATED`); nothing is stored. Intended for ESP32 / Pi payload testing |
-| `GET /api/occupancy-intel/simulation/scenarios` | List scenarios |
+| `GET /api/occupancy-intel/simulation/scenarios` | List the 13 core and 2 stress scenarios (each has a `group` field) |
 | `GET /api/occupancy-intel/simulation/scenarios/{name}` | Per-minute timeline (ground truth, fusion state, P, conflict) and metrics |
 | `GET /api/occupancy-intel/simulation/scenarios/{name}/decision?t=N` | Full explanation at minute N |
-| `GET /api/occupancy-intel/simulation/evaluation` | Cached evaluation of all scenarios |
+| `GET /api/occupancy-intel/simulation/evaluation` | Cached evaluation: core scenarios in `overall`, stress scenarios in `stress` (all SIMULATED) |
 
 No existing endpoint or schema changed.
 
@@ -175,9 +177,26 @@ Proposed wiring, **not implemented** (it changes real-device behaviour, so it ne
 - History is built from the engine's own earlier confident decisions in the simulation, so it can reinforce errors; it is capped small.
 - CO2 depends on room volume, ventilation and door state, none of which are modelled; it is capped weak.
 - No CO2 telemetry exists in the backend, so live CO2 evidence is unavailable until a handler and store are added. ESP32 / door / RFID sensors are listed as "not modelled" and ignored, and `OTHER` sensors are excluded in favour of the people-counter readings.
-- The engine is not real-time-verified: it has never seen a real sensor stream.
+- The engine is not real-time-verified: it has never seen a real sensor stream. **Correlated sensor failure is not solved:** when PIR and mmWave both miss still occupants, the engine can report VACANT, and its confidence is over-confident under correlated errors. The existing automation verification window is the protection.
 - Occupancy is a presence estimate, not a head count and not identity. Nothing identifies a person.
 
 ## 12. Verification status
 
-Backend tests for the engine, simulator, evaluation and API pass (see the final report for counts). The dashboard tab passes lint and the production build, and its behaviour was exercised in jsdom against API responses captured from the real backend. It was **not** viewed in a real browser.
+See `PHASE_3A_1_HARDENING_REPORT.md`: full backend suite run, independent reproduction of the evaluation, and a real-browser check of the Simulation and Live zone views (the access-denied view was checked in jsdom only).
+
+## 13. Phase 3A.1 corrections (confirmed by testing)
+
+| Defect found | Fix |
+|---|---|
+| A PIR "no motion" alone, or a silent or failed mmWave beside a quiet PIR, could give a confident VACANT, especially outside a timetabled session | VACANT needs a live negative from mmWave or a people counter, and is withheld if a registered one is silent (`FusionConfig.vacant_requires_stillness_sensor`, default on). The database adapter and simulator pass `expected_kinds` |
+| Reported confidence reached 1.0 and the summary text said 100% | Reported confidence and P(occupied) are capped to 0.99 / 0.01, and the summary uses the capped value |
+| Simulated history could influence a REAL decision without changing the label | History sources now feed `data_source`, so REAL sensors plus SIMULATED history read MIXED and advice is blocked |
+| `NaN` / `Infinity` in a posted reading caused HTTP 500; arbitrary objects were echoed back | Readings are sanitised before echoing; strict JSON is guaranteed |
+| Live timeline events had no provenance | Each event carries the sensor's `data_source`, or `UNKNOWN` |
+| A stale old sample next to a fresh one from the same sensor showed as "stale" | Marked `superseded`; "stale" is kept for sensors with nothing newer |
+| The UNCERTAIN card labelled a leaning probability as "Confidence" | Shown as "Leaning probability"; uncertain reasons are explained in words |
+| The scenario decision endpoint duplicated the evaluation's history logic | It now calls `evaluation_service.decision_at`, so one code path decides |
+
+No weight, sensitivity, threshold or prior size was changed. The hold window and the gate are structural choices; their effect is measured in `AI_OCCUPANCY_EVALUATION.md` sections 5 and 6.
+
+Known and unchanged: the timetable uses the server's local clock (the legacy `Schedule` convention); `ESP32`, `DOOR_EVENT`, `RFID_EVENT` sensors are not modelled; several sensors posted without ids are treated as one sensor; correlated sensor failure remains unsolved.
