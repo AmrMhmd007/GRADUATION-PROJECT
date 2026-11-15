@@ -126,6 +126,8 @@
 }
 @media (max-width: 720px) {
   .ci-twin, .ci-twin[data-right="true"] { grid-template-columns: 0 minmax(0, 1fr) 0; height: 78vh; }
+  /* The side panel is absolutely positioned here, so pin the map to the middle column or it falls into the 0-width first one. */
+  .ci-twin > .ci-stage { grid-column: 2; }
   .ci-twin[data-left="true"] .ci-side { position: absolute; z-index: 800; inset: 0 auto 0 0; width: 86%; box-shadow: 8px 0 24px color-mix(in srgb, var(--heading) 18%, transparent); }
 }
 
