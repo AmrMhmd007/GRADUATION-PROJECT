@@ -55,17 +55,29 @@ class FaceAnalysis:
     face_count: int = 1
 
 
+def _model_dir():
+    """Locate the weights shipped by the `face-recognition-models` wheel WITHOUT importing that
+    package: its __init__ imports pkg_resources, which current setuptools no longer provides."""
+    import importlib.util
+    import os
+    spec = importlib.util.find_spec("face_recognition_models")
+    if spec is None or not spec.submodule_search_locations:
+        raise ImportError("face_recognition_models is not installed")
+    return os.path.join(list(spec.submodule_search_locations)[0], "models")
+
+
 def _load():
     with _lock:
         if _models:
             return _models
+        import os
         import dlib  # imported lazily: the module can be imported without dlib installed
-        import face_recognition_models as frm
+        d = _model_dir()
         _models["dlib"] = dlib
         _models["detector"] = dlib.get_frontal_face_detector()
-        _models["shape5"] = dlib.shape_predictor(frm.pose_predictor_five_point_model_location())
-        _models["shape68"] = dlib.shape_predictor(frm.pose_predictor_model_location())
-        _models["rec"] = dlib.face_recognition_model_v1(frm.face_recognition_model_location())
+        _models["shape5"] = dlib.shape_predictor(os.path.join(d, "shape_predictor_5_face_landmarks.dat"))
+        _models["shape68"] = dlib.shape_predictor(os.path.join(d, "shape_predictor_68_face_landmarks.dat"))
+        _models["rec"] = dlib.face_recognition_model_v1(os.path.join(d, "dlib_face_recognition_resnet_model_v1.dat"))
         return _models
 
 
@@ -166,6 +178,3 @@ def analyze_single_face(img_rgb: np.ndarray, jitters: int = 1) -> FaceAnalysis:
                         details={"face_width_px": q["face_width_px"], "scores": q["scores"],
                                  "detection_score": round(score, 3)}, face_count=len(faces))
 
-
-def dedupe_check_dim(vec) -> bool:
-    return len(vec) == EMBEDDING_DIM
