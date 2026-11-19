@@ -10,8 +10,6 @@ import io
 import threading
 import time
 
-import numpy as np
-
 from ..config import settings
 from . import aiu_face_core as core
 
@@ -57,7 +55,7 @@ def reset_rate_limits() -> None:  # test helper
         _attempts.clear()
 
 
-def decode_image(data: bytes) -> np.ndarray:
+def decode_image(data: bytes):
     """Validate real content (magic bytes, decodability, size) and return RGB uint8, EXIF-rotated, <=1280px."""
     if not data:
         raise EnrollmentImageError("empty_image", "No image was received")
@@ -65,6 +63,7 @@ def decode_image(data: bytes) -> np.ndarray:
         raise EnrollmentImageError("image_too_large", "Image is too large", 413)
     if not any(data.startswith(m) for m, _ in _MAGIC):
         raise EnrollmentImageError("unsupported_format", "Only JPEG or PNG images are accepted", 415)
+    import numpy as np
     from PIL import Image, ImageOps, UnidentifiedImageError
     Image.MAX_IMAGE_PIXELS = settings.FACE_ENROLL_MAX_PIXELS  # decompression-bomb guard (raises above 2x)
     try:

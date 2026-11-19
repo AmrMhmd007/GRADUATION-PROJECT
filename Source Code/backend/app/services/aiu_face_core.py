@@ -21,7 +21,10 @@ import math
 import threading
 from dataclasses import dataclass, field
 
-import numpy as np
+try:  # optional dependency: the backend must still start without the face packages
+    import numpy as np
+except ImportError:  # pragma: no cover
+    np = None
 
 MODEL_VERSION = "dlib-resnet-v1-128d"
 EMBEDDING_DIM = 128
@@ -82,6 +85,8 @@ def _load():
 
 
 def engine_available() -> bool:
+    if np is None:
+        return False
     try:
         _load()
         return True
