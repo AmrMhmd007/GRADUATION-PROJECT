@@ -1,5 +1,12 @@
+import fs from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+
+// Optional HTTPS for the dev server: phone browsers only allow camera access (Face ID
+// enrollment) on https:// pages. Set both variables to a certificate + key (e.g. from
+// mkcert); when unset, behaviour is unchanged (plain http).
+const httpsCert = process.env.VITE_DEV_HTTPS_CERT
+const httpsKey = process.env.VITE_DEV_HTTPS_KEY
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -11,5 +18,6 @@ export default defineConfig({
     // machine. Combined with client.js's runtime API-host detection, no
     // per-device config is needed.
     host: true,
+    ...(httpsCert && httpsKey ? { https: { cert: fs.readFileSync(httpsCert), key: fs.readFileSync(httpsKey) } } : {}),
   },
 })

@@ -1,0 +1,9 @@
+# Raspberry Pi OS 64-bit (Bookworm), Python 3.11. Prebuilt aarch64 wheels: no compiler needed.
+dlib-bin>=19.24
+face-recognition-models>=0.3.0
+numpy>=1.24
+Pillow>=10.0
+requests>=2.31
+opencv-python-headless>=4.8    # only for AIU_CAMERA=opencv (USB cameras)
+gpiozero>=2.0                  # only for AIU_LOCK_DRIVER=gpio
+# Pi camera module: install the OS package instead:  sudo apt install -y python3-picamera2

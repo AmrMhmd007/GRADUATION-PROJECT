@@ -1,0 +1,20 @@
+[Unit]
+Description=AIU Smart Campus face door node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=aiu
+EnvironmentFile=/etc/aiu-face-node/node.env
+WorkingDirectory=/opt/aiu-face-node
+ExecStart=/opt/aiu-face-node/venv/bin/python face_door_node.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+SupplementaryGroups=video gpio
+
+[Install]
+WantedBy=multi-user.target

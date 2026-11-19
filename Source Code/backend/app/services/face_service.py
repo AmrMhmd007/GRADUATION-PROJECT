@@ -25,6 +25,7 @@ from . import access_authorization_service as authz
 from . import audit_service, emergency_override_service
 
 EVIDENCE_SOURCE_FACE = "face_door_node"
+DLIB_MODEL_VERSION = "dlib-resnet-v1-128d"  # must equal aiu_face_core.MODEL_VERSION (asserted in tests)
 
 
 def _norm(v):
@@ -73,14 +74,19 @@ def face_status(db, user_id: int) -> dict:
 
 def enroll(db, user: models.User, *, embedding, quality: float, liveness_passed: bool | None,
            model_version: str | None, source: str, actor: models.User,
-           trusted_pipeline: bool = False) -> models.FaceCredential:
+           trusted_pipeline: bool = False, liveness_attested: bool = False) -> models.FaceCredential:
     """Quality-gated enrollment. Re-enrollment supersedes (REVOKES) the
     previous ENROLLED row rather than overwriting it.
 
     Defence in depth: a REAL credential may only be created by a trusted
     server-side pipeline (which passes trusted_pipeline=True). No such
     pipeline exists yet, so every current caller can only create SIMULATED
-    rows, whatever its input says."""
+    rows, whatever its input says.
+
+    `liveness_attested` (trusted pipeline only): the server-side enrollment
+    pipeline cannot run real anti-spoofing on a single still image, so instead
+    of FAKING liveness_passed=True it records liveness as NOT checked and
+    relies on the authenticated session. Door-time liveness is unaffected."""
     if source not in ("REAL", "SIMULATED"):
         raise ValueError("source must be REAL or SIMULATED")
     if source == "REAL" and not trusted_pipeline:
@@ -89,7 +95,9 @@ def enroll(db, user: models.User, *, embedding, quality: float, liveness_passed:
         raise ValueError("Account is not active")
     if quality is None or quality < settings.FACE_MIN_QUALITY:
         raise ValueError(f"Capture quality too low (need >= {settings.FACE_MIN_QUALITY})")
-    if settings.FACE_REQUIRE_LIVENESS and liveness_passed is not True:
+    if liveness_attested and not trusted_pipeline:
+        raise PermissionError("liveness_attested is only valid for the trusted enrollment pipeline")
+    if settings.FACE_REQUIRE_LIVENESS and liveness_passed is not True and not liveness_attested:
         raise ValueError("Liveness check did not pass")
     vec = validate_embedding(embedding)
     now = datetime.datetime.utcnow()
@@ -136,20 +144,37 @@ def _candidates(db):
         raw = crypto.decrypt_blob(fc.template_enc)
         if raw is None:
             continue  # unreadable template can never match
-        out.append((u, json.loads(raw)))
+        if fc.enrolled_source != "REAL" and not settings.FACE_ALLOW_SIMULATED_AT_DOOR:
+            continue  # production setting: self-supplied (SIMULATED) templates never open a door
+        out.append((u, json.loads(raw), fc.model_version))
     return out
 
 
-def identify(db, probe: list[float]):
-    """Returns (user|None, best_score, reason). Ambiguity => no identity."""
-    scored = sorted(((cosine(probe, t), u) for u, t in _candidates(db) if len(t) == len(probe)),
+def _thresholds_for(model_version: str | None) -> tuple[float, float]:
+    """(match threshold, ambiguity margin) for a template's model. Unknown/legacy/simulated
+    templates keep the global values; the real dlib model has its own calibrated pair."""
+    if model_version == DLIB_MODEL_VERSION:
+        return settings.FACE_DLIB_MATCH_THRESHOLD, settings.FACE_DLIB_AMBIGUITY_MARGIN
+    return settings.FACE_MATCH_THRESHOLD, settings.FACE_AMBIGUITY_MARGIN
+
+
+def identify(db, probe: list[float], model_version: str | None = None):
+    """Returns (user|None, best_score, reason). Ambiguity => no identity.
+
+    Only templates of the same dimension are compared; when the node declares
+    its model_version, only templates of that exact model are compared (an
+    embedding from a different model is never matched against). The caller
+    never supplies an identity: the user is derived solely from the match."""
+    scored = sorted(((cosine(probe, t), u, mv) for u, t, mv in _candidates(db)
+                     if len(t) == len(probe) and (model_version is None or mv == model_version)),
                     key=lambda x: -x[0])
     if not scored:
         return None, 0.0, "No enrolled faces"
-    best, user = scored[0]
-    if best < settings.FACE_MATCH_THRESHOLD:
+    best, user, best_mv = scored[0]
+    threshold, margin = _thresholds_for(best_mv)
+    if best < threshold:
         return None, best, "No enrolled face matched"
-    if len(scored) > 1 and best - scored[1][0] < settings.FACE_AMBIGUITY_MARGIN and scored[1][1].user_id != user.user_id:
+    if len(scored) > 1 and best - scored[1][0] < margin and scored[1][1].user_id != user.user_id:
         return None, best, "Ambiguous match between enrolled faces"
     return user, best, "Matched"
 
@@ -168,11 +193,12 @@ def _record(db, door, *, result, user, evidence, reason):
 
 
 def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_passed: bool | None,
-           node_status: str = "ok", node_id: str | None = None, now=None) -> dict:
+           node_status: str = "ok", node_id: str | None = None, now=None,
+           model_version: str | None = None) -> dict:
     """Returns {decision: GRANT|DENY|UNAVAILABLE, reason, event_id, user_id}."""
     now = now or datetime.datetime.utcnow()
     base = {"face_door_node": True, "node_id": node_id, "node_status": node_status,
-            "face_match_threshold": settings.FACE_MATCH_THRESHOLD}
+            "face_match_threshold": settings.FACE_MATCH_THRESHOLD, "node_model_version": model_version}
 
     # Hardware/node failure: neither grant nor a verdict about the person.
     if node_status != "ok" or embedding is None:
@@ -196,7 +222,7 @@ def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_
     except ValueError as exc:
         return deny(f"Invalid face data: {exc}")
 
-    user, score, why = identify(db, probe)
+    user, score, why = identify(db, probe, model_version)
     if user is None:
         return deny(why, extra={"match_score": round(score, 4)})
     if user.status != "active":

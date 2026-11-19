@@ -1,0 +1,71 @@
+# Real Face ID: phone enrollment and Raspberry Pi door recognition
+
+Branch `feature/real-face-id`. Extends the existing Face ID implementation; no schema change, no new auth.
+
+## Model
+`dlib-resnet-v1-128d`: dlib HOG face detector, 5-point landmark alignment, dlib ResNet v1 embedding (128 floats, L2-normalised), from the PyPI packages `dlib-bin` + `face-recognition-models` (prebuilt wheels for macOS Apple Silicon, Linux x86_64 and Raspberry Pi OS aarch64; no compiler, no model download at runtime).
+Chosen over InsightFace/ArcFace because it needs no separate model download, runs on a Pi 4 on CPU, has one pure-Python code path, and its weights ship inside a PyPI wheel. Trade-off: lower accuracy than modern ArcFace-class models, hence the conservative threshold below. To change model later, add a new `MODEL_VERSION`; templates of other models are never compared.
+**Enrollment (backend) and door recognition (Pi) use the same file**: `face_node/aiu_face_core.py` is byte-identical to `backend/app/services/aiu_face_core.py` (test `test_face_core_sync.py`; sync with `python face_node/sync_core.py`).
+
+## Matching
+Cosine similarity on unit vectors, model-specific: `FACE_DLIB_MATCH_THRESHOLD=0.94` (about euclidean 0.5, stricter than dlib's published 0.6 = cosine 0.91), `FACE_DLIB_AMBIGUITY_MARGIN=0.02` (best vs next-best different person). Existing `FACE_MATCH_THRESHOLD`/`FACE_AMBIGUITY_MARGIN` still govern legacy/simulated templates. **These defaults are unvalidated on campus data.** Measure with `python -m scripts.face_calibrate <dir>` (from `backend/`) using real captures of several people, then set the env vars.
+
+## Enrollment workflow (phone or desktop browser)
+1. Dashboard > Face ID card > **Set Up Face ID** (enabled when `/api/face/capabilities` reports `real_enrollment_available`).
+2. Consent screen (versioned `FACE_CONSENT_VERSION`; must be accepted).
+3. `getUserMedia` front camera, live preview with oval guide, **Take photo**, preview, **Retake / Use this photo**.
+4. `POST /api/face/me/enroll-image` (multipart `file`, `consent`, `consent_version`, JWT session). User = session user only; any `user_id` field is ignored.
+5. Server: size cap (4 MB), magic-byte + full decode check (JPEG/PNG only, pixel cap), EXIF rotate, exactly one face (HOG score >= 0.8, second face >= 25% area rejected), quality = min(size, sharpness, brightness, contrast, pose) >= `FACE_MIN_QUALITY`, embedding (3 jitters averaged), `face_service.enroll(source="REAL", trusted_pipeline=True, liveness_attested=True)`: existing Fernet encryption, revoke-and-supersede on re-enrollment, audit rows `face_enroll`/`face_consent`.
+6. The image exists only in memory and is discarded; response is status metadata only. Per-user limit 10 attempts/hour.
+Existing checks kept: `POST /api/face/me/enroll` still creates SIMULATED only; `face_service.enroll(REAL)` still raises without `trusted_pipeline`.
+
+## Door recognition workflow
+Pi (`face_node/face_door_node.py`): detect face -> 4 s blink liveness -> pick best frame -> embedding on the Pi -> `POST /api/face/node/verify` with `X-Node-Key` (embedding, quality, liveness_passed, model_version, door_code; **no image/video**) -> backend identifies the user from the embedding alone, checks status, liveness, threshold/ambiguity, door assignment, schedule, overrides -> GRANT/DENY/UNAVAILABLE. Pi unlocks only on an exact GRANT with an event id, then `POST /api/face/node/ack` with whether the relay was actually driven. Timeout/network/bad reply/camera failure/low quality/multiple faces/anything else = door stays locked.
+Liveness honesty: blink detection stops a printed photo or still screen, **not** a video replay or 3-D mask. Enrollment liveness is not verifiable from one still image; it is recorded as "not checked" (not faked as passed).
+
+## Configuration
+Backend (`.env`): `FACE_EMBEDDING_PROVIDER=dlib`, `FACE_NODE_API_KEY=<generated>`, `FACE_ALLOW_SIMULATED_AT_DOOR=false` (recommended once real enrollment is used), optional `FACE_ENROLL_MAX_IMAGE_BYTES`, `FACE_ENROLL_MAX_ATTEMPTS_PER_HOUR`, `FACE_ENROLL_JITTERS`, `FACE_CONSENT_VERSION`, `FACE_DLIB_*`, `FACE_MIN_QUALITY`, `FACE_REQUIRE_LIVENESS=true`.
+Dependencies: `pip install -r requirements-face.txt` (backend), `pip install -r face_node/requirements.txt` (Pi). Migrations: none.
+
+## Run it (Mac)
+```
+cd "Source Code/backend" && source venv/bin/activate
+pip install -r requirements-face.txt
+# .env: FACE_EMBEDDING_PROVIDER=dlib  (and FACE_NODE_API_KEY already set)
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+cd ../dashboard && npm run dev -- --host      # http only works on this Mac (localhost)
+```
+**Phone camera needs HTTPS** (browsers block `getUserMedia` on plain `http://<ip>`). With mkcert:
+```
+brew install mkcert && mkcert -install
+mkdir -p ~/aiu-certs && cd ~/aiu-certs && mkcert -cert-file lan.pem -key-file lan-key.pem 172.20.10.4 localhost
+# trust the CA on the phone: send "$(mkcert -CAROOT)/rootCA.pem" to the phone, install the profile, then enable full trust
+# (iPhone: Settings > General > About > Certificate Trust Settings)
+cd "Source Code/backend" && uvicorn app.main:app --host 0.0.0.0 --port 8000 --ssl-keyfile ~/aiu-certs/lan-key.pem --ssl-certfile ~/aiu-certs/lan.pem
+cd "Source Code/dashboard" && VITE_API_BASE_URL=https://172.20.10.4:8000 VITE_DEV_HTTPS_CERT=$HOME/aiu-certs/lan.pem VITE_DEV_HTTPS_KEY=$HOME/aiu-certs/lan-key.pem npm run dev -- --host
+```
+Open `https://172.20.10.4:5173` on the phone. The Pi must also trust that CA when the backend is https: copy `rootCA.pem` to the Pi and set `REQUESTS_CA_BUNDLE=/etc/aiu-face-node/rootCA.pem`.
+
+## Run the Pi node (Raspberry Pi OS 64-bit, Python 3.11)
+```
+sudo mkdir -p /opt/aiu-face-node /etc/aiu-face-node && sudo useradd -r -m aiu 2>/dev/null; sudo usermod -aG video,gpio aiu
+# copy Source Code/face_node/* to /opt/aiu-face-node (scp)
+cd /opt/aiu-face-node && python3 -m venv venv --system-site-packages && ./venv/bin/pip install -r requirements.txt
+sudo apt install -y python3-picamera2        # Pi camera module only
+# key: type it in, do not paste into shell history
+sudo sh -c 'umask 077; cat > /etc/aiu-face-node/node.key'      # paste key, Ctrl+D
+sudo cp node.env.example /etc/aiu-face-node/node.env && sudo nano /etc/aiu-face-node/node.env   # URL, door code, camera
+sudo chown -R aiu /etc/aiu-face-node && sudo chmod 600 /etc/aiu-face-node/node.key
+# dry run in the foreground first (lock driver = dryrun: nothing is driven)
+sudo -u aiu env $(grep -v '^#' /etc/aiu-face-node/node.env | xargs) ./venv/bin/python face_door_node.py
+# production: set AIU_LOCK_DRIVER=gpio, then
+sudo cp aiu-face-node.service /etc/systemd/system/ && sudo systemctl enable --now aiu-face-node
+```
+
+## Test it
+1. Enrollment: log in on the phone (https), Face ID card, Set Up Face ID, accept, capture, upload; card shows ENROLLED/REAL. Admin > Face ID tab lists status only.
+2. Door: the user must be assigned to the door (Doors > assignments) and within schedule. Stand in front of the Pi camera, blink once. Dashboard access log shows a `face` event; `dryrun` logs "door would unlock". Try a different person, a photo of the person, no blink: all must DENY; unplug the camera: `camera_error` -> UNAVAILABLE, door stays locked.
+3. Automated: `cd backend && pytest tests` (face tests need `requirements-face.txt` + `scikit-image`); `cd face_node && pytest tests`; `cd dashboard && npm test`.
+
+## Known limits
+Enrollment liveness not verified; blink liveness is weak; thresholds uncalibrated; dlib accuracy below ArcFace-class models (more false rejects on masks, glasses, side lighting); shared single node key (SEC-05); HTTP on a LAN exposes the key and embeddings to sniffing (use https); rate limit and capture-session state are per-process; hardware (Pi camera, relay, phone camera, mkcert phone trust) is **not verified by automated tests**.

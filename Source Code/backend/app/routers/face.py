@@ -7,14 +7,14 @@ DISABLED (403) when FACE_NODE_API_KEY is unset - never open by default.
 import hmac
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import models, security
 from ..config import settings
 from ..database import get_db
-from ..services import face_service, hardware_health_service
+from ..services import audit_service, face_embedding, face_service, hardware_health_service
 
 router = APIRouter(prefix="/api/face", tags=["face-id"])
 
@@ -58,6 +58,9 @@ class NodeVerifyIn(BaseModel):
     quality: Optional[float] = None
     liveness_passed: Optional[bool] = None
     node_status: str = "ok"  # ok | camera_error | verifier_error | degraded
+    # Embedding model the node used. When given, only templates of the same
+    # model are compared. Never an identity: the user is derived by matching.
+    model_version: Optional[str] = Field(default=None, max_length=40)
 
 
 class NodeAckIn(BaseModel):
@@ -82,12 +85,23 @@ def require_node_key(x_node_key: Optional[str] = Header(default=None)):
 @router.get("/capabilities")
 def capabilities(_user=Depends(security.get_current_user)):
     provider = settings.FACE_EMBEDDING_PROVIDER
+    real = face_embedding.real_enrollment_available()
+    if provider == "none":
+        note = ("Face capture needs an embedding adapter on an enrollment device (e.g. the door Raspberry Pi). "
+                "None is configured on this server.")
+    elif real:
+        note = "Camera enrollment is available. Your photo is processed in memory and never stored."
+    else:
+        note = f"Face provider '{provider}' is configured but its models could not be loaded on this server."
     return {
         "embedding_provider": provider,
-        "capture_available": provider != "none",
-        "capture_status": "AVAILABLE" if provider != "none" else "UNAVAILABLE",
-        "note": ("Face capture needs an embedding adapter on an enrollment device (e.g. the door Raspberry Pi). "
-                 "None is configured on this server." if provider == "none" else "Embedding adapter configured."),
+        "capture_available": real,
+        "capture_status": "AVAILABLE" if real else "UNAVAILABLE",
+        "real_enrollment_available": real,
+        "embedding_model": face_embedding.MODEL_VERSION if real else None,
+        "consent_version": settings.FACE_CONSENT_VERSION,
+        "max_image_bytes": settings.FACE_ENROLL_MAX_IMAGE_BYTES,
+        "note": note,
         "node_api_enabled": bool(settings.FACE_NODE_API_KEY),
         "liveness_required": settings.FACE_REQUIRE_LIVENESS,
     }
@@ -112,6 +126,41 @@ def enroll_me(payload: EnrollIn, user=Depends(security.get_current_user), db: Se
                             source=payload.source, actor=user)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    db.commit()
+    return _status(db, user.user_id)
+
+
+@router.post("/me/enroll-image", response_model=FaceStatusOut, status_code=201)
+async def enroll_me_image(request: Request, file: UploadFile = File(...), consent: bool = Form(False),
+                          consent_version: str = Form(""),
+                          user=Depends(security.get_current_user), db: Session = Depends(get_db)):
+    """REAL enrollment. The identity is ALWAYS the authenticated session user; no user id is accepted.
+    The image is validated and turned into an embedding in memory, then discarded."""
+    if not face_embedding.real_enrollment_available():
+        raise HTTPException(status_code=503, detail="Face enrollment is not available on this server")
+    if not consent or consent_version != settings.FACE_CONSENT_VERSION:
+        raise HTTPException(status_code=400, detail="You must accept the current Face ID consent to continue")
+    limit = settings.FACE_ENROLL_MAX_IMAGE_BYTES
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limit + 64 * 1024:
+        raise HTTPException(status_code=413, detail="Image is too large")
+    data = await file.read(limit + 1)  # never buffer more than the limit
+    await file.close()
+    try:
+        face_embedding.check_rate_limit(user.user_id)
+        analysis = face_embedding.analyze_upload(data)
+    except face_embedding.EnrollmentImageError as exc:
+        raise HTTPException(status_code=exc.status, detail={"code": exc.code, "message": exc.message})
+    finally:
+        data = b""
+    try:
+        face_service.enroll(db, user, embedding=analysis.embedding, quality=analysis.quality,
+                            liveness_passed=None, model_version=face_embedding.MODEL_VERSION, source="REAL",
+                            actor=user, trusted_pipeline=True, liveness_attested=True)
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "enroll_rejected", "message": str(exc)})
+    audit_service.log(db, user, "face_consent", "face_credential", resource_label=user.email,
+                      description=f"Face ID consent {settings.FACE_CONSENT_VERSION} accepted by {user.email}")
     db.commit()
     return _status(db, user.user_id)
 
@@ -184,7 +233,7 @@ def process_verification(db, door, data: dict) -> dict:
         zone_id=_zone_id_for_door(db, door))
     return face_service.decide(db, door, embedding=data.get("embedding"), quality=data.get("quality"),
                                liveness_passed=data.get("liveness_passed"), node_status=node_status,
-                               node_id=node_id)
+                               node_id=node_id, model_version=data.get("model_version"))
 
 
 def _zone_id_for_door(db, door):

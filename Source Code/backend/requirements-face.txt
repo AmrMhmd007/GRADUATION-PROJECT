@@ -1,0 +1,6 @@
+# Optional: real Face ID enrollment (FACE_EMBEDDING_PROVIDER=dlib). Prebuilt wheels exist for
+# macOS Apple Silicon, Linux x86_64 and Raspberry Pi OS (aarch64); no compiler needed.
+dlib-bin>=19.24
+face-recognition-models>=0.3.0
+numpy>=1.24
+Pillow>=10.0

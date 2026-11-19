@@ -40,7 +40,26 @@ class Settings:
     FACE_NODE_API_KEY: str = os.getenv("FACE_NODE_API_KEY", "")
     # Which adapter produces embeddings. "none" = no embedding provider is
     # installed; the UI reports enrollment capture as UNAVAILABLE.
-    FACE_EMBEDDING_PROVIDER: str = os.getenv("FACE_EMBEDDING_PROVIDER", "none")
+    FACE_EMBEDDING_PROVIDER: str = os.getenv("FACE_EMBEDDING_PROVIDER", "none")   # none | dlib
+    # Server-side REAL enrollment (image upload -> embedding). The image is
+    # processed in memory and discarded; only the embedding is stored.
+    FACE_ENROLL_MAX_IMAGE_BYTES: int = int(os.getenv("FACE_ENROLL_MAX_IMAGE_BYTES", str(4 * 1024 * 1024)))
+    FACE_ENROLL_MAX_PIXELS: int = int(os.getenv("FACE_ENROLL_MAX_PIXELS", str(25_000_000)))
+    FACE_ENROLL_JITTERS: int = int(os.getenv("FACE_ENROLL_JITTERS", "3"))
+    FACE_ENROLL_MAX_ATTEMPTS_PER_HOUR: int = int(os.getenv("FACE_ENROLL_MAX_ATTEMPTS_PER_HOUR", "10"))
+    FACE_CONSENT_VERSION: str = os.getenv("FACE_CONSENT_VERSION", "2026-11-v1")
+    # Model-specific matching (the global FACE_MATCH_THRESHOLD above keeps
+    # governing SIMULATED/legacy templates). dlib's 128-d vectors are not
+    # centred, so impostor cosine similarity is already ~0.85-0.90; the
+    # published dlib same-person cut-off (euclidean 0.6 on raw vectors) is
+    # about cosine 0.91. 0.94 (about euclidean 0.5) deliberately favours false
+    # rejects over false accepts. CALIBRATE on real campus captures
+    # (scripts/face_calibrate.py) before relying on it.
+    # True keeps the pre-existing behaviour (SIMULATED templates, used by demos/tests, can
+    # match at a door). Set to false in any real deployment.
+    FACE_ALLOW_SIMULATED_AT_DOOR: bool = os.getenv("FACE_ALLOW_SIMULATED_AT_DOOR", "true").lower() == "true"
+    FACE_DLIB_MATCH_THRESHOLD: float = float(os.getenv("FACE_DLIB_MATCH_THRESHOLD", "0.94"))
+    FACE_DLIB_AMBIGUITY_MARGIN: float = float(os.getenv("FACE_DLIB_AMBIGUITY_MARGIN", "0.02"))
 
     # Device monitoring thresholds (seconds / watts).
     DEVICE_TELEMETRY_STALE_AFTER_SECONDS: int = int(os.getenv("DEVICE_TELEMETRY_STALE_AFTER_SECONDS", "300"))

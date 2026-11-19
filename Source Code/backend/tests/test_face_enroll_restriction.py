@@ -162,7 +162,10 @@ def test_only_one_face_route_can_create_a_credential():
         if path.startswith("/api/face") and methods:
             write_routes.add((path, tuple(sorted(methods))))
     assert write_routes == {
-        ("/api/face/me/enroll", ("POST",)),            # SIMULATED-only (this phase)
+        ("/api/face/me/enroll", ("POST",)),            # SIMULATED-only (client-supplied embedding)
+        # REAL enrollment: the trusted server-side pipeline (reviewed): authenticated session user only,
+        # image -> embedding in memory (tests/test_face_real_enrollment.py), consent + rate limit.
+        ("/api/face/me/enroll-image", ("POST",)),
         ("/api/face/me/revoke", ("POST",)),
         ("/api/face/users/{user_id}/revoke", ("POST",)),
         ("/api/face/users/{user_id}/disable", ("POST",)),

@@ -1,0 +1,63 @@
+"""HTTP client for the backend's door-node endpoints. Fail-closed: anything other than a
+well-formed 200 response is reported as an error, never as a decision."""
+from __future__ import annotations
+
+import requests
+
+MODEL_VERSION_HEADER = None  # model version travels in the JSON body
+
+
+class BackendError(Exception):
+    """Network failure, timeout, auth failure, or malformed reply. NEVER treated as GRANT."""
+
+
+class BackendClient:
+    def __init__(self, cfg, session=None):
+        self.cfg = cfg
+        self.http = session or requests.Session()
+        self.http.headers.update({"X-Node-Key": cfg.node_key, "Accept": "application/json"})
+
+    def _post(self, path: str, payload: dict) -> dict:
+        try:
+            r = self.http.post(self.cfg.backend_url + path, json=payload, timeout=self.cfg.request_timeout,
+                               allow_redirects=False)
+        except requests.exceptions.RequestException as exc:
+            raise BackendError(f"backend unreachable ({type(exc).__name__})")
+        if r.status_code in (401, 403):
+            raise BackendError("backend rejected the node key")
+        if r.status_code != 200:
+            raise BackendError(f"backend returned HTTP {r.status_code}")
+        try:
+            data = r.json()
+        except ValueError:
+            raise BackendError("backend reply was not JSON")
+        if not isinstance(data, dict):
+            raise BackendError("backend reply had an unexpected shape")
+        return data
+
+    def verify(self, *, embedding, quality, liveness_passed, model_version, node_status="ok") -> dict:
+        body = {"door_code": self.cfg.door_code, "node_id": self.cfg.node_id, "node_status": node_status}
+        if embedding is not None:
+            body.update(embedding=[float(x) for x in embedding], quality=float(quality),
+                        liveness_passed=bool(liveness_passed), model_version=model_version)
+        data = self._post("/api/face/node/verify", body)
+        decision = data.get("decision")
+        if decision not in ("GRANT", "DENY", "UNAVAILABLE"):
+            raise BackendError("backend reply had no valid decision")
+        if decision == "GRANT" and not isinstance(data.get("event_id"), int):
+            raise BackendError("GRANT without an event id is ignored")
+        return data
+
+    def report_node_fault(self, status: str) -> None:
+        """Tell the backend the camera/verifier failed (decision is UNAVAILABLE, not a denial)."""
+        try:
+            self.verify(embedding=None, quality=None, liveness_passed=None, model_version=None, node_status=status)
+        except BackendError:
+            pass
+
+    def ack(self, event_id: int, unlocked: bool) -> bool:
+        try:
+            self._post("/api/face/node/ack", {"door_code": self.cfg.door_code, "event_id": int(event_id), "unlocked": bool(unlocked)})
+            return True
+        except BackendError:
+            return False

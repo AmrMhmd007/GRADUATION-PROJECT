@@ -50,6 +50,8 @@ function formatErrorDetail(data) {
     return parts.length ? parts.join("; ") : null;
   }
   if (typeof raw === "string" && raw.trim()) return raw;
+  // Structured error ({ code, message }) used by the Face ID enrollment endpoint.
+  if (raw && typeof raw === "object" && typeof raw.message === "string" && raw.message.trim()) return raw.message;
   return null;
 }
 
@@ -443,6 +445,9 @@ export const api = {
   // Cyber-physical upgrade: Face ID, occupancy counts, device faults, rooms-intel.
   faceCapabilities: () => request("/api/face/capabilities"),
   faceMe: () => request("/api/face/me"),
+  // Multipart image upload; the server derives the user from the session, never from the form.
+  faceEnrollImage: (blob, consentVersion) =>
+    uploadRequest("/api/face/me/enroll-image", blob, { consent: "true", consent_version: consentVersion }),
   faceRevokeMe: (reason) => request("/api/face/me/revoke", { method: "POST", body: { reason } }),
   faceStaff: () => request("/api/face/users"),
   faceRevokeUser: (id, reason) => request(`/api/face/users/${id}/revoke`, { method: "POST", body: { reason } }),
