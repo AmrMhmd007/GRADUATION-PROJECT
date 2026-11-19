@@ -1,0 +1,98 @@
+"""Per-person profile folders on the Pi, created automatically from the backend's profile list:
+
+    <profile_dir>/TA-00007/profile.json   name, role, user_id, code, enrolled, photo_tag
+    <profile_dir>/TA-00007/photo.enc      the ONE enrollment photo, Fernet-encrypted (only when the backend has one)
+
+A folder appears as soon as the staff account exists (enrolled=false) and disappears when the account is
+deactivated/removed; the photo is deleted when the Face ID is revoked. Door-time images are never saved.
+Folder names come from the backend, so they are validated against a strict pattern and never used as paths otherwise.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import tempfile
+
+from template_store import _fernet
+
+CODE_RE = re.compile(r"^[A-Z]{2}-\d{5}$")
+
+
+def _atomic_write(path: str, data: bytes) -> None:
+    d = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-")
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+class ProfileStore:
+    def __init__(self, root: str, node_key: str):
+        self.root = root
+        self._f = _fernet(node_key)
+
+    def _dir(self, code: str) -> str:
+        if not CODE_RE.match(code):
+            raise ValueError("invalid profile code")
+        return os.path.join(self.root, code)
+
+    def _read_json(self, code: str):
+        try:
+            with open(os.path.join(self._dir(code), "profile.json"), "r", encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            return {}
+
+    def sync(self, profiles: list, fetch_photo) -> dict:
+        """Make the folders match `profiles`. fetch_photo(user_id) -> bytes (raises on failure). Returns counters."""
+        os.makedirs(self.root, mode=0o700, exist_ok=True)
+        wanted, stats = set(), {"created": 0, "updated": 0, "removed": 0, "photos": 0}
+        for p in profiles:
+            code = str(p.get("code", ""))
+            if not CODE_RE.match(code):
+                continue                      # ignore anything that is not a well-formed code
+            wanted.add(code)
+            d = self._dir(code)
+            old = self._read_json(code)
+            if not os.path.isdir(d):
+                os.makedirs(d, mode=0o700)
+                stats["created"] += 1
+            meta = {"user_id": int(p["user_id"]), "code": code, "name": str(p.get("name", "")), "role": str(p.get("role", "")),
+                    "enrolled": bool(p.get("enrolled")), "photo_tag": p.get("photo_tag")}
+            photo_path = os.path.join(d, "photo.enc")
+            tag = meta["photo_tag"]
+            if meta["enrolled"] and tag:
+                if old.get("photo_tag") != tag or not os.path.exists(photo_path):
+                    try:
+                        _atomic_write(photo_path, self._f.encrypt(fetch_photo(meta["user_id"])))
+                        stats["photos"] += 1
+                    except Exception:
+                        meta["photo_tag"] = None          # retry on the next sync
+            elif os.path.exists(photo_path):
+                os.unlink(photo_path)                      # revoked / no photo any more
+            if old != meta:
+                _atomic_write(os.path.join(d, "profile.json"), json.dumps(meta, indent=2).encode())
+                if old:
+                    stats["updated"] += 1
+        for name in os.listdir(self.root):                 # drop folders of people who are gone
+            if CODE_RE.match(name) and name not in wanted and os.path.isdir(os.path.join(self.root, name)):
+                shutil.rmtree(os.path.join(self.root, name))
+                stats["removed"] += 1
+        return stats
+
+    def read_photo(self, code: str):
+        try:
+            with open(os.path.join(self._dir(code), "photo.enc"), "rb") as fh:
+                return self._f.decrypt(fh.read())
+        except (OSError, ValueError, Exception):
+            return None

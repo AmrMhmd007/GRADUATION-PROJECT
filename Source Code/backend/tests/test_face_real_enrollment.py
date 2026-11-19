@@ -501,3 +501,94 @@ def test_claimed_user_id_must_be_a_positive_integer(client, db_session, enrolled
     for bad in (0, -3, "abc", 1.5):
         r = verify(client, door, embed_of(_variant(face_img)), claimed_user_id=bad)
         assert r.status_code == 422
+
+
+# ----------------------------------------------------------------- profile code + single enrollment photo
+from app.services import face_profiles  # noqa: E402
+
+
+@pytest.fixture
+def photo_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "FACE_PROFILE_DIR", str(tmp_path / "profiles"))
+    monkeypatch.setattr(settings, "FACE_STORE_ENROLLMENT_PHOTO", True)
+    return tmp_path / "profiles"
+
+
+def test_profile_code_is_automatic_stable_and_unique(client, db_session):
+    a = mk_user(db_session, "Codey", role="instructor")
+    b = mk_user(db_session, "Docky", role="doctor")
+    assert face_profiles.code_for(a) == f"TA-{a.user_id:05d}" and face_profiles.code_for(b) == f"DR-{b.user_id:05d}"
+    assert client.get("/api/face/me", headers=auth(client, "Codey")).json()["profile_code"] == face_profiles.code_for(a)
+
+
+def test_photo_is_not_stored_by_default(client, db_session, face_jpeg, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "FACE_PROFILE_DIR", str(tmp_path / "profiles"))
+    u = mk_user(db_session, "Nophoto")
+    assert post_image(client, auth(client, "Nophoto"), face_jpeg).status_code == 201
+    assert face_profiles.read_photo(u.user_id) is None and not (tmp_path / "profiles").exists()
+
+
+def test_single_enrollment_photo_is_encrypted_small_and_replaced(client, db_session, face_jpeg, photo_dir):
+    u = mk_user(db_session, "Photo")
+    h = auth(client, "Photo")
+    assert post_image(client, h, face_jpeg).status_code == 201
+    files = list(photo_dir.iterdir())
+    assert [f.name for f in files] == [f"{u.user_id}.enc"]
+    raw = files[0].read_bytes()
+    assert not raw.startswith(b"\xff\xd8") and b"JFIF" not in raw and raw.startswith(b"gAAAA")      # Fernet token, not a JPEG
+    img = Image.open(io.BytesIO(face_profiles.read_photo(u.user_id)))
+    assert img.format == "JPEG" and max(img.size) <= face_profiles.THUMB_MAX and not img.getexif()
+    assert oct(files[0].stat().st_mode & 0o777) == oct(0o600)
+    tag1 = face_profiles.photo_tag(u.user_id)
+    assert post_image(client, h, face_jpeg).status_code == 201           # re-enrol: replaced, still ONE file
+    assert len(list(photo_dir.iterdir())) == 1 and face_profiles.photo_tag(u.user_id) is not None
+    assert tag1 is not None
+
+
+def test_photo_deleted_on_revoke_and_admin_disable(client, db_session, face_jpeg, photo_dir):
+    u = mk_user(db_session, "Gone")
+    admin = mk_user(db_session, "Boss", role="admin")
+    assert post_image(client, auth(client, "Gone"), face_jpeg).status_code == 201
+    assert face_profiles.read_photo(u.user_id) is not None
+    assert client.post("/api/face/me/revoke", json={}, headers=auth(client, "Gone")).status_code == 200
+    assert face_profiles.read_photo(u.user_id) is None
+    assert post_image(client, auth(client, "Gone"), face_jpeg).status_code == 201
+    r = client.post(f"/api/face/users/{u.user_id}/disable", json={"reason": "x"}, headers=auth(client, "Boss"))
+    assert r.status_code == 200 and face_profiles.read_photo(u.user_id) is None
+
+
+def test_failed_enrollment_stores_no_photo(client, db_session, photo_dir):
+    u = mk_user(db_session, "Fail")
+    img = Image.fromarray(skdata.coffee()).resize((480, 480))
+    assert post_image(client, auth(client, "Fail"), _png(img)).status_code == 422
+    assert face_profiles.read_photo(u.user_id) is None
+
+
+def test_node_can_fetch_photo_only_with_node_key(client, db_session, face_jpeg, photo_dir):
+    u = mk_user(db_session, "Fetch")
+    assert post_image(client, auth(client, "Fetch"), face_jpeg).status_code == 201
+    url = f"/api/face/node/profiles/{u.user_id}/photo"
+    assert client.get(url).status_code == 403
+    assert client.get(url, headers=auth(client, "Fetch")).status_code == 403
+    r = client.get(url, headers=NODE)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and r.content.startswith(b"\xff\xd8")
+    assert client.get("/api/face/node/profiles/999999/photo", headers=NODE).status_code == 404
+
+
+def test_snapshot_lists_profiles_for_new_accounts_before_enrolment(client, db_session, face_jpeg, photo_dir):
+    snap0 = _sync(client).json()
+    t = mk_user(db_session, "NewTA", role="instructor")
+    mk_user(db_session, "AnAdmin", role="admin")
+    mk_user(db_session, "Gone2", role="doctor", status="inactive")
+    snap1 = _sync(client).json()
+    assert snap1["etag"] != snap0["etag"]                                  # account creation changes the etag
+    prof = {p["user_id"]: p for p in snap1["profiles"]}
+    names = {p["name"] for p in snap1["profiles"]}
+    assert "NewTA" in names and "AnAdmin" not in names and "Gone2" not in names       # staff only, active only
+    assert prof[t.user_id]["code"] == f"TA-{t.user_id:05d}" and prof[t.user_id]["enrolled"] is False
+    assert snap1["templates"] == []
+    assert post_image(client, auth(client, "NewTA"), face_jpeg).status_code == 201
+    snap2 = _sync(client).json()
+    p = next(x for x in snap2["profiles"] if x["user_id"] == t.user_id)
+    assert p["enrolled"] is True and p["photo_tag"] and snap2["etag"] != snap1["etag"]
+    assert "/9j/" not in json.dumps(snap2) and len(snap2["templates"]) == 1        # no image bytes ride along in the sync reply

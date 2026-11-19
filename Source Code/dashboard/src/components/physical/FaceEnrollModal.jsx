@@ -25,15 +25,17 @@ async function captureFrame(video) {
   return { blob, meanLuma: sum / (px.length / 4) };
 }
 
-const CONSENT_POINTS = [
-  "Your camera photo is used once to compute a numeric face template. The photo itself is not saved.",
+const consentPoints = (storesPhoto) => [
+  storesPhoto
+    ? "Your camera photo is used to compute a numeric face template. One small copy of this first photo is kept, encrypted, in your door profile (server and door device) and is deleted when you revoke Face ID. Photos are never captured or sent when you open a door."
+    : "Your camera photo is used once to compute a numeric face template. The photo itself is not saved.",
   "Only the encrypted template is stored, and only to open doors you are authorized for. Face recognition alone never grants access.",
   "You can revoke your Face ID at any time from this page. Revoked templates are never used again.",
 ];
 
 // Mounted only while the dialog is open (the parent renders it conditionally), so every
 // open starts from a clean state and unmounting always releases the camera.
-export default function FaceEnrollModal({ onClose, onEnrolled, consentVersion }) {
+export default function FaceEnrollModal({ onClose, onEnrolled, consentVersion, storesPhoto = false }) {
   const videoRef = useRef(null);
   const [view, setView] = useState({ step: STEP.CONSENT, error: null, previewUrl: null });
   const [agreed, setAgreed] = useState(false);
@@ -105,7 +107,7 @@ export default function FaceEnrollModal({ onClose, onEnrolled, consentVersion })
       {step === STEP.CONSENT && (
         <div className="ph-face-consent">
           <p>Face ID lets you enter rooms you are authorized for without a card.</p>
-          <ul>{CONSENT_POINTS.map((t) => <li key={t}>{t}</li>)}</ul>
+          <ul>{consentPoints(storesPhoto).map((t) => <li key={t}>{t}</li>)}</ul>
           <label className="ph-face-agree">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             I understand and agree to the use of my face template as described above.
@@ -135,7 +137,7 @@ export default function FaceEnrollModal({ onClose, onEnrolled, consentVersion })
       )}
 
       {step === STEP.UPLOADING && <p role="status">Processing your photo securely… this takes a few seconds.</p>}
-      {step === STEP.SUCCESS && <p role="status">Face ID is set up. Your photo was not stored.</p>}
+      {step === STEP.SUCCESS && <p role="status">{storesPhoto ? "Face ID is set up. Your door profile was created." : "Face ID is set up. Your photo was not stored."}</p>}
       {step === STEP.ERROR && error && <div className="form-error" role="alert">{error.message}</div>}
     </Modal>
   );

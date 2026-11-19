@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from .. import models, security
 from ..config import settings
 from ..database import get_db
-from ..services import audit_service, face_embedding, face_service, hardware_health_service
+from ..services import audit_service, face_embedding, face_profiles, face_service, hardware_health_service
 
 router = APIRouter(prefix="/api/face", tags=["face-id"])
 
@@ -22,6 +22,7 @@ router = APIRouter(prefix="/api/face", tags=["face-id"])
 class FaceStatusOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     user_id: int
+    profile_code: Optional[str] = None   # automatic code, e.g. TA-00007
     status: str  # NOT_ENROLLED | ENROLLED | REVOKED | DISABLED
     enrolled_at: Optional[str] = None
     model_version: Optional[str] = None
@@ -74,6 +75,8 @@ class NodeAckIn(BaseModel):
 
 def _status(db, user_id) -> dict:
     d = face_service.face_status(db, user_id)
+    u = db.get(models.User, user_id)
+    d["profile_code"] = face_profiles.code_for(u) if u else None
     if d["enrolled_at"] is not None:
         d["enrolled_at"] = d["enrolled_at"].isoformat()
     return d
@@ -93,7 +96,7 @@ def capabilities(_user=Depends(security.get_current_user)):
         note = ("Face capture needs an embedding adapter on an enrollment device (e.g. the door Raspberry Pi). "
                 "None is configured on this server.")
     elif real:
-        note = "Camera enrollment is available. Your photo is processed in memory and never stored."
+        note = ("Camera enrollment is available. One small enrollment photo is kept encrypted in your door profile." if settings.FACE_STORE_ENROLLMENT_PHOTO else "Camera enrollment is available. Your photo is processed in memory and never stored.")
     else:
         note = f"Face provider '{provider}' is configured but its models could not be loaded on this server."
     return {
@@ -103,6 +106,7 @@ def capabilities(_user=Depends(security.get_current_user)):
         "real_enrollment_available": real,
         "embedding_model": face_embedding.MODEL_VERSION if real else None,
         "consent_version": settings.FACE_CONSENT_VERSION,
+        "stores_enrollment_photo": bool(settings.FACE_STORE_ENROLLMENT_PHOTO),
         "max_image_bytes": settings.FACE_ENROLL_MAX_IMAGE_BYTES,
         "note": note,
         "node_api_enabled": bool(settings.FACE_NODE_API_KEY),
@@ -151,7 +155,7 @@ async def enroll_me_image(request: Request, file: UploadFile = File(...), consen
     await file.close()
     try:
         face_embedding.check_rate_limit(user.user_id)
-        analysis = face_embedding.analyze_upload(data)
+        analysis, thumb = face_embedding.analyze_upload(data, want_thumbnail=settings.FACE_STORE_ENROLLMENT_PHOTO)
     except face_embedding.EnrollmentImageError as exc:
         raise HTTPException(status_code=exc.status, detail={"code": exc.code, "message": exc.message})
     finally:
@@ -162,8 +166,11 @@ async def enroll_me_image(request: Request, file: UploadFile = File(...), consen
                             actor=user, trusted_pipeline=True, liveness_attested=True)
     except (ValueError, PermissionError) as exc:
         raise HTTPException(status_code=422, detail={"code": "enroll_rejected", "message": str(exc)})
+    if thumb is not None:   # profile photo (opt-in): ONE enrollment photo, encrypted, replaced on re-enrollment
+        face_profiles.save_photo(user.user_id, thumb)
     audit_service.log(db, user, "face_consent", "face_credential", resource_label=user.email,
-                      description=f"Face ID consent {settings.FACE_CONSENT_VERSION} accepted by {user.email}")
+                      description=f"Face ID consent {settings.FACE_CONSENT_VERSION} accepted by {user.email}"
+                                  f" (profile photo {'stored' if thumb is not None else 'not stored'})")
     db.commit()
     return _status(db, user.user_id)
 
@@ -253,6 +260,16 @@ def node_templates(known_etag: Optional[str] = None, db: Session = Depends(get_d
     if known_etag and known_etag == snap["etag"]:
         return {"etag": snap["etag"], "unchanged": True}
     return snap
+
+
+@router.get("/node/profiles/{user_id}/photo", dependencies=[Depends(require_node_key)])
+def node_profile_photo(user_id: int):
+    """The single enrollment photo (JPEG) for a door node's profile folder. Node key only; 404 if none stored."""
+    from fastapi.responses import Response
+    data = face_profiles.read_photo(user_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="No profile photo")
+    return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/node/ack", dependencies=[Depends(require_node_key)])

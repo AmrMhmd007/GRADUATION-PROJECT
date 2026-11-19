@@ -129,6 +129,8 @@ def revoke(db, user: models.User, *, actor: models.User, reason: str | None, dis
     f.revoked_at = datetime.datetime.utcnow()
     f.revoked_by_id = actor.user_id
     f.revoke_reason = (reason or "")[:200] or None
+    from . import face_profiles
+    face_profiles.delete_photo(user.user_id)      # retention: the profile photo goes with the Face ID
     audit_service.log(db, actor, "face_disable" if disable_only else "face_revoke", "face_credential",
                       resource_id=f.face_id, resource_label=user.email,
                       description=f"Face ID {'disabled' if disable_only else 'revoked'} for {user.email}")
@@ -195,10 +197,18 @@ def template_snapshot(db) -> dict:
         if raw is None:
             continue
         out.append({"face_id": fc.face_id, "user_id": u.user_id, "name": u.name, "embedding": json.loads(raw)})
-    etag = hashlib.sha256(json.dumps([(t["face_id"], t["user_id"], t["name"]) for t in out]).encode()).hexdigest()[:32]
+    from . import face_profiles
+    enrolled = {t["user_id"]: t["face_id"] for t in out}
+    people = (db.query(models.User).filter(models.User.status == "active", models.User.role.in_(("doctor", "instructor")))
+              .order_by(models.User.user_id).all())
+    profiles = [{"user_id": u.user_id, "code": face_profiles.code_for(u), "name": u.name, "role": u.role,
+                 "enrolled": u.user_id in enrolled, "photo_tag": face_profiles.photo_tag(u.user_id) if u.user_id in enrolled else None}
+                for u in people]
+    etag = hashlib.sha256(json.dumps([[(t["face_id"], t["user_id"], t["name"]) for t in out],
+                                      [(p["user_id"], p["code"], p["name"], p["enrolled"], p["photo_tag"]) for p in profiles]]).encode()).hexdigest()[:32]
     match, margin = _thresholds_for(DLIB_MODEL_VERSION)
     return {"etag": etag, "model_version": DLIB_MODEL_VERSION, "match_threshold": match,
-            "ambiguity_margin": margin, "templates": out}
+            "ambiguity_margin": margin, "templates": out, "profiles": profiles}
 
 
 def _record(db, door, *, result, user, evidence, reason):

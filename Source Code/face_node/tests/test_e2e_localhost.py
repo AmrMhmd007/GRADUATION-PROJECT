@@ -26,6 +26,7 @@ from node_config import load_config  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BACKEND = ROOT / "backend"
 KEY = "e2e-node-key-" + "x" * 30
+server_env = None
 
 
 def free_port():
@@ -42,7 +43,8 @@ def server(tmp_path_factory):
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp}/e2e.db", "DISABLE_MQTT": "true", "JWT_SECRET": "e2e-secret",
            "FACE_NODE_API_KEY": KEY, "FACE_EMBEDDING_PROVIDER": "dlib", "FACE_ALLOW_SIMULATED_AT_DOOR": "false",
            "CREDENTIAL_ENCRYPTION_KEY": Fernet.generate_key().decode(), "CREDENTIAL_INDEX_KEY": "e2e-index-key",
-           "PYTHONDONTWRITEBYTECODE": "1"}
+           "PYTHONDONTWRITEBYTECODE": "1",
+           "FACE_STORE_ENROLLMENT_PHOTO": "true", "FACE_PROFILE_DIR": str(tmp / "backend-profiles")}
     seed = (
         "from app.database import Base, engine, SessionLocal\nfrom app import models, security\n"
         "Base.metadata.create_all(bind=engine)\ndb = SessionLocal()\n"
@@ -62,6 +64,8 @@ def server(tmp_path_factory):
             time.sleep(0.25)
     else:
         proc.kill(); pytest.fail("backend did not start")
+    global server_env
+    server_env = env
     yield url, tmp / "e2e.db"
     proc.terminate(); proc.wait(timeout=10)
 
@@ -82,12 +86,12 @@ class Cam:
     def read(self): return self.f.copy()
 
 
-def node_for(url, frame, live_ok=True, key=KEY, store=None):
+def node_for(url, frame, live_ok=True, key=KEY, store=None, profiles=None):
     cfg = load_config({"AIU_BACKEND_URL": url, "AIU_DOOR_CODE": "E2E1", "FACE_NODE_API_KEY": key, "AIU_REQUEST_TIMEOUT": "10"})
     t = {"v": 0.0}
     def clock(): t["v"] += 1.0; return t["v"]
     lock = Lock()
-    return FaceDoorNode(cfg, Cam(frame), lock, BackendClient(cfg), liveness_factory=lambda: Live(live_ok), sleep=lambda s: None, clock=clock, store=store), lock
+    return FaceDoorNode(cfg, Cam(frame), lock, BackendClient(cfg), liveness_factory=lambda: Live(live_ok), sleep=lambda s: None, clock=clock, store=store, profiles=profiles), lock
 
 
 def test_enroll_by_phone_then_recognise_at_door(server):
@@ -101,6 +105,7 @@ def test_enroll_by_phone_then_recognise_at_door(server):
     r = requests.post(url + "/api/face/me/enroll-image", headers=H, files={"file": ("p.jpg", buf.getvalue(), "image/jpeg")},
                       data={"consent": "true", "consent_version": caps["consent_version"]})
     assert r.status_code == 201 and r.json()["status"] == "ENROLLED" and r.json()["source"] == "REAL", r.text
+    assert r.json()["profile_code"].startswith("DR-")
 
     # a slightly different capture of the same person (different light, small rotation) at the door
     door_frame = np.asarray(Image.fromarray(np.clip(np.asarray(face, float) * 0.85 + 10, 0, 255).astype(np.uint8)).rotate(2), dtype=np.uint8)
@@ -115,8 +120,21 @@ def test_enroll_by_phone_then_recognise_at_door(server):
     # Pi syncs the template cache from the backend, recognises the person LOCALLY and sends the id as a claim
     from template_store import TemplateStore
     store = TemplateStore(str(dbfile.parent / "pi-templates.enc"), KEY)
-    n, lock = node_for(url, door_frame, store=store)
+    from profile_store import ProfileStore
+    profiles = ProfileStore(str(dbfile.parent / "pi-profiles"), KEY)
+    n, lock = node_for(url, door_frame, store=store, profiles=profiles)
     assert n.sync_templates() is True and len(store) == 1 and n.sync_templates() is False     # second poll: unchanged
+    # profile folder named by the automatic code, with the single enrollment photo (encrypted on the Pi)
+    folders = [d for d in os.listdir(dbfile.parent / "pi-profiles")]
+    assert len(folders) == 1 and folders[0].startswith("DR-")
+    assert profiles.read_photo(folders[0]).startswith(b"\xff\xd8")
+    assert not (dbfile.parent / "pi-profiles" / folders[0] / "photo.enc").read_bytes().startswith(b"\xff\xd8")
+    # a NEW staff account appears on the Pi automatically (folder created before they enrol)
+    seed2 = ("from app.database import SessionLocal\nfrom app import models, security\ndb = SessionLocal()\n"
+             "db.add(models.User(name='New TA', email='newta@example.edu', role='instructor', status='active', password_hash=security.hash_password('pw123456')))\ndb.commit()\n")
+    subprocess.run([sys.executable, "-c", seed2], cwd=BACKEND, env=server_env, check=True)
+    assert n.sync_templates() is True
+    assert sorted(d[:2] for d in os.listdir(dbfile.parent / "pi-profiles")) == ["DR", "TA"]
     db.execute("update doors set locked=1 where code='E2E1'"); db.commit()
     sent = []
     orig = n.client.verify

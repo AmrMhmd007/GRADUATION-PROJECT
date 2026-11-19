@@ -84,20 +84,26 @@ def decode_image(data: bytes):
         raise EnrollmentImageError("invalid_image", "The image is corrupted or could not be read")
 
 
-def analyze_upload(data: bytes) -> core.FaceAnalysis:
-    """Image bytes -> FaceAnalysis. Raises EnrollmentImageError with a stable code."""
+def analyze_upload(data: bytes, want_thumbnail: bool = False):
+    """Image bytes -> (FaceAnalysis, thumbnail JPEG bytes | None). Raises EnrollmentImageError with a stable code.
+    The thumbnail is produced only when asked for (profile photo is enabled), from the in-memory image."""
     if not provider_available():
         raise EnrollmentImageError("provider_unavailable", "Face enrollment is not available on this server", 503)
     img = decode_image(data)
     try:
-        result = core.analyze_single_face(img, jitters=settings.FACE_ENROLL_JITTERS)
-    except core.FaceCoreError as exc:
-        raise EnrollmentImageError(exc.code, exc.message)
+        try:
+            result = core.analyze_single_face(img, jitters=settings.FACE_ENROLL_JITTERS)
+        except core.FaceCoreError as exc:
+            raise EnrollmentImageError(exc.code, exc.message)
+        if result.quality < settings.FACE_MIN_QUALITY:
+            raise EnrollmentImageError("low_quality", _quality_hint(result.details.get("scores", {})))
+        thumb = None
+        if want_thumbnail:
+            from . import face_profiles
+            thumb = face_profiles.make_thumbnail(img)
+        return result, thumb
     finally:
-        del img  # drop the pixel buffer promptly; nothing was ever persisted
-    if result.quality < settings.FACE_MIN_QUALITY:
-        raise EnrollmentImageError("low_quality", _quality_hint(result.details.get("scores", {})))
-    return result
+        del img  # drop the pixel buffer promptly
 
 
 def _quality_hint(scores: dict) -> str:

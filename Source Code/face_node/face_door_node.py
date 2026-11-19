@@ -26,6 +26,7 @@ from camera import CameraError, make_camera
 from liveness import BlinkLiveness
 from lock import make_lock
 from node_config import ConfigError, load_config
+from profile_store import ProfileStore
 from template_store import TemplateStore
 
 log = logging.getLogger("aiu.node")
@@ -51,9 +52,10 @@ def downscale(frame):
 
 
 class FaceDoorNode:
-    def __init__(self, cfg, camera, lock, client, core_mod=core, liveness_factory=None, sleep=time.sleep, clock=time.monotonic, store=None):
+    def __init__(self, cfg, camera, lock, client, core_mod=core, liveness_factory=None, sleep=time.sleep, clock=time.monotonic, store=None, profiles=None):
         self.cfg, self.camera, self.lock, self.client = cfg, camera, lock, client
         self.store = store
+        self.profiles = profiles
         self.core = core_mod
         self.liveness_factory = liveness_factory or (lambda: BlinkLiveness(core_mod))
         self.sleep, self.clock = sleep, clock
@@ -143,7 +145,12 @@ class FaceDoorNode:
         if self.store is None:
             return False
         try:
-            return self.store.update_from_backend(self.client.fetch_templates(self.store.etag))
+            snap = self.client.fetch_templates(self.store.etag)
+            changed = self.store.update_from_backend(snap)
+            if changed and self.profiles is not None:
+                st = self.profiles.sync(snap.get("profiles", []), self.client.fetch_photo)
+                log.info("profiles: %s", st)
+            return changed
         except (BackendError, ValueError, OSError) as exc:
             log.warning("template sync failed (%s); keeping cached templates", exc)
             return False
@@ -199,7 +206,8 @@ def main() -> int:
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     camera, lock = make_camera(cfg), make_lock(cfg)
     try:
-        FaceDoorNode(cfg, camera, lock, BackendClient(cfg), store=TemplateStore(cfg.template_cache, cfg.node_key)).run(stop)
+        FaceDoorNode(cfg, camera, lock, BackendClient(cfg), store=TemplateStore(cfg.template_cache, cfg.node_key),
+                     profiles=ProfileStore(cfg.profile_dir, cfg.node_key)).run(stop)
     finally:
         camera.close()
         getattr(lock, "close", lambda: None)()

@@ -55,6 +55,7 @@ if ! ./venv/bin/python -c "import dlib, numpy, PIL, face_recognition_models" >/d
 fi
 [ -f .env ] || { [ -f .env.example ] && cp .env.example .env && echo "Created .env from .env.example"; } || true
 export FACE_EMBEDDING_PROVIDER=dlib          # turns Face ID camera enrollment on (environment wins over .env)
+export FACE_STORE_ENROLLMENT_PHOTO=${FACE_STORE_ENROLLMENT_PHOTO:-true}   # keep ONE encrypted enrollment photo per profile (see consent text)
 export PYTHONDONTWRITEBYTECODE=1
 # shellcheck disable=SC2086
 ./venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 $SSL_ARGS > "$ROOT/backend.log" 2>&1 &

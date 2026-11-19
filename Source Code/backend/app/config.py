@@ -47,7 +47,11 @@ class Settings:
     FACE_ENROLL_MAX_PIXELS: int = int(os.getenv("FACE_ENROLL_MAX_PIXELS", str(25_000_000)))
     FACE_ENROLL_JITTERS: int = int(os.getenv("FACE_ENROLL_JITTERS", "3"))
     FACE_ENROLL_MAX_ATTEMPTS_PER_HOUR: int = int(os.getenv("FACE_ENROLL_MAX_ATTEMPTS_PER_HOUR", "10"))
-    FACE_CONSENT_VERSION: str = os.getenv("FACE_CONSENT_VERSION", "2026-11-v1")
+    FACE_CONSENT_VERSION: str = os.getenv("FACE_CONSENT_VERSION", "2026-11-v2")
+    # Keep ONE (downscaled, encrypted) enrollment photo per person for their door profile. Off by default;
+    # the consent text (v2) tells the user. Never applies to door-time images (those are never captured).
+    FACE_STORE_ENROLLMENT_PHOTO: bool = os.getenv("FACE_STORE_ENROLLMENT_PHOTO", "false").lower() == "true"
+    FACE_PROFILE_DIR: str = os.getenv("FACE_PROFILE_DIR", "data/face_profiles")
     # Model-specific matching (the global FACE_MATCH_THRESHOLD above keeps
     # governing SIMULATED/legacy templates). dlib's 128-d vectors are not
     # centred, so impostor cosine similarity is already ~0.85-0.90; the

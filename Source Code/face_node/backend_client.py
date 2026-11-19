@@ -38,6 +38,16 @@ class BackendClient:
     def fetch_templates(self, known_etag=None) -> dict:
         return self._get("/api/face/node/templates", {"known_etag": known_etag} if known_etag else {})
 
+    def fetch_photo(self, user_id: int) -> bytes:
+        try:
+            r = self.http.get(f"{self.cfg.backend_url}/api/face/node/profiles/{int(user_id)}/photo",
+                              timeout=self.cfg.request_timeout, allow_redirects=False)
+        except requests.exceptions.RequestException as exc:
+            raise BackendError(f"backend unreachable ({type(exc).__name__})")
+        if r.status_code != 200 or not r.content.startswith(b"\xff\xd8"):
+            raise BackendError(f"no photo (HTTP {r.status_code})")
+        return r.content
+
     def _post(self, path: str, payload: dict) -> dict:
         try:
             r = self.http.post(self.cfg.backend_url + path, json=payload, timeout=self.cfg.request_timeout,
