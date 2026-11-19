@@ -61,6 +61,9 @@ class NodeVerifyIn(BaseModel):
     # Embedding model the node used. When given, only templates of the same
     # model are compared. Never an identity: the user is derived by matching.
     model_version: Optional[str] = Field(default=None, max_length=40)
+    # The door node's LOCAL match (a hint, e.g. "this looks like user 7"). The backend re-verifies the
+    # embedding itself and DENIES if it identifies someone else; it never grants on the claim alone.
+    claimed_user_id: Optional[int] = Field(default=None, ge=1)
 
 
 class NodeAckIn(BaseModel):
@@ -233,12 +236,23 @@ def process_verification(db, door, data: dict) -> dict:
         zone_id=_zone_id_for_door(db, door))
     return face_service.decide(db, door, embedding=data.get("embedding"), quality=data.get("quality"),
                                liveness_passed=data.get("liveness_passed"), node_status=node_status,
-                               node_id=node_id, model_version=data.get("model_version"))
+                               node_id=node_id, model_version=data.get("model_version"),
+                               claimed_user_id=data.get("claimed_user_id"))
 
 
 def _zone_id_for_door(db, door):
     z = db.query(models.Zone).filter(models.Zone.door_id == door.door_id).first()
     return z.zone_id if z else None
+
+
+@router.get("/node/templates", dependencies=[Depends(require_node_key)])
+def node_templates(known_etag: Optional[str] = None, db: Session = Depends(get_db)):
+    """Template cache for door nodes (local matching). Node-key protected; send over HTTPS in production.
+    Pass `known_etag` to get `{unchanged: true}` when nothing changed."""
+    snap = face_service.template_snapshot(db)
+    if known_etag and known_etag == snap["etag"]:
+        return {"etag": snap["etag"], "unchanged": True}
+    return snap
 
 
 @router.post("/node/ack", dependencies=[Depends(require_node_key)])

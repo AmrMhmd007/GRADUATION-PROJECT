@@ -34,6 +34,8 @@ class NodeConfig:
     require_https: bool = False
     min_quality: float = 0.5
     liveness_window_seconds: float = 4.0
+    template_cache: str = "/var/lib/aiu-face-node/templates.enc"
+    sync_seconds: float = 60.0
 
     def __repr__(self):  # never print the key
         return f"NodeConfig(backend={self.backend_url}, door={self.door_code}, node={self.node_id}, key=<hidden>)"
@@ -87,4 +89,5 @@ def load_config(env=None) -> NodeConfig:
         lock_active_high=_bool(env.get("AIU_LOCK_ACTIVE_HIGH"), True), unlock_seconds=unlock,
         request_timeout=float(env.get("AIU_REQUEST_TIMEOUT", "5")), cooldown_seconds=float(env.get("AIU_COOLDOWN_SECONDS", "3")),
         require_https=require_https, min_quality=float(env.get("AIU_MIN_QUALITY", "0.5")),
+        template_cache=env.get("AIU_TEMPLATE_CACHE", "/var/lib/aiu-face-node/templates.enc"), sync_seconds=float(env.get("AIU_SYNC_SECONDS", "60")),
     )

@@ -7,3 +7,4 @@ requests>=2.31
 opencv-python-headless>=4.8    # only for AIU_CAMERA=opencv (USB cameras)
 gpiozero>=2.0                  # only for AIU_LOCK_DRIVER=gpio
 # Pi camera module: install the OS package instead:  sudo apt install -y python3-picamera2
+cryptography>=42

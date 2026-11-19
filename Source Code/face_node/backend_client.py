@@ -17,6 +17,27 @@ class BackendClient:
         self.http = session or requests.Session()
         self.http.headers.update({"X-Node-Key": cfg.node_key, "Accept": "application/json"})
 
+    def _get(self, path: str, params: dict) -> dict:
+        try:
+            r = self.http.get(self.cfg.backend_url + path, params=params, timeout=self.cfg.request_timeout,
+                              allow_redirects=False)
+        except requests.exceptions.RequestException as exc:
+            raise BackendError(f"backend unreachable ({type(exc).__name__})")
+        if r.status_code in (401, 403):
+            raise BackendError("backend rejected the node key")
+        if r.status_code != 200:
+            raise BackendError(f"backend returned HTTP {r.status_code}")
+        try:
+            data = r.json()
+        except ValueError:
+            raise BackendError("backend reply was not JSON")
+        if not isinstance(data, dict):
+            raise BackendError("backend reply had an unexpected shape")
+        return data
+
+    def fetch_templates(self, known_etag=None) -> dict:
+        return self._get("/api/face/node/templates", {"known_etag": known_etag} if known_etag else {})
+
     def _post(self, path: str, payload: dict) -> dict:
         try:
             r = self.http.post(self.cfg.backend_url + path, json=payload, timeout=self.cfg.request_timeout,
@@ -35,11 +56,13 @@ class BackendClient:
             raise BackendError("backend reply had an unexpected shape")
         return data
 
-    def verify(self, *, embedding, quality, liveness_passed, model_version, node_status="ok") -> dict:
+    def verify(self, *, embedding, quality, liveness_passed, model_version, node_status="ok", claimed_user_id=None) -> dict:
         body = {"door_code": self.cfg.door_code, "node_id": self.cfg.node_id, "node_status": node_status}
         if embedding is not None:
             body.update(embedding=[float(x) for x in embedding], quality=float(quality),
                         liveness_passed=bool(liveness_passed), model_version=model_version)
+            if claimed_user_id is not None:
+                body["claimed_user_id"] = int(claimed_user_id)   # a HINT; the backend re-verifies the face
         data = self._post("/api/face/node/verify", body)
         decision = data.get("decision")
         if decision not in ("GRANT", "DENY", "UNAVAILABLE"):

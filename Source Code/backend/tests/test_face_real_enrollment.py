@@ -432,3 +432,72 @@ def test_no_raw_embedding_in_logs(client, db_session, enrolled, face_img, caplog
 
 def test_core_model_version_matches_service_constant():
     assert core.MODEL_VERSION == face_service.DLIB_MODEL_VERSION == face_embedding.MODEL_VERSION
+
+
+# ----------------------------------------------------------------- door-node template sync + claimed identity
+def _sync(client, **params):
+    return client.get("/api/face/node/templates", params=params, headers=NODE)
+
+
+def test_template_sync_requires_node_key(client, db_session, enrolled):
+    assert client.get("/api/face/node/templates").status_code == 403
+    assert client.get("/api/face/node/templates", headers={"X-Node-Key": "nope"}).status_code == 403
+    u = mk_user(db_session, "Syncer")
+    assert client.get("/api/face/node/templates", headers=auth(client, "Syncer")).status_code == 403   # a user token is not a node key
+
+
+def test_template_sync_contents_etag_and_changes(client, db_session, enrolled, face_jpeg):
+    u, door = enrolled
+    snap = _sync(client).json()
+    assert snap["model_version"] == core.MODEL_VERSION and snap["match_threshold"] == settings.FACE_DLIB_MATCH_THRESHOLD
+    assert [t["user_id"] for t in snap["templates"]] == [u.user_id] and snap["templates"][0]["name"] == "Rita"
+    assert len(snap["templates"][0]["embedding"]) == core.EMBEDDING_DIM
+    assert _sync(client, known_etag=snap["etag"]).json() == {"etag": snap["etag"], "unchanged": True}
+    # a second person enrols -> etag changes and the template appears
+    mk_user(db_session, "Uma")
+    assert post_image(client, auth(client, "Uma"), face_jpeg).status_code == 201
+    snap2 = _sync(client, known_etag=snap["etag"]).json()
+    assert snap2["etag"] != snap["etag"] and len(snap2["templates"]) == 2
+    # revoke / deactivate -> removed from the cache source
+    assert client.post("/api/face/me/revoke", json={}, headers=auth(client, "Uma")).status_code == 200
+    u.status = "inactive"; db_session.commit()
+    assert _sync(client).json()["templates"] == []
+
+
+def test_template_sync_excludes_simulated(client, db_session):
+    u = mk_user(db_session, "Simu")
+    face_service.enroll(db_session, u, embedding=[0.1] * 128, quality=0.9, liveness_passed=True, model_version="x",
+                        source="SIMULATED", actor=u); db_session.commit()
+    assert _sync(client).json()["templates"] == []
+
+
+def test_claimed_identity_matching_is_granted(client, db_session, enrolled, face_img):
+    u, door = enrolled
+    r = verify(client, door, embed_of(_variant(face_img)), claimed_user_id=u.user_id).json()
+    assert r["decision"] == "GRANT" and r["user_id"] == u.user_id
+    ev = db_session.query(models.AccessEvent).order_by(models.AccessEvent.event_id.desc()).first()
+    assert json.loads(ev.evidence_snapshot)["face"]["node_claimed_user_id"] == u.user_id
+
+
+def test_claim_for_a_different_person_is_denied(client, db_session, enrolled, face_img):
+    u, door = enrolled
+    other = mk_user(db_session, "Other"); assign(db_session, door, other)
+    r = verify(client, door, embed_of(_variant(face_img)), claimed_user_id=other.user_id).json()
+    assert r["decision"] == "DENY" and "claimed" in r["reason"] and r["user_id"] is None
+
+
+def test_claim_cannot_open_the_door_without_a_matching_face(client, db_session, enrolled):
+    u, door = enrolled
+    rng = np.random.default_rng(11)
+    v = rng.normal(size=128); v = (v / np.linalg.norm(v)).tolist()
+    assert verify(client, door, v, claimed_user_id=u.user_id).json()["decision"] == "DENY"
+    # claim only, no embedding: no decision is made (UNAVAILABLE), never a grant
+    r = client.post("/api/face/node/verify", headers=NODE, json={"door_code": door.code, "claimed_user_id": u.user_id})
+    assert r.json()["decision"] == "UNAVAILABLE"
+
+
+def test_claimed_user_id_must_be_a_positive_integer(client, db_session, enrolled, face_img):
+    _, door = enrolled
+    for bad in (0, -3, "abc", 1.5):
+        r = verify(client, door, embed_of(_variant(face_img)), claimed_user_id=bad)
+        assert r.status_code == 422

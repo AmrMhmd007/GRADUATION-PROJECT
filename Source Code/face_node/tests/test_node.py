@@ -272,3 +272,27 @@ def test_node_never_writes_images_or_embeddings(face_frame, tmp_path, monkeypatc
     assert list(tmp_path.iterdir()) == []
     emb = client.verifies[0]["embedding"]
     assert repr(emb[0])[:9] not in caplog.text
+
+
+# ---- claimed identity from the local cache ---------------------------------------------------
+def test_node_sends_local_match_as_claim_but_unlocks_only_on_backend_grant(face_frame, tmp_path):
+    from template_store import TemplateStore
+    emb = core.analyze_single_face(face_frame).embedding
+    store = TemplateStore(str(tmp_path / "t.enc"), "k" * 40)
+    store.update_from_backend({"etag": "e", "model_version": core.MODEL_VERSION, "match_threshold": 0.94, "ambiguity_margin": 0.02,
+                               "templates": [{"face_id": 1, "user_id": 7, "name": "Dr. Hana", "embedding": emb}]})
+    client = FakeClient({"decision": "DENY", "reason": "Identity claimed by the door node does not match the face"})
+    n, lock = make(face_frame, client)
+    n.store = store
+    out = n.attempt()
+    assert client.verifies[0]["claimed_user_id"] == 7 and lock.calls == [] and out.result == "denied"
+    assert "embedding" in client.verifies[0] and not any("image" in k for k in client.verifies[0])
+
+
+def test_node_sends_no_claim_when_cache_is_empty_or_unsure(face_frame, tmp_path):
+    from template_store import TemplateStore
+    client = FakeClient({"decision": "DENY", "reason": "x"})
+    n, _ = make(face_frame, client)
+    n.store = TemplateStore(str(tmp_path / "t.enc"), "k" * 40)
+    n.attempt()
+    assert client.verifies[0].get("claimed_user_id") is None

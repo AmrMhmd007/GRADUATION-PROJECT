@@ -20,14 +20,22 @@ Cosine similarity on unit vectors, model-specific: `FACE_DLIB_MATCH_THRESHOLD=0.
 Existing checks kept: `POST /api/face/me/enroll` still creates SIMULATED only; `face_service.enroll(REAL)` still raises without `trusted_pipeline`.
 
 ## Door recognition workflow
-Pi (`face_node/face_door_node.py`): detect face -> 4 s blink liveness -> pick best frame -> embedding on the Pi -> `POST /api/face/node/verify` with `X-Node-Key` (embedding, quality, liveness_passed, model_version, door_code; **no image/video**) -> backend identifies the user from the embedding alone, checks status, liveness, threshold/ambiguity, door assignment, schedule, overrides -> GRANT/DENY/UNAVAILABLE. Pi unlocks only on an exact GRANT with an event id, then `POST /api/face/node/ack` with whether the relay was actually driven. Timeout/network/bad reply/camera failure/low quality/multiple faces/anything else = door stays locked.
+Pi (`face_node/face_door_node.py`): sync templates, detect face -> 4 s blink liveness -> pick best frame -> embedding on the Pi -> `POST /api/face/node/verify` with `X-Node-Key` (embedding, quality, liveness_passed, model_version, door_code; **no image/video**) -> backend identifies the user from the embedding alone, checks status, liveness, threshold/ambiguity, door assignment, schedule, overrides -> GRANT/DENY/UNAVAILABLE. Pi unlocks only on an exact GRANT with an event id, then `POST /api/face/node/ack` with whether the relay was actually driven. Timeout/network/bad reply/camera failure/low quality/multiple faces/anything else = door stays locked.
 Liveness honesty: blink detection stops a printed photo or still screen, **not** a video replay or 3-D mask. Enrollment liveness is not verifiable from one still image; it is recorded as "not checked" (not faked as passed).
+
+## Template sync to the Pi (hybrid recognition)
+`GET /api/face/node/templates` (node key) returns the REAL, ENROLLED, current-model templates of ACTIVE users (`user_id`, `name`, embedding) plus the thresholds, with an `etag`; the Pi polls every `AIU_SYNC_SECONDS` (60) with `known_etag` and gets `{unchanged:true}` when nothing changed. The Pi caches them encrypted (Fernet key derived from the node key, file mode 0600, atomic writes; enable full-disk encryption on the Pi too), matches the live face locally and sends `claimed_user_id` **together with the embedding**. The claim is a hint: the backend still identifies the face itself and answers DENY ("Identity claimed by the door node does not match the face") if its own match differs, and always DENIES when there is no matching face. A claim without an embedding yields UNAVAILABLE, never a grant. So a stale cache, a poisoned cache, or a stolen node key cannot open a door as someone else. A person enrolled a moment ago who is not cached yet is still recognised: the Pi sends the embedding without a claim and the backend decides. Revocations take effect at the next verify (the backend never trusts the cache).
+Why the embedding is still sent: it is 128 numbers (about 1 KB, no image), adds no noticeable delay, and is what lets the backend refuse a forged "I am Dr. X".
 
 ## Configuration
 Backend (`.env`): `FACE_EMBEDDING_PROVIDER=dlib`, `FACE_NODE_API_KEY=<generated>`, `FACE_ALLOW_SIMULATED_AT_DOOR=false` (recommended once real enrollment is used), optional `FACE_ENROLL_MAX_IMAGE_BYTES`, `FACE_ENROLL_MAX_ATTEMPTS_PER_HOUR`, `FACE_ENROLL_JITTERS`, `FACE_CONSENT_VERSION`, `FACE_DLIB_*`, `FACE_MIN_QUALITY`, `FACE_REQUIRE_LIVENESS=true`.
 Dependencies: `pip install -r requirements-face.txt` (backend), `pip install -r face_node/requirements.txt` (Pi). Migrations: none.
 
-## Run it (Mac)
+## Run it (Mac): one command
+```
+cd "$HOME/Desktop/TOP PR/GRADUATION PROJECT" && ./start_face.sh
+```
+Starts backend (port 8000, `FACE_EMBEDDING_PROVIDER=dlib`) and dashboard (5173), installs missing packages on first run, uses https automatically when `mkcert` is installed (`brew install mkcert && mkcert -install`, once), prints the phone and Pi addresses, Ctrl+C stops both. Manual commands:
 ```
 cd "Source Code/backend" && source venv/bin/activate
 pip install -r requirements-face.txt

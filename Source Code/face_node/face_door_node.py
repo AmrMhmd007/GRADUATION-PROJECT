@@ -26,6 +26,7 @@ from camera import CameraError, make_camera
 from liveness import BlinkLiveness
 from lock import make_lock
 from node_config import ConfigError, load_config
+from template_store import TemplateStore
 
 log = logging.getLogger("aiu.node")
 PROC_WIDTH = 640           # frames are downscaled so HOG detection stays fast on a Pi 4
@@ -50,8 +51,9 @@ def downscale(frame):
 
 
 class FaceDoorNode:
-    def __init__(self, cfg, camera, lock, client, core_mod=core, liveness_factory=None, sleep=time.sleep, clock=time.monotonic):
+    def __init__(self, cfg, camera, lock, client, core_mod=core, liveness_factory=None, sleep=time.sleep, clock=time.monotonic, store=None):
         self.cfg, self.camera, self.lock, self.client = cfg, camera, lock, client
+        self.store = store
         self.core = core_mod
         self.liveness_factory = liveness_factory or (lambda: BlinkLiveness(core_mod))
         self.sleep, self.clock = sleep, clock
@@ -97,9 +99,18 @@ class FaceDoorNode:
         # Honest liveness: only ever claim True when a blink was actually observed.
         liveness_passed = bool(live.passed()) if live else False
 
+        # Local recognition: who does this look like? Only a HINT sent along with the embedding; if the
+        # cache is empty/stale/unsure we send no claim and the backend identifies the face itself.
+        claimed = None
+        if self.store is not None:
+            hit = self.store.identify(best.embedding, self.core.MODEL_VERSION)
+            if hit:
+                claimed = hit[0]
+                log.info("local match: %s (user %s)", hit[1], hit[0])      # name + id only, never the vector
         try:
             reply = self.client.verify(embedding=best.embedding, quality=best.quality,
-                                       liveness_passed=liveness_passed, model_version=self.core.MODEL_VERSION)
+                                       liveness_passed=liveness_passed, model_version=self.core.MODEL_VERSION,
+                                       claimed_user_id=claimed)
         except BackendError as exc:
             log.error("verify failed: %s", exc)
             return Outcome("backend_error", str(exc))
@@ -127,7 +138,25 @@ class FaceDoorNode:
         faces = self.core.detect_faces(f)
         return bool(faces) and faces[0][0].width() >= MIN_FACE_WIDTH
 
+    def sync_templates(self) -> bool:
+        """Refresh the local template cache. Failures keep the old cache (the backend is the authority anyway)."""
+        if self.store is None:
+            return False
+        try:
+            return self.store.update_from_backend(self.client.fetch_templates(self.store.etag))
+        except (BackendError, ValueError, OSError) as exc:
+            log.warning("template sync failed (%s); keeping cached templates", exc)
+            return False
+
+    def _sync_loop(self, stop: threading.Event):
+        while not stop.is_set():
+            if self.sync_templates():
+                log.info("template cache updated: %d people", len(self.store))
+            stop.wait(self.cfg.sync_seconds)
+
     def run(self, stop: threading.Event):
+        if self.store is not None:
+            threading.Thread(target=self._sync_loop, args=(stop,), daemon=True, name="template-sync").start()
         consecutive = 0
         camera_failures = 0
         while not stop.is_set():
@@ -170,7 +199,7 @@ def main() -> int:
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     camera, lock = make_camera(cfg), make_lock(cfg)
     try:
-        FaceDoorNode(cfg, camera, lock, BackendClient(cfg)).run(stop)
+        FaceDoorNode(cfg, camera, lock, BackendClient(cfg), store=TemplateStore(cfg.template_cache, cfg.node_key)).run(stop)
     finally:
         camera.close()
         getattr(lock, "close", lambda: None)()

@@ -179,6 +179,28 @@ def identify(db, probe: list[float], model_version: str | None = None):
     return user, best, "Matched"
 
 
+def template_snapshot(db) -> dict:
+    """Templates a door node may cache for LOCAL matching: REAL, ENROLLED, current-model credentials of
+    ACTIVE users only. The backend still re-verifies every attempt, so a stale or tampered cache can
+    never grant access by itself. `etag` changes whenever the set changes (enroll/revoke/disable/user status)."""
+    import hashlib
+    rows = (db.query(models.FaceCredential, models.User)
+            .join(models.User, models.User.user_id == models.FaceCredential.user_id)
+            .filter(models.FaceCredential.status == "ENROLLED", models.FaceCredential.enrolled_source == "REAL",
+                    models.FaceCredential.model_version == DLIB_MODEL_VERSION, models.User.status == "active")
+            .order_by(models.FaceCredential.face_id).all())
+    out = []
+    for fc, u in rows:
+        raw = crypto.decrypt_blob(fc.template_enc)
+        if raw is None:
+            continue
+        out.append({"face_id": fc.face_id, "user_id": u.user_id, "name": u.name, "embedding": json.loads(raw)})
+    etag = hashlib.sha256(json.dumps([(t["face_id"], t["user_id"], t["name"]) for t in out]).encode()).hexdigest()[:32]
+    match, margin = _thresholds_for(DLIB_MODEL_VERSION)
+    return {"etag": etag, "model_version": DLIB_MODEL_VERSION, "match_threshold": match,
+            "ambiguity_margin": margin, "templates": out}
+
+
 def _record(db, door, *, result, user, evidence, reason):
     ev = models.AccessEvent(door_id=door.door_id, credential_id=None, method="face", result=result,
                             user_id=user.user_id if user else None,
@@ -194,11 +216,12 @@ def _record(db, door, *, result, user, evidence, reason):
 
 def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_passed: bool | None,
            node_status: str = "ok", node_id: str | None = None, now=None,
-           model_version: str | None = None) -> dict:
+           model_version: str | None = None, claimed_user_id: int | None = None) -> dict:
     """Returns {decision: GRANT|DENY|UNAVAILABLE, reason, event_id, user_id}."""
     now = now or datetime.datetime.utcnow()
     base = {"face_door_node": True, "node_id": node_id, "node_status": node_status,
-            "face_match_threshold": settings.FACE_MATCH_THRESHOLD, "node_model_version": model_version}
+            "face_match_threshold": settings.FACE_MATCH_THRESHOLD, "node_model_version": model_version,
+            "node_claimed_user_id": claimed_user_id}
 
     # Hardware/node failure: neither grant nor a verdict about the person.
     if node_status != "ok" or embedding is None:
@@ -225,6 +248,10 @@ def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_
     user, score, why = identify(db, probe, model_version)
     if user is None:
         return deny(why, extra={"match_score": round(score, 4)})
+    # The node's local match is only a HINT. The backend's own match decides; a disagreement is a DENY
+    # (never "trust the claim", never "switch to the other person").
+    if claimed_user_id is not None and user.user_id != claimed_user_id:
+        return deny("Identity claimed by the door node does not match the face", extra={"match_score": round(score, 4)})
     if user.status != "active":
         return deny("Account is not active", user=user, extra={"match_score": round(score, 4)})
 

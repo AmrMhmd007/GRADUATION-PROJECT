@@ -82,12 +82,12 @@ class Cam:
     def read(self): return self.f.copy()
 
 
-def node_for(url, frame, live_ok=True, key=KEY):
+def node_for(url, frame, live_ok=True, key=KEY, store=None):
     cfg = load_config({"AIU_BACKEND_URL": url, "AIU_DOOR_CODE": "E2E1", "FACE_NODE_API_KEY": key, "AIU_REQUEST_TIMEOUT": "10"})
     t = {"v": 0.0}
     def clock(): t["v"] += 1.0; return t["v"]
     lock = Lock()
-    return FaceDoorNode(cfg, Cam(frame), lock, BackendClient(cfg), liveness_factory=lambda: Live(live_ok), sleep=lambda s: None, clock=clock), lock
+    return FaceDoorNode(cfg, Cam(frame), lock, BackendClient(cfg), liveness_factory=lambda: Live(live_ok), sleep=lambda s: None, clock=clock, store=store), lock
 
 
 def test_enroll_by_phone_then_recognise_at_door(server):
@@ -111,6 +111,26 @@ def test_enroll_by_phone_then_recognise_at_door(server):
     db = sqlite3.connect(dbfile)
     assert db.execute("select locked from doors where code='E2E1'").fetchone()[0] == 0       # ack confirmed physical unlock
     assert db.execute("select result, method from access_events order by event_id desc limit 1").fetchone() == ("granted", "face")
+
+    # Pi syncs the template cache from the backend, recognises the person LOCALLY and sends the id as a claim
+    from template_store import TemplateStore
+    store = TemplateStore(str(dbfile.parent / "pi-templates.enc"), KEY)
+    n, lock = node_for(url, door_frame, store=store)
+    assert n.sync_templates() is True and len(store) == 1 and n.sync_templates() is False     # second poll: unchanged
+    db.execute("update doors set locked=1 where code='E2E1'"); db.commit()
+    sent = []
+    orig = n.client.verify
+    n.client.verify = lambda **kw: (sent.append(kw.get("claimed_user_id")), orig(**kw))[1]
+    assert n.attempt().result == "granted" and sent[0] is not None and sent[0] == store._ids[0] and lock.n == 1
+
+    # a poisoned Pi cache that labels this face as ANOTHER person is caught by the backend
+    liar = TemplateStore(str(dbfile.parent / "liar.enc"), KEY)
+    snapshot = requests.get(url + "/api/face/node/templates", headers={"X-Node-Key": KEY}).json()
+    snapshot["templates"][0]["user_id"] = 9999
+    liar.update_from_backend(snapshot)
+    db.execute("update doors set locked=1 where code='E2E1'"); db.commit()
+    n, lock = node_for(url, door_frame, store=liar)
+    assert n.attempt().result == "denied" and lock.n == 0
 
     # same person, liveness not established -> backend denies, door stays locked
     db.execute("update doors set locked=1 where code='E2E1'"); db.commit()
