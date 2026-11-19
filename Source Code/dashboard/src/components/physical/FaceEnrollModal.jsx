@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import { Button, Modal } from "../../ui";
 import { createEnrollmentController, STEP } from "./faceEnrollmentController";
@@ -38,44 +38,51 @@ export default function FaceEnrollModal({ onClose, onEnrolled, consentVersion })
   const [view, setView] = useState({ step: STEP.CONSENT, error: null, previewUrl: null });
   const [agreed, setAgreed] = useState(false);
 
-  const controller = useMemo(() => {
-    return createEnrollmentController({
-      mediaDevices: typeof navigator !== "undefined" ? navigator.mediaDevices : undefined,
-      isSecureContext: typeof window !== "undefined" ? window.isSecureContext : false,
-      captureFrame,
-      uploadImage: (blob, version) => api.faceEnrollImage(blob, version),
-      consentVersion,
-      onChange: (s) => setView({ step: s.step, error: s.error, previewUrl: s.previewUrl }),
-    });
-  }, [consentVersion]);
+  // The controller lives in a ref and is (re)created on demand. React StrictMode (dev) runs
+  // mount -> cleanup -> mount; the cleanup disposes the controller, so a disposed one is replaced
+  // instead of being reused (reusing it left the dialog stuck on "Starting camera...").
+  const ref = useRef(null);
+  function ctl() {
+    if (!ref.current || ref.current.disposed) {
+      ref.current = createEnrollmentController({
+        mediaDevices: typeof navigator !== "undefined" ? navigator.mediaDevices : undefined,
+        isSecureContext: typeof window !== "undefined" ? window.isSecureContext : false,
+        captureFrame,
+        uploadImage: (blob, version) => api.faceEnrollImage(blob, version),
+        consentVersion,
+        onChange: (st) => setView({ step: st.step, error: st.error, previewUrl: st.previewUrl }),
+      });
+    }
+    return ref.current;
+  }
 
   // Always release the camera when the modal closes or the component unmounts.
-  useEffect(() => () => controller.dispose(), [controller]);
+  useEffect(() => () => { if (ref.current) ref.current.dispose(); }, []);
 
   // Bind the stream to the <video> once both exist (the element mounts when the step changes).
   useEffect(() => {
-    if (view.step === STEP.CAMERA && videoRef.current) {
-      controller.attach(videoRef.current);
+    if (view.step === STEP.CAMERA && videoRef.current && ref.current) {
+      ref.current.attach(videoRef.current);
       const p = videoRef.current.play && videoRef.current.play();
       if (p && p.catch) p.catch(() => {});
     }
-  }, [view.step, controller]);
+  }, [view.step]);
 
   async function begin() {
     // The <video> must exist before the stream is attached; render the camera frame first.
     setView((v) => ({ ...v, step: STEP.STARTING }));
     await new Promise((r) => setTimeout(r, 0));
-    controller.startCamera(videoRef.current);
+    ctl().startCamera(videoRef.current);
   }
 
   function close() {
-    controller.dispose();
+    ctl().dispose();
     onClose();
   }
 
   async function submit() {
-    await controller.submit();
-    if (controller.state.step === STEP.SUCCESS && onEnrolled) onEnrolled(controller.state.result);
+    await ctl().submit();
+    if (ctl().state.step === STEP.SUCCESS && onEnrolled) onEnrolled(ctl().state.result);
   }
 
   const { step, error, previewUrl } = view;
@@ -87,11 +94,11 @@ export default function FaceEnrollModal({ onClose, onEnrolled, consentVersion })
         <>
           {step === STEP.CONSENT && <Button variant="secondary" onClick={close}>Cancel</Button>}
           {step === STEP.CONSENT && <Button disabled={!agreed} onClick={begin} data-autofocus>Agree and open camera</Button>}
-          {step === STEP.CAMERA && <Button onClick={() => controller.capture(videoRef.current)} data-autofocus>Take photo</Button>}
-          {step === STEP.PREVIEW && <Button variant="secondary" onClick={() => controller.retake(videoRef.current)}>Retake</Button>}
+          {step === STEP.CAMERA && <Button onClick={() => ctl().capture(videoRef.current)} data-autofocus>Take photo</Button>}
+          {step === STEP.PREVIEW && <Button variant="secondary" onClick={() => ctl().retake(videoRef.current)}>Retake</Button>}
           {step === STEP.PREVIEW && <Button onClick={submit} data-autofocus>Use this photo</Button>}
           {step === STEP.ERROR && <Button variant="secondary" onClick={close}>Close</Button>}
-          {step === STEP.ERROR && <Button onClick={() => { controller.reset(); setAgreed(true); }}>Try again</Button>}
+          {step === STEP.ERROR && <Button onClick={() => { ctl().reset(); setAgreed(true); }}>Try again</Button>}
           {step === STEP.SUCCESS && <Button onClick={close} data-autofocus>Done</Button>}
         </>
       }>

@@ -109,3 +109,12 @@ test("status refresh after enrollment is driven by onChange(step=SUCCESS)", asyn
   await c.startCamera(null); await c.capture(null); await c.submit();
   assert.deepEqual(steps, [STEP.STARTING, STEP.CAMERA, STEP.PREVIEW, STEP.UPLOADING, STEP.SUCCESS]);
 });
+
+test("a disposed controller reports it, so the view can replace it (React StrictMode mount/cleanup/mount)", async () => {
+  const { c } = mk();
+  assert.equal(c.disposed, false);
+  c.dispose();
+  assert.equal(c.disposed, true);
+  await c.startCamera(null);                      // inert after dispose, never throws
+  assert.equal(c.hasLiveStream, false);
+});

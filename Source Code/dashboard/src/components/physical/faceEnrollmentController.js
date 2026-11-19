@@ -70,6 +70,7 @@ export function createEnrollmentController({ mediaDevices, isSecureContext = tru
   return {
     get state() { return state; },
     get hasLiveStream() { return !!stream; },
+    get disposed() { return disposed; },
 
     /** Bind the live stream to a <video> (idempotent; the element may mount after the stream starts). */
     attach(videoEl) {
