@@ -152,6 +152,8 @@ def test_unauthorized_known_face_becomes_request_then_admin_lets_in_once(client,
     assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json()["unlock"] is False
     assert client.post(f"/api/monitor/doors/{d.door_id}/let-in", headers=_h(admin_token)).status_code == 409   # nothing pending now
     assert db_session.query(models.AuditLog).filter_by(action="remote_entry_approved").count() == 1
+    ev = db_session.query(models.AccessEvent).filter_by(door_id=d.door_id, method="admin_approval").one()
+    assert ev.result == "granted" and ev.user_id == u.user_id and "decided_by" in ev.evidence_snapshot
 
 
 def test_unknown_face_request_throttled_and_reject(client, admin_token, db_session, monkeypatch):
@@ -164,6 +166,7 @@ def test_unknown_face_request_throttled_and_reject(client, admin_token, db_sessi
     assert db_session.query(models.Alert).filter_by(type="unknown_face_request", resolved=False).count() == 1
     assert client.post(f"/api/monitor/doors/{d.door_id}/reject", headers=_h(admin_token)).status_code == 200
     assert db_session.query(models.Alert).filter_by(type="unknown_face_request", resolved=False).count() == 0
+    assert db_session.query(models.AccessEvent).filter_by(method="admin_approval", result="denied").count() == 1
 
 
 def test_let_in_needs_admin(client, instructor_token, db_session):

@@ -184,9 +184,12 @@ class FaceDoorNode:
 
     def _admin_unlock(self):
         """An admin approved a door request from the dashboard: one normal unlock, nothing else changes."""
-        ok = self.lock.unlock(self.cfg.unlock_seconds)
-        log.info("admin approved entry: door %s", "unlocked" if ok else "NOT unlocked (lock error)")
-        self._note("granted", "Admin approved the entry" if ok else "Admin approved but the lock did not respond")
+        # The relay is held for the whole period, so run it off the monitor thread (heartbeats must keep flowing).
+        def _open():
+            ok = self.lock.unlock(self.cfg.admin_unlock_seconds)
+            log.info("admin approved entry: door %s", "unlocked" if ok else "NOT unlocked (lock error)")
+            self._note("granted", "Admin approved the entry" if ok else "Admin approved but the lock did not respond")
+        threading.Thread(target=_open, daemon=True, name="admin-unlock").start()
 
     def _note(self, kind, text=""):
         if self.monitor is not None:

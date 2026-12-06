@@ -71,3 +71,8 @@ def test_admin_unlock_runs_once_and_camera_keeps_watching_regardless_of_schedule
     cl.unlock = True
     m.step(); m.step()
     assert calls == [1]                               # consumed once
+
+
+def test_admin_approved_door_stays_open_two_minutes_by_default():
+    from node_config import NodeConfig
+    assert NodeConfig(backend_url="http://x", door_code="D", node_id="n").admin_unlock_seconds == 120.0

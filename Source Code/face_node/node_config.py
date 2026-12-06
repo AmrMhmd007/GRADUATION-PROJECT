@@ -29,6 +29,7 @@ class NodeConfig:
     lock_gpio_pin: int = 17
     lock_active_high: bool = True
     unlock_seconds: float = 5.0
+    admin_unlock_seconds: float = 120.0   # door stays open this long after an admin approves an entry
     request_timeout: float = 5.0
     cooldown_seconds: float = 3.0
     require_https: bool = False
@@ -88,7 +89,7 @@ def load_config(env=None) -> NodeConfig:
         backend_url=url, door_code=door, node_id=env.get("AIU_NODE_ID", f"face-door-{door}").strip(), node_key=key,
         camera=camera, camera_index=int(env.get("AIU_CAMERA_INDEX", "0")), camera_file=env.get("AIU_CAMERA_FILE", ""),
         liveness_mode=live, lock_driver=lock, lock_gpio_pin=int(env.get("AIU_LOCK_GPIO_PIN", "17")),
-        lock_active_high=_bool(env.get("AIU_LOCK_ACTIVE_HIGH"), True), unlock_seconds=unlock,
+        lock_active_high=_bool(env.get("AIU_LOCK_ACTIVE_HIGH"), True), unlock_seconds=unlock, admin_unlock_seconds=float(env.get("AIU_ADMIN_UNLOCK_SECONDS", "120")),
         request_timeout=float(env.get("AIU_REQUEST_TIMEOUT", "5")), cooldown_seconds=float(env.get("AIU_COOLDOWN_SECONDS", "3")),
         require_https=require_https, min_quality=float(env.get("AIU_MIN_QUALITY", "0.4")),
         template_cache=env.get("AIU_TEMPLATE_CACHE", "/var/lib/aiu-face-node/templates.enc"), sync_seconds=float(env.get("AIU_SYNC_SECONDS", "15")),

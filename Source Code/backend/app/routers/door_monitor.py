@@ -1,4 +1,5 @@
 """Door Monitor: admin live view of a door node (status events + on-demand camera). See door_monitor_service."""
+import json
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -94,23 +95,32 @@ def monitor_frame(door_id: int, db: Session = Depends(get_db), admin=Depends(sec
     return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
-def _resolve_requests(db: Session, door: models.Door) -> list:
+def _resolve_requests(db: Session, door: models.Door, decision: str | None = None, admin=None) -> list:
+    """Closes the pending requests. When `decision` is given, each request also lands in Access Events
+    (method admin_approval, granted/denied) with who decided, so an approval is as visible as a refusal."""
     pending = door_access_requests.pending_requests(db, door.door_id)
     names = [a.requested_by_name or "unknown person" for a in pending]
     for a in pending:
         a.resolved = True
+        if decision:
+            db.add(models.AccessEvent(
+                door_id=door.door_id, credential_id=None, method="admin_approval", result=decision,
+                user_id=a.requested_by,
+                evidence_snapshot=json.dumps({"decision": "admin_" + decision, "decided_by": getattr(admin, "name", None),
+                                              "decided_by_id": getattr(admin, "user_id", None),
+                                              "requested": a.requested_by_name or "unknown person"})))
     db.commit()
     return names
 
 
 @router.post("/api/monitor/doors/{door_id}/let-in")
 def let_in(door_id: int, db: Session = Depends(get_db), admin=Depends(security.require_unrestricted_admin)):
-    """Admin approves a pending door request: the node unlocks ONCE, for its normal unlock time. Needs a pending
+    """Admin approves a pending door request: the node unlocks ONCE and keeps it open for AIU_ADMIN_UNLOCK_SECONDS (default 120 s). Needs a pending
     request (so the button cannot be used to open a door nobody asked for); the approval expires after 60 s."""
     door = _door(db, door_id)
     if not door_access_requests.pending_requests(db, door.door_id):
         raise HTTPException(status_code=409, detail="There is no pending request at this door")
-    who = _resolve_requests(db, door)
+    who = _resolve_requests(db, door, "granted", admin)
     mon.approve_unlock(door.code)
     mon.add_event(door.code, "admin_unlock", f"{admin.name} let {', '.join(who)} in")
     audit_service.log(db, actor=admin, action="remote_entry_approved", resource_type="door", resource_id=door.door_id,
@@ -121,7 +131,7 @@ def let_in(door_id: int, db: Session = Depends(get_db), admin=Depends(security.r
 @router.post("/api/monitor/doors/{door_id}/reject")
 def reject_entry(door_id: int, db: Session = Depends(get_db), admin=Depends(security.require_unrestricted_admin)):
     door = _door(db, door_id)
-    who = _resolve_requests(db, door)
+    who = _resolve_requests(db, door, "denied", admin)
     audit_service.log(db, actor=admin, action="remote_entry_rejected", resource_type="door", resource_id=door.door_id,
                       resource_label=f"{door.name} ({door.code})", description=f"Entry refused for: {', '.join(who) or 'nobody'}")
     return {"rejected": True}
