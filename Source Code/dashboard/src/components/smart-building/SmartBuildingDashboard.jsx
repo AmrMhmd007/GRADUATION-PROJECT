@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { parseUtc } from "../physical/util";
 import { api } from "../../api/client";
 import ZoneCard from "./ZoneCard";
 import ZoneDetailModal from "./ZoneDetailModal";
@@ -158,7 +159,7 @@ export default function SmartBuildingDashboard({ canControl, onInvestigateEvent,
   const zonesById = new Map(zones.map((z) => [z.zone_id, z]));
   const verifyingZones = zones
     .filter((z) => z.occupancy_state === "VERIFYING")
-    .sort((a, b) => new Date(a.verification_started_at) - new Date(b.verification_started_at));
+    .sort((a, b) => parseUtc(a.verification_started_at) - parseUtc(b.verification_started_at));
   const primaryVerifying = verifyingZones[0] || null;
   const primarySchedule = primaryVerifying ? pickBestSchedule(schedules, primaryVerifying.zone_id) : null;
 

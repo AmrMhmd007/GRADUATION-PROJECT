@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { parseUtc } from "./physical/util";
 import { IconButton, Button } from "../ui/Button";
 import { Tooltip } from "../ui/Popover";
 import { NotificationItem } from "../ui/NotificationItem";
@@ -57,7 +58,7 @@ export default function TopBar({ title, crumb, showMenu, onMenu, tools, alerts, 
                 {n === 0 && <div className="notif-empty">No active alerts.</div>}
                 {alerts.map((a) => (
                   <NotificationItem key={a.alert_id} severity="bad" title={describeAlert(a)}
-                    when={new Date(a.alert_time).toLocaleTimeString()}
+                    when={parseUtc(a.alert_time).toLocaleTimeString()}
                     action={canResolve ? <Button size="sm" variant="secondary" onClick={() => onResolve(a.alert_id)}>Resolve</Button> : null} />
                 ))}
               </div>

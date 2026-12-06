@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseUtc } from "../physical/util";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 
@@ -125,8 +126,8 @@ export default function EmergencyOverridePanel({ doorId, currentlyLocked, onInve
           <dl className="aa-profile-grid" style={{ marginTop: "8px" }}>
             <div><dt>Created by</dt><dd>{active.created_by_name || `Admin #${active.created_by_id}`}</dd></div>
             <div><dt>Reason</dt><dd>{active.reason}</dd></div>
-            <div><dt>Started</dt><dd>{new Date(active.created_at).toLocaleString()}</dd></div>
-            <div><dt>Expires</dt><dd>{new Date(active.expires_at).toLocaleString()}</dd></div>
+            <div><dt>Started</dt><dd>{parseUtc(active.created_at).toLocaleString()}</dd></div>
+            <div><dt>Expires</dt><dd>{parseUtc(active.expires_at).toLocaleString()}</dd></div>
           </dl>
 
           <button type="button" className="link-button" style={{ marginTop: "8px" }} onClick={toggleRelated}>

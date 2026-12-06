@@ -1,4 +1,5 @@
 import { resultTone } from "./resultTone";
+import { parseUtc } from "./physical/util";
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { Card, MetricCard, PageHeader, StatusBadge, Button } from "../ui";
@@ -31,13 +32,13 @@ import Icon from "../ui/Icon";
 // doors/alerts/buildings are NOT re-fetched here — Dashboard.jsx already
 // polls/loads those for the rest of the app, so they arrive as props.
 function timeAgo(iso) {
-  const seconds = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  const seconds = Math.max(0, Math.floor((Date.now() - parseUtc(iso).getTime()) / 1000));
   if (seconds < 60) return `${seconds}s ago`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
-  return new Date(iso).toLocaleDateString();
+  return parseUtc(iso).toLocaleDateString();
 }
 
 const INVESTIGATION_LABEL = { open: "Open", under_review: "Under review", resolved: "Resolved" };

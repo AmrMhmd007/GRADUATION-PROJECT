@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseUtc } from "./physical/util";
 import useDialogFocus from "../hooks/useDialogFocus";
 import { api } from "../api/client";
 import useEscapeKey from "../hooks/useEscapeKey";
@@ -275,7 +276,7 @@ export default function RoomProfile({
                 <tbody>
                   {logs.map((e) => (
                     <tr key={e.event_id}>
-                      <td>{new Date(e.event_time).toLocaleString()}</td>
+                      <td>{parseUtc(e.event_time).toLocaleString()}</td>
                       <td>{e.credential_id ?? "-"}</td>
                       <td>{e.method}</td>
                       <td className={e.result === "granted" ? "ok" : "bad"}>{e.result}</td>

@@ -1,4 +1,5 @@
 import { StatusBadge } from "../ui/StatusBadge";
+import { parseUtc } from "./physical/util";
 import { resultTone } from "./resultTone";
 
 export default function LogsTable({ logs, title = "Recent Access Events" }) {
@@ -21,7 +22,7 @@ export default function LogsTable({ logs, title = "Recent Access Events" }) {
           <tbody>
             {logs.map((e) => (
               <tr key={e.event_id}>
-                <td>{new Date(e.event_time).toLocaleTimeString()}</td>
+                <td>{parseUtc(e.event_time).toLocaleTimeString()}</td>
                 <td>#{e.door_id}</td>
                 <td>{e.credential_id ?? "-"}</td>
                 <td>{e.method}</td>

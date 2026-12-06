@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { parseUtc } from "./physical/util";
 import { resultTone } from "./resultTone";
 import { StatusBadge } from "../ui/StatusBadge";
 import { api } from "../api/client";
@@ -9,13 +10,13 @@ const SEVERITY_CLASS = { ANOMALOUS: "pending", ELEVATED_RISK_INDICATOR: "expired
 const INVESTIGATION_LABEL = { open: "Open", under_review: "Under review", resolved: "Resolved" };
 
 function timeAgo(iso) {
-  const seconds = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  const seconds = Math.max(0, Math.floor((Date.now() - parseUtc(iso).getTime()) / 1000));
   if (seconds < 60) return `${seconds}s ago`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
-  return new Date(iso).toLocaleDateString();
+  return parseUtc(iso).toLocaleDateString();
 }
 
 // Phase 6 — Command Center: the single operational view expressing the

@@ -1,4 +1,5 @@
 import { describeAlert } from "./alertText";
+import { parseUtc } from "./physical/util";
 
 const DOOR_REQUESTS = new Set(["access_requested", "unknown_face_request"]);
 
@@ -13,7 +14,7 @@ export default function AlertBanner({ alerts, onResolve, canResolve, onCamera, o
           const request = DOOR_REQUESTS.has(a.type) && a.door_id != null && onLetIn;
           return (
             <li key={a.alert_id}>
-              {describeAlert(a)} ({new Date(a.alert_time).toLocaleTimeString()})
+              {describeAlert(a)} ({parseUtc(a.alert_time).toLocaleTimeString()})
               {request && (
                 <>
                   <button className="link-button" onClick={() => onCamera(a.door_id)}>Live camera</button>
