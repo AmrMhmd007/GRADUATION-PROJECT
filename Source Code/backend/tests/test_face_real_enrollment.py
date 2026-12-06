@@ -514,11 +514,18 @@ def photo_dir(tmp_path, monkeypatch):
     return tmp_path / "profiles"
 
 
-def test_profile_code_is_automatic_stable_and_unique(client, db_session):
+def test_profile_folder_is_named_after_the_user_and_unique(client, db_session):
     a = mk_user(db_session, "Codey", role="instructor")
     b = mk_user(db_session, "Docky", role="doctor")
-    assert face_profiles.code_for(a) == f"TA-{a.user_id:05d}" and face_profiles.code_for(b) == f"DR-{b.user_id:05d}"
-    assert client.get("/api/face/me", headers=auth(client, "Codey")).json()["profile_code"] == face_profiles.code_for(a)
+    names = face_profiles.folder_names([a, b])
+    assert names == {a.user_id: "Codey", b.user_id: "Docky"}
+    twin = models.User(name="codey", email="x@example.edu", role="doctor", status="active", password_hash="x")
+    db_session.add(twin); db_session.commit(); db_session.refresh(twin)
+    n2 = face_profiles.folder_names([a, b, twin])
+    assert n2[a.user_id] == "Codey" and n2[twin.user_id] == f"codey-{twin.user_id}"       # case-insensitive filesystems
+    assert face_profiles.slug("  Dr. Sara/../Ali  ") == "Dr_Sara_.._Ali" or "/" not in face_profiles.slug("  Dr. Sara/../Ali  ")
+    assert face_profiles.slug("..") == "user" and face_profiles.slug("محمد طارق") == "محمد_طارق"
+    assert "profile_code" not in client.get("/api/face/me", headers=auth(client, "Codey")).json()
 
 
 def test_photo_is_not_stored_by_default(client, db_session, face_jpeg, tmp_path, monkeypatch):
@@ -585,7 +592,7 @@ def test_snapshot_lists_profiles_for_new_accounts_before_enrolment(client, db_se
     prof = {p["user_id"]: p for p in snap1["profiles"]}
     names = {p["name"] for p in snap1["profiles"]}
     assert "NewTA" in names and "AnAdmin" not in names and "Gone2" not in names       # staff only, active only
-    assert prof[t.user_id]["code"] == f"TA-{t.user_id:05d}" and prof[t.user_id]["enrolled"] is False
+    assert prof[t.user_id]["folder"] == "NewTA" and prof[t.user_id]["enrolled"] is False and "code" not in prof[t.user_id]
     assert snap1["templates"] == []
     assert post_image(client, auth(client, "NewTA"), face_jpeg).status_code == 201
     snap2 = _sync(client).json()

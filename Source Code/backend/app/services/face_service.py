@@ -201,11 +201,12 @@ def template_snapshot(db) -> dict:
     enrolled = {t["user_id"]: t["face_id"] for t in out}
     people = (db.query(models.User).filter(models.User.status == "active", models.User.role.in_(("doctor", "instructor")))
               .order_by(models.User.user_id).all())
-    profiles = [{"user_id": u.user_id, "code": face_profiles.code_for(u), "name": u.name, "role": u.role,
+    folders = face_profiles.folder_names(people)
+    profiles = [{"user_id": u.user_id, "folder": folders[u.user_id], "name": u.name, "role": u.role,
                  "enrolled": u.user_id in enrolled, "photo_tag": face_profiles.photo_tag(u.user_id) if u.user_id in enrolled else None}
                 for u in people]
     etag = hashlib.sha256(json.dumps([[(t["face_id"], t["user_id"], t["name"]) for t in out],
-                                      [(p["user_id"], p["code"], p["name"], p["enrolled"], p["photo_tag"]) for p in profiles]]).encode()).hexdigest()[:32]
+                                      [(p["user_id"], p["folder"], p["name"], p["enrolled"], p["photo_tag"]) for p in profiles]]).encode()).hexdigest()[:32]
     match, margin = _thresholds_for(DLIB_MODEL_VERSION)
     return {"etag": etag, "model_version": DLIB_MODEL_VERSION, "match_threshold": match,
             "ambiguity_margin": margin, "templates": out, "profiles": profiles}

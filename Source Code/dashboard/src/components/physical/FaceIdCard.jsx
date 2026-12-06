@@ -55,7 +55,6 @@ export default function FaceIdCard() {
           Set up Face ID to enter authorized rooms. Face recognition alone never grants access.
         </p>
       )}
-      {status.profile_code && <p className="ph-small muted">Profile code: <strong>{status.profile_code}</strong></p>}
       <p className="ph-small muted">
         Face capture: <strong>{caps.capture_status}</strong>. {caps.note}
       </p>

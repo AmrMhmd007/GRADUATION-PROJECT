@@ -22,7 +22,6 @@ router = APIRouter(prefix="/api/face", tags=["face-id"])
 class FaceStatusOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     user_id: int
-    profile_code: Optional[str] = None   # automatic code, e.g. TA-00007
     status: str  # NOT_ENROLLED | ENROLLED | REVOKED | DISABLED
     enrolled_at: Optional[str] = None
     model_version: Optional[str] = None
@@ -75,8 +74,6 @@ class NodeAckIn(BaseModel):
 
 def _status(db, user_id) -> dict:
     d = face_service.face_status(db, user_id)
-    u = db.get(models.User, user_id)
-    d["profile_code"] = face_profiles.code_for(u) if u else None
     if d["enrolled_at"] is not None:
         d["enrolled_at"] = d["enrolled_at"].isoformat()
     return d

@@ -105,7 +105,7 @@ def test_enroll_by_phone_then_recognise_at_door(server):
     r = requests.post(url + "/api/face/me/enroll-image", headers=H, files={"file": ("p.jpg", buf.getvalue(), "image/jpeg")},
                       data={"consent": "true", "consent_version": caps["consent_version"]})
     assert r.status_code == 201 and r.json()["status"] == "ENROLLED" and r.json()["source"] == "REAL", r.text
-    assert r.json()["profile_code"].startswith("DR-")
+    assert "profile_code" not in r.json()
 
     # a slightly different capture of the same person (different light, small rotation) at the door
     door_frame = np.asarray(Image.fromarray(np.clip(np.asarray(face, float) * 0.85 + 10, 0, 255).astype(np.uint8)).rotate(2), dtype=np.uint8)
@@ -126,7 +126,7 @@ def test_enroll_by_phone_then_recognise_at_door(server):
     assert n.sync_templates() is True and len(store) == 1 and n.sync_templates() is False     # second poll: unchanged
     # profile folder named by the automatic code, with the single enrollment photo (encrypted on the Pi)
     folders = [d for d in os.listdir(dbfile.parent / "pi-profiles")]
-    assert len(folders) == 1 and folders[0].startswith("DR-")
+    assert folders == ["E2E"]                                       # named after the user in the software
     assert profiles.read_photo(folders[0]).startswith(b"\xff\xd8")
     assert not (dbfile.parent / "pi-profiles" / folders[0] / "photo.enc").read_bytes().startswith(b"\xff\xd8")
     # a NEW staff account appears on the Pi automatically (folder created before they enrol)
@@ -134,7 +134,7 @@ def test_enroll_by_phone_then_recognise_at_door(server):
              "db.add(models.User(name='New TA', email='newta@example.edu', role='instructor', status='active', password_hash=security.hash_password('pw123456')))\ndb.commit()\n")
     subprocess.run([sys.executable, "-c", seed2], cwd=BACKEND, env=server_env, check=True)
     assert n.sync_templates() is True
-    assert sorted(d[:2] for d in os.listdir(dbfile.parent / "pi-profiles")) == ["DR", "TA"]
+    assert sorted(os.listdir(dbfile.parent / "pi-profiles")) == ["E2E", "New_TA"]
     db.execute("update doors set locked=1 where code='E2E1'"); db.commit()
     sent = []
     orig = n.client.verify

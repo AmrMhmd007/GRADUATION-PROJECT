@@ -1,6 +1,7 @@
-"""Per-person Face ID profile: an automatic code and (optionally) ONE enrollment photo.
+"""Per-person Face ID profile: a folder named after the person and (optionally) ONE enrollment photo.
 
-* code: derived from the role and user id (no schema change), e.g. TA-00007, DR-00012. Stable, unique.
+* folder: the user's name as shown in the software, made filesystem-safe (letters/digits/-/_ kept, other
+  characters become "_"). Names are made unique by user id order ("Sara", then "Sara-12"). No schema change.
 * photo: only the FIRST/enrollment photo, downscaled and stored Fernet-encrypted (same key as face
   templates) under FACE_PROFILE_DIR, which is NOT the public /media folder. Door-time images are never
   captured or stored. It is deleted when the Face ID is revoked/disabled and replaced on re-enrollment.
@@ -18,12 +19,30 @@ from pathlib import Path
 from .. import crypto
 from ..config import settings
 
-_PREFIX = {"doctor": "DR", "instructor": "TA", "admin": "AD"}
+import re
+
 THUMB_MAX = 480
+MAX_FOLDER = 40
 
 
-def code_for(user) -> str:
-    return f"{_PREFIX.get(user.role, 'ST')}-{int(user.user_id):05d}"
+def slug(name: str) -> str:
+    s = re.sub(r"[^\w\-]+", "_", (name or "").strip(), flags=re.UNICODE).strip("_.-")
+    return s[:MAX_FOLDER] or "user"
+
+
+def folder_names(users) -> dict:
+    """{user_id: folder}. Deterministic: ordered by user id, case-insensitive uniqueness (macOS/Windows folders)."""
+    used, out = set(), {}
+    for u in sorted(users, key=lambda x: x.user_id):
+        base = slug(u.name)
+        cand = base
+        if cand.lower() in used:
+            cand = f"{base}-{u.user_id}"
+        while cand.lower() in used:
+            cand += "_"
+        used.add(cand.lower())
+        out[u.user_id] = cand
+    return out
 
 
 def _dir() -> Path:
