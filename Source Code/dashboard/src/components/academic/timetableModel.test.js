@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRows, toPayload, layoutDay, overlapWarnings, zonedNow, emptyRow, rowsFromServer } from "./timetableModel.js";
+import { fmt12, validateRows, toPayload, layoutDay, overlapWarnings, zonedNow, emptyRow, rowsFromServer } from "./timetableModel.js";
 
 const r = (o) => emptyRow({ door_id: "1", ...o });
 
@@ -33,4 +33,12 @@ test("timeline lanes separate overlapping slots and warn", () => {
 test("zonedNow uses the campus zone", () => {
   const d = new Date("2026-12-03T08:30:00Z"); // Thursday, Cairo = 10:30
   assert.deepEqual(zonedNow("Africa/Cairo", d), { weekday: 3, hm: 630 });
+});
+
+test("12-hour clock", () => {
+  assert.equal(fmt12("16:00"), "4:00 PM");
+  assert.equal(fmt12("16:15:00"), "4:15 PM");
+  assert.equal(fmt12("00:05"), "12:05 AM");
+  assert.equal(fmt12("12:30"), "12:30 PM");
+  assert.equal(fmt12("09:00"), "9:00 AM");
 });

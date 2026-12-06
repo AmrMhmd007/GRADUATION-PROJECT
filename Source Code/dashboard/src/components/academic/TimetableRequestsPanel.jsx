@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
-import { DAYS } from "./timetableModel";
+import { DAYS, fmt12 } from "./timetableModel";
 
 // Pending timetables proposed by Doctors/TAs. Approving turns them into their door access.
 export default function TimetableRequestsPanel() {
@@ -40,7 +40,7 @@ export default function TimetableRequestsPanel() {
           {r.note && <div className="muted">&ldquo;{r.note}&rdquo;</div>}
           <ul className="tt-req-list">
             {r.entries.slice().sort((a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time)).map((e, i) => (
-              <li key={i}>{DAYS[e.day_of_week]} {e.start_time.slice(0, 5)}&ndash;{e.end_time.slice(0, 5)} &middot; {e.door_code} ({e.door_name}){e.course_code ? ` · ${e.course_code}` : ""}</li>
+              <li key={i}>{DAYS[e.day_of_week]} {fmt12(e.start_time)}&ndash;{fmt12(e.end_time)} &middot; {e.door_code} ({e.door_name}){e.course_code ? ` · ${e.course_code}` : ""}</li>
             ))}
           </ul>
           <input placeholder="Note (optional)" maxLength={300} value={notes[r.request_id] || ""}

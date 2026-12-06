@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import { useCampusTz } from "./campusTime";
-import { DAYS, zonedNow, toMinutes } from "./timetableModel";
+import { DAYS, fmt12, zonedNow, toMinutes } from "./timetableModel";
 
 // Stage B — "Access Decision UX" / "Authorization Source" (admin-only,
 // shown from RoomProfile for ANY door, critical or room). This deliberately
@@ -113,7 +113,7 @@ export default function AccessAuthorizationPanel({ doorId, door, onChecked }) {
       if (w.valid_from && new Date(`${w.valid_from}Z`) > now) return { label: "Upcoming", kind: "pending" };
       const z = zonedNow(campusTz);
       if (z.weekday === w.day_of_week && z.hm >= toMinutes(w.start_time) && z.hm < toMinutes(w.end_time)) return { label: "Active now", kind: "active" };
-      return { label: "Recurring", kind: "pending" };
+      return { label: "Weekly", kind: "pending" };
     }
     const start = new Date(`${w.start_at}Z`);
     const end = new Date(`${w.end_at}Z`);
@@ -176,7 +176,7 @@ export default function AccessAuthorizationPanel({ doorId, door, onChecked }) {
                       <div>
                         {userLabel(w.user_id)}
                         {w.recurring ? (
-                          <span className="muted"> &middot; {DAYS[w.day_of_week]} {w.start_time?.slice(0, 5)}–{w.end_time?.slice(0, 5)} ({campusTz}), weekly</span>
+                          <span className="muted"> &middot; every {DAYS[w.day_of_week]} {fmt12(w.start_time)}–{fmt12(w.end_time)} ({campusTz})</span>
                         ) : (
                           <span className="muted"> &middot; {new Date(`${w.start_at}Z`).toLocaleString()} – {new Date(`${w.end_at}Z`).toLocaleString()}</span>
                         )}

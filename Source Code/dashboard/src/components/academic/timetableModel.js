@@ -6,6 +6,14 @@ export function toMinutes(hhmm) {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
+// "16:00" / "16:00:00" -> "4:00 PM" (the admin and staff read clock times in 12-hour form).
+export function fmt12(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || "");
+  if (!m) return hhmm || "";
+  const h = Number(m[1]), mm = m[2];
+  return `${((h + 11) % 12) + 1}:${mm} ${h < 12 ? "AM" : "PM"}`;
+}
+
 export function fmt(min) {
   return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 }

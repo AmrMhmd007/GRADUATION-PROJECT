@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import FaceIdCard from "./FaceIdCard";
 import MyTimetable from "./MyTimetable";
+import { fmt12 } from "../academic/timetableModel";
 import { HealthPill, Sparkline, SourceBadge } from "./Badges";
 import { fmtTime, parseUtc } from "./util";
 
@@ -24,7 +25,7 @@ function ClassCard({ c }) {
         <h3>{c.course_code || "Class"}{c.course_name ? ` — ${c.course_name}` : ""}</h3>
         {c.in_progress && <span className="ph-pill" data-state="HEALTHY">CLASS IN PROGRESS</span>}
       </div>
-      <p className="ph-small">{c.room || "Room not linked"} · {c.start}–{c.end}</p>
+      <p className="ph-small">{c.room || "Room not linked"} · {fmt12(c.start)}–{fmt12(c.end)}</p>
       {c.in_progress && (
         <>
           {unavailable ? (

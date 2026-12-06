@@ -445,6 +445,13 @@ def request_access(door_id: int, db: Session = Depends(get_db),
     if not door:
         raise HTTPException(status_code=404, detail="Door not found")
 
+    # Already allowed by their timetable right now: no admin is needed, the door camera opens for their face.
+    if user.role in ("doctor", "instructor"):
+        from ..services import access_authorization_service as authz
+        ev = authz.evaluate_door_authorization(db, user, door)
+        if ev["authorized"] and not ev["has_permanent_access"]:
+            raise HTTPException(status_code=409, detail="You are allowed in right now: stand in front of the door camera "
+                                                        "and blink once, the door opens by itself.")
     # One pending request per person and door: pressing the button again must not pile up alerts.
     pending = (db.query(models.Alert)
                .filter(models.Alert.door_id == door_id, models.Alert.type == "access_requested",

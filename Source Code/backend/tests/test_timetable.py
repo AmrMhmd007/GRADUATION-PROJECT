@@ -125,3 +125,16 @@ def test_permanent_assignment_is_reported_and_always_opens(client, admin_token, 
 def test_system_settings_report_campus_timezone(client, admin_token):
     r = client.get("/api/system/settings", headers=_h(admin_token)).json()
     assert r["campus_timezone"] and "checkout_time" in r
+
+
+def test_request_button_tells_staff_to_use_the_camera_when_their_slot_is_active(client, admin_token, db_session, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "CAMPUS_TIMEZONE", "UTC")
+    a = _door(db_session, "T10"); u = _staff(db_session, "Doc Now")
+    now = datetime.datetime.utcnow()
+    db_session.add(models.AccessWindow(door_id=a.door_id, user_id=u.user_id, recurring=True, day_of_week=now.weekday(),
+                                       start_time=datetime.time(0, 0), end_time=datetime.time(23, 59, 59)))
+    db_session.commit()
+    tok = client.post("/api/auth/login", json={"email": u.email, "password": "pw123456"}).json()["access_token"]
+    r = client.post(f"/api/doors/{a.door_id}/request-access", headers=_h(tok))
+    assert r.status_code == 409 and "camera" in r.json()["detail"]

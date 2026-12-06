@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api/client";
 import {
-  DAYS, emptyRow, fmt, layoutDay, overlapWarnings, rowsFromServer, toPayload, validateRows,
+  DAYS, emptyRow, fmt, fmt12, layoutDay, overlapWarnings, rowsFromServer, toPayload, validateRows,
 } from "./timetableModel";
 
 const START = 7 * 60, END = 21 * 60, SPAN = END - START;
@@ -27,9 +27,9 @@ export function Timeline({ rows, doors }) {
                 const s = Math.max(it.s, START), e = Math.min(it.e, END);
                 if (e <= s) return null;
                 return (
-                  <div key={it.key} className="tt-block" title={`${code(it.door_id)} ${fmt(it.s)}-${fmt(it.e)}`}
+                  <div key={it.key} className="tt-block" title={`${code(it.door_id)} ${fmt12(fmt(it.s))}-${fmt12(fmt(it.e))}`}
                        style={{ left: `${((s - START) / SPAN) * 100}%`, width: `${((e - s) / SPAN) * 100}%`, top: 3 + it.lane * 26, background: color(it.door_id) }}>
-                    {code(it.door_id)} {fmt(it.s)}-{fmt(it.e)}
+                    {code(it.door_id)} {fmt12(fmt(it.s))}-{fmt12(fmt(it.e))}
                   </div>
                 );
               })}

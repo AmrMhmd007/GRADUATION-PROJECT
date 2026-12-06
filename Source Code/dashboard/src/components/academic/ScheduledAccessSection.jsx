@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
-import { zonedNow } from "./timetableModel";
+import { fmt12, zonedNow } from "./timetableModel";
 import { useCampusTz } from "./campusTime";
 
 const DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -47,7 +47,7 @@ function computeStatus(w) {
     const start = timeToMinutes(w.start_time?.slice(0, 5));
     const end = timeToMinutes(w.end_time?.slice(0, 5));
     if (weekday === w.day_of_week && hm >= start && hm < end) return { label: "Active now", kind: "active" };
-    return { label: "Recurring", kind: "recurring" };
+    return { label: "Weekly", kind: "recurring" };
   }
   const start = parseUtc(w.start_at);
   const end = parseUtc(w.end_at);
@@ -217,7 +217,7 @@ export default function ScheduledAccessSection({ staff }) {
                     <div>
                       <strong>{w.door_name || w.door_code}</strong>
                       {w.recurring ? (
-                        <span className="muted"> &middot; {DAY_LABELS[w.day_of_week]} {w.start_time?.slice(0, 5)}–{w.end_time?.slice(0, 5)} {campusTz}, recurring</span>
+                        <span className="muted"> &middot; every {DAY_LABELS[w.day_of_week]} {fmt12(w.start_time)}–{fmt12(w.end_time)} ({campusTz})</span>
                       ) : (
                         <span className="muted"> &middot; Temporary: {new Date(`${w.start_at}Z`).toLocaleString()} – {new Date(`${w.end_at}Z`).toLocaleString()}</span>
                       )}

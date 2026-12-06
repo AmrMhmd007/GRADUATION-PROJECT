@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
-BLINK_DROP = 0.80     # EAR below this fraction of the open-eye baseline counts as closed
-RECOVER = 0.88        # and must come back above this fraction
+BLINK_DROP = 0.85     # EAR below this fraction of the open-eye baseline counts as closed
+RECOVER = 0.85        # and must come back above this fraction
 MIN_FRAMES = 6
 MAX_CENTER_SHIFT = 0.35   # fraction of face width the face may move: guards against swapping faces mid-check
 
@@ -57,13 +57,23 @@ class BlinkLiveness:
     def __init__(self, core):
         self.core = core
         self.ears, self.centers, self.widths = [], [], []
+        self._rect, self._n = None, 0
+
+    DETECT_EVERY = 4     # face detection is the slow part: re-detect every 4th frame, reuse the box in between
+                         # (landmarks on a known box are fast), so a 150-300 ms blink is sampled several times
 
     def add(self, frame_rgb) -> None:
-        faces = self.core.detect_faces(frame_rgb)
-        if len(faces) != 1:
-            self.ears.append(None)
-            return
-        rect, _ = faces[0]
+        self._n += 1
+        if self._rect is not None and self._n % self.DETECT_EVERY != 1:
+            rect = self._rect
+        else:
+            faces = self.core.detect_faces(frame_rgb)
+            if len(faces) != 1:
+                self._rect = None
+                self.ears.append(None)
+                return
+            rect, _ = faces[0]
+            self._rect = rect
         shape = self.core._load()["shape68"](frame_rgb, rect)
         pts = np.array([(p.x, p.y) for p in shape.parts()], dtype=float)
         self.ears.append(ear_from_68(pts))
