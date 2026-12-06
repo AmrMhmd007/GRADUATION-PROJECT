@@ -55,8 +55,18 @@ def _rows(db: Session, user_id: int):
             .order_by(models.AccessWindow.day_of_week, models.AccessWindow.start_time).all())
 
 
-def _out(rows):
+def _permanent(db, user_id):
+    """Permanent door assignments override any timetable (the person can open that door at ANY time)."""
+    out = []
+    for a in db.query(models.DoorAssignment).filter(models.DoorAssignment.instructor_id == user_id).all():
+        out.append({"assignment_id": a.assignment_id, "door_id": a.door_id, "door_code": a.door.code if a.door else None,
+                    "door_name": a.door.name if a.door else None})
+    return out
+
+
+def _out(rows, permanent=()):
     return {
+        "permanent_access": list(permanent),
         "timezone": settings.CAMPUS_TIMEZONE,
         "entries": [{"access_window_id": w.access_window_id, "door_id": w.door_id, "door_code": w.door_code,
                      "door_name": w.door_name, "day_of_week": w.day_of_week,
@@ -70,7 +80,7 @@ def _out(rows):
 @router.get("/api/staff/{user_id}/timetable")
 def get_timetable(user_id: int, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
     _staff(db, user_id, admin)
-    return _out(_rows(db, user_id))
+    return _out(_rows(db, user_id), _permanent(db, user_id))
 
 
 @router.put("/api/staff/{user_id}/timetable")
@@ -101,4 +111,4 @@ def save_timetable(user_id: int, payload: TimetableIn, db: Session = Depends(get
     db.commit()
     audit_service.log(db, admin, "timetable_update", "access_window", resource_id=user_id, resource_label=staff.email,
                       description=f"Timetable for {staff.email} replaced: {len(payload.entries)} rows ({settings.CAMPUS_TIMEZONE})")
-    return _out(_rows(db, user_id))
+    return _out(_rows(db, user_id), _permanent(db, user_id))

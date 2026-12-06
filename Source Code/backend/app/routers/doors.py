@@ -445,6 +445,13 @@ def request_access(door_id: int, db: Session = Depends(get_db),
     if not door:
         raise HTTPException(status_code=404, detail="Door not found")
 
+    # One pending request per person and door: pressing the button again must not pile up alerts.
+    pending = (db.query(models.Alert)
+               .filter(models.Alert.door_id == door_id, models.Alert.type == "access_requested",
+                       models.Alert.requested_by == user.user_id, models.Alert.resolved.is_(False))
+               .order_by(models.Alert.alert_id.desc()).first())
+    if pending is not None:
+        return pending
     alert = models.Alert(door_id=door_id, type="access_requested", requested_by=user.user_id)
     db.add(alert)
     db.commit()

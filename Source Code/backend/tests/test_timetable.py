@@ -111,3 +111,12 @@ def test_staff_sees_timetable_rooms_and_todays_classes(client, admin_token, db_s
     assert client.get(f"/api/doors/{a.door_id}", headers=_h(tok)).status_code == 200
     classes = client.get("/api/occupancy/my-classes", headers=_h(tok)).json()
     assert [c["door_code"] for c in classes] == ["T7"]
+
+
+def test_permanent_assignment_is_reported_and_always_opens(client, admin_token, db_session):
+    a = _door(db_session, "T9"); u = _staff(db_session, "Doc Perm")
+    db_session.add(models.DoorAssignment(door_id=a.door_id, instructor_id=u.user_id)); db_session.commit()
+    r = client.put(f"/api/staff/{u.user_id}/timetable", headers=_h(admin_token), json={"entries": [_row(a, 3, "10:00", "11:00")]})
+    assert [p["door_code"] for p in r.json()["permanent_access"]] == ["T9"]
+    off_hours = datetime.datetime(2026, 12, 6, 3, 0)   # a Sunday 03:00: outside the slot
+    assert aas.evaluate_door_authorization(db_session, u, a, now=off_hours)["authorized"] is True

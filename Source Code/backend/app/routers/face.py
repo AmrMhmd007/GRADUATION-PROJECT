@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from .. import models, security
 from ..config import settings
 from ..database import get_db
-from ..services import audit_service, face_embedding, face_profiles, face_service, hardware_health_service
+from ..services import audit_service, face_embedding, face_profiles, face_service, door_heartbeat, hardware_health_service
 
 router = APIRouter(prefix="/api/face", tags=["face-id"])
 
@@ -225,7 +225,10 @@ def node_verify(payload: NodeVerifyIn, db: Session = Depends(get_db)):
     door = db.query(models.Door).filter(models.Door.code == payload.door_code).first()
     if door is None:
         raise HTTPException(status_code=404, detail="Unknown door")
+    door_heartbeat.touch(db, door)
     result = process_verification(db, door, payload.model_dump())
+    if result.get("decision") == "GRANT" and result.get("user_id"):
+        door_heartbeat.resolve_access_requests(db, door.door_id, result["user_id"])
     return result
 
 

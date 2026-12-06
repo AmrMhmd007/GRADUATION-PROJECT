@@ -77,3 +77,28 @@ def test_kill_switch(client, admin_token, db_session, monkeypatch):
     assert client.post(f"/api/monitor/doors/{d.door_id}/watch", headers=_h(admin_token)).status_code == 403
     assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json() == {"stream": False}
     assert client.post("/api/face/node/monitor/frame?door_code=MON1", headers=nk, content=JPEG).status_code == 400
+
+
+def test_node_heartbeat_marks_door_online_and_clears_offline_alert(client, db_session, monkeypatch):
+    d = _setup(db_session); nk = _node(monkeypatch)
+    d.online = False
+    db_session.add(models.Alert(door_id=d.door_id, type="offline", severity="WARNING")); db_session.commit()
+    client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"})
+    db_session.expire_all()
+    assert db_session.get(models.Door, d.door_id).online is True
+    assert db_session.query(models.Alert).filter_by(type="offline", resolved=False).count() == 0
+
+
+def test_request_access_not_duplicated_and_resolved_on_grant(client, db_session):
+    from app import security
+    d = _setup(db_session)
+    u = models.User(name="Req Doc", email="req.doc@example.edu", role="doctor", password_hash=security.hash_password("pw123456"))
+    db_session.add(u); db_session.commit()
+    tok = client.post("/api/auth/login", json={"email": u.email, "password": "pw123456"}).json()["access_token"]
+    a1 = client.post(f"/api/doors/{d.door_id}/request-access", headers=_h(tok)).json()
+    a2 = client.post(f"/api/doors/{d.door_id}/request-access", headers=_h(tok)).json()
+    assert a1["alert_id"] == a2["alert_id"]
+    from app.services import door_heartbeat
+    door_heartbeat.resolve_access_requests(db_session, d.door_id, u.user_id)
+    db_session.expire_all()
+    assert db_session.query(models.Alert).filter_by(type="access_requested", resolved=False).count() == 0

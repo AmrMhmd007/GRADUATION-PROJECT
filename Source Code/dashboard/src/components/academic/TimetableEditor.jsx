@@ -52,6 +52,7 @@ export default function TimetableEditor({ staff }) {
   const [err, setErr] = useState(null);
   const [ok, setOk] = useState(null);
   const [dirty, setDirty] = useState(false);
+  const [permanent, setPermanent] = useState([]);
   const [allCourses, setAllCourses] = useState([]);
   const assignedIds = useMemo(() => new Set((staff.assigned_courses || []).map((c) => String(c.course_id))), [staff]);
   const assigned = allCourses.filter((c) => assignedIds.has(String(c.course_id)));
@@ -71,6 +72,7 @@ export default function TimetableEditor({ staff }) {
         setAllCourses(Array.isArray(cs) ? cs : cs.items || []);
         setRows(rowsFromServer(t.entries));
         setTz(t.timezone);
+        setPermanent(t.permanent_access || []);
         setValidFrom(t.valid_from ? t.valid_from.slice(0, 10) : "");
         setValidUntil(t.valid_until ? t.valid_until.slice(0, 10) : "");
       } catch (e) {
@@ -98,6 +100,14 @@ export default function TimetableEditor({ staff }) {
   const duplicate = (r) => { setRows((rs) => [...rs, emptyRow({ ...r, key: undefined, day_of_week: (Number(r.day_of_week) + 1) % 7 })]); setDirty(true); setOk(null); };
   const remove = (key) => { setRows((rs) => rs.filter((r) => r.key !== key)); setDirty(true); setOk(null); };
 
+  async function removePermanent(a) {
+    if (!window.confirm(`Remove permanent access to ${a.door_code}? ${staff.name} will then be able to open it only during the timetable.`)) return;
+    try {
+      await api.removeDoorAssignment(staff.user_id, a.assignment_id);
+      setPermanent((p) => p.filter((x) => x.assignment_id !== a.assignment_id));
+    } catch (e) { setErr(e.message || "Could not remove the permanent access"); }
+  }
+
   async function save() {
     if (errors.length) return;
     setBusy(true); setErr(null); setOk(null);
@@ -108,6 +118,7 @@ export default function TimetableEditor({ staff }) {
       const body = toPayload(rows, validFrom ? `${validFrom}T00:00:00` : null, validUntil ? `${validUntil}T23:59:59` : null);
       const t = await api.saveTimetable(staff.user_id, body);
       setRows(rowsFromServer(t.entries));
+      setPermanent(t.permanent_access || []);
       setDirty(false);
       setOk(`Saved ${t.entries.length} slot(s). The doctor can now open these rooms only during these times (${t.timezone}).`);
     } catch (e) {
@@ -125,6 +136,17 @@ export default function TimetableEditor({ staff }) {
       {err && <div className="form-error">{err}</div>}
       {!loading && (
         <>
+          {permanent.length > 0 && (
+            <div className="tt-warn" role="alert">
+              <strong>Permanent access overrides the timetable.</strong> {staff.name} can open these doors at ANY time:
+              {permanent.map((a) => (
+                <span key={a.assignment_id} className="tt-perm">
+                  {a.door_code}
+                  <button type="button" className="btn btn-ghost" onClick={() => removePermanent(a)}>Make timetable-only</button>
+                </span>
+              ))}
+            </div>
+          )}
           <Timeline rows={rows} doors={doors} />
           <div className="tt-rows">
             {rows.length === 0 && <p className="muted">No slots yet. Click &ldquo;Add slot&rdquo;.</p>}

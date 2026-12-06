@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .. import models, security
 from ..config import settings
 from ..database import get_db
-from ..services import audit_service, door_monitor_service as mon
+from ..services import audit_service, door_heartbeat, door_monitor_service as mon
 from .face import require_node_key
 
 router = APIRouter(tags=["door-monitor"])
@@ -34,8 +34,11 @@ def _door(db: Session, door_id: int) -> models.Door:
 
 # ---------------------------------------------------------------- node side (X-Node-Key)
 @router.post("/api/face/node/monitor", dependencies=[Depends(require_node_key)])
-def node_monitor(payload: NodeMonitorIn):
+def node_monitor(payload: NodeMonitorIn, db: Session = Depends(get_db)):
     """Node heartbeat + events. The reply tells the node whether to send camera frames right now."""
+    door = db.query(models.Door).filter(models.Door.code == payload.door_code).first()
+    if door is not None:
+        door_heartbeat.touch(db, door)          # a talking node means an online door
     if not settings.DOOR_LIVE_VIEW_ENABLED:
         return {"stream": False}
     for e in payload.events:
