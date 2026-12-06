@@ -180,11 +180,9 @@ async def import_doors(file: UploadFile = File(...), db: Session = Depends(get_d
 
 @router.delete("/{door_id}", status_code=204)
 def delete_door(door_id: int, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
-    """Removes a door entirely. Drops door_assignments and alerts tied to it
-    (meaningless once the door is gone), but leaves access_events alone —
-    that's the audit trail and should survive even if the door itself is
-    later removed, same spirit as unlinking (not deleting) credentials when
-    a user is removed.
+    """Removes a door entirely. Drops everything tied to it (assignments, alerts,
+    schedules, access windows, access events, power readings); zones/devices
+    are unlinked, not deleted. The deletion is written to the audit log.
     """
     door = db.query(models.Door).filter(models.Door.door_id == door_id).first()
     if not door:
@@ -194,6 +192,14 @@ def delete_door(door_id: int, db: Session = Depends(get_db), admin=Depends(secur
     db.query(models.DoorAssignment).filter(models.DoorAssignment.door_id == door_id).delete()
     db.query(models.Alert).filter(models.Alert.door_id == door_id).delete()
     db.query(models.Schedule).filter(models.Schedule.door_id == door_id).delete()
+    # These tables have a NOT NULL door_id, so the door cannot be removed while they point at it
+    # (the delete used to fail with an IntegrityError once a door had any history). The deletion
+    # itself is recorded in the audit log below.
+    for model in (models.AccessWindow, models.AccessEvent, models.EmergencyOverride, models.PowerReading):
+        db.query(model).filter(model.door_id == door_id).delete(synchronize_session=False)
+    db.query(models.Zone).filter(models.Zone.door_id == door_id).update({"door_id": None}, synchronize_session=False)
+    db.query(models.Device).filter(models.Device.door_ref_id == door_id).update({"door_ref_id": None}, synchronize_session=False)
+    db.expire(door)
     db.delete(door)
     db.commit()
     audit_service.log(db, actor=admin, action="delete", resource_type="door", resource_id=door_id,

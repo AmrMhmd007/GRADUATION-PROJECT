@@ -47,7 +47,7 @@ install -d -m 700 -o aiu -g aiu "$STATE"
 
 echo "-- copying program files"
 cp "$SRC"/*.py "$SRC"/requirements.txt "$APP"/
-chown -R root:root "$APP"; chmod -R go-w "$APP"
+chown -R root:root "$APP"; chmod -R go-w,a+rX "$APP"   # readable by the service user whatever the copied files' modes were
 
 echo "-- installing Python packages (first time takes a few minutes)"
 [ -d "$APP/venv" ] || python3 -m venv --system-site-packages "$APP/venv"
