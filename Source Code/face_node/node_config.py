@@ -35,7 +35,7 @@ class NodeConfig:
     min_quality: float = 0.5
     liveness_window_seconds: float = 4.0
     template_cache: str = "/var/lib/aiu-face-node/templates.enc"
-    sync_seconds: float = 60.0
+    sync_seconds: float = 15.0
     profile_dir: str = "/var/lib/aiu-face-node/profiles"
 
     def __repr__(self):  # never print the key
@@ -90,6 +90,6 @@ def load_config(env=None) -> NodeConfig:
         lock_active_high=_bool(env.get("AIU_LOCK_ACTIVE_HIGH"), True), unlock_seconds=unlock,
         request_timeout=float(env.get("AIU_REQUEST_TIMEOUT", "5")), cooldown_seconds=float(env.get("AIU_COOLDOWN_SECONDS", "3")),
         require_https=require_https, min_quality=float(env.get("AIU_MIN_QUALITY", "0.5")),
-        template_cache=env.get("AIU_TEMPLATE_CACHE", "/var/lib/aiu-face-node/templates.enc"), sync_seconds=float(env.get("AIU_SYNC_SECONDS", "60")),
+        template_cache=env.get("AIU_TEMPLATE_CACHE", "/var/lib/aiu-face-node/templates.enc"), sync_seconds=float(env.get("AIU_SYNC_SECONDS", "15")),
         profile_dir=env.get("AIU_PROFILE_DIR", "/var/lib/aiu-face-node/profiles"),
     )

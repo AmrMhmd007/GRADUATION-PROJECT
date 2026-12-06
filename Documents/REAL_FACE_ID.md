@@ -57,7 +57,16 @@ cd "Source Code/dashboard" && VITE_API_BASE_URL=https://172.20.10.4:8000 VITE_DE
 ```
 Open `https://172.20.10.4:5173` on the phone. The Pi must also trust that CA when the backend is https: copy `rootCA.pem` to the Pi and set `REQUESTS_CA_BUNDLE=/etc/aiu-face-node/rootCA.pem`.
 
-## Run the Pi node (Raspberry Pi OS 64-bit, Python 3.11)
+## Install the Pi node: one step
+```
+# on the Mac (Pi reachable at 172.20.10.2, SSH enabled):
+scp -r "Source Code/face_node" pi@172.20.10.2:~/
+# on the Pi:
+cd ~/face_node && sudo ./install.sh
+```
+It asks for the backend address, door code, camera (Pi Camera = `picamera2`), lock mode (`dryrun` is the safe default) and the node key (hidden input), installs everything, checks the backend and key, and starts the service. The Pi then pulls the profile list every 15 s: a folder `TA-00007/` appears for each new Doctor/TA account, and `photo.enc` + the face template appear after Face ID setup (check with `sudo ls -R /var/lib/aiu-face-node/profiles`, log with `sudo journalctl -u aiu-face-node -f`).
+
+## Run the Pi node manually (alternative)
 ```
 sudo mkdir -p /opt/aiu-face-node /etc/aiu-face-node && sudo useradd -r -m aiu 2>/dev/null; sudo usermod -aG video,gpio aiu
 # copy Source Code/face_node/* to /opt/aiu-face-node (scp)
