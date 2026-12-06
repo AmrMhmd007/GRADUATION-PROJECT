@@ -4,16 +4,19 @@ the existing WHO (User, scoped by College/Department via AdminScope) and
 WHERE (Door / OperationalScope) authorization. See AccessWindow's docstring
 in app/models.py for the full design rationale (why this is separate from
 DoorAssignment and the legacy door-wide Schedule, and why everything here is
-UTC).
+UTC for one-off windows and valid_from/valid_until; recurring weekly windows are
+written in CAMPUS_TIMEZONE wall-clock time, DST included).
 
 Pure, dependency-light functions — no FastAPI/HTTP concerns — so they're
 directly unit-testable with an injected `now`, the same style already used
 by energy_timeseries_service.py.
 """
 import datetime
+import functools
 import json
 
 from .. import models
+from ..config import settings
 
 
 def validate_window_shape(payload_dict: dict) -> None:
@@ -42,6 +45,20 @@ def validate_window_shape(payload_dict: dict) -> None:
             raise ValueError("end_at must be after start_at")
 
 
+@functools.lru_cache(maxsize=4)
+def _tz(name: str):
+    from zoneinfo import ZoneInfo
+    try:
+        return ZoneInfo(name)
+    except Exception as exc:  # unknown zone / missing tz database: fail loudly, never guess
+        raise RuntimeError(f"CAMPUS_TIMEZONE '{name}' is not a valid time zone (install the 'tzdata' package?)") from exc
+
+
+def campus_local(now_utc: datetime.datetime) -> datetime.datetime:
+    """Naive UTC instant -> naive wall-clock time in CAMPUS_TIMEZONE (handles daylight saving)."""
+    return now_utc.replace(tzinfo=datetime.timezone.utc).astimezone(_tz(settings.CAMPUS_TIMEZONE)).replace(tzinfo=None)
+
+
 def is_window_active(window: "models.AccessWindow", now: datetime.datetime | None = None) -> tuple[bool, str]:
     """Returns (active, human-readable reason) for a single window at `now`
     (UTC, defaults to datetime.utcnow()). Never mutates the row — an expired
@@ -55,12 +72,13 @@ def is_window_active(window: "models.AccessWindow", now: datetime.datetime | Non
             return False, f"Recurring window not active yet (starts {window.valid_from.isoformat()}Z)"
         if window.valid_until and now > window.valid_until:
             return False, f"Recurring window has ended (was valid until {window.valid_until.isoformat()}Z)"
-        if now.weekday() != window.day_of_week:
-            return False, f"Not the scheduled day (this window is for weekday {window.day_of_week}, today is {now.weekday()})"
-        t = now.time()
+        local = campus_local(now)       # recurring windows are written in campus (wall-clock) time
+        if local.weekday() != window.day_of_week:
+            return False, f"Not the scheduled day (this window is for weekday {window.day_of_week}, today is {local.weekday()})"
+        t = local.time()
         if not (window.start_time <= t < window.end_time):
-            return False, f"Outside the scheduled daily window ({window.start_time}–{window.end_time} UTC)"
-        return True, f"Within recurring scheduled window ({window.start_time}–{window.end_time} UTC on weekday {window.day_of_week})"
+            return False, f"Outside the scheduled daily window ({window.start_time}–{window.end_time} campus time)"
+        return True, f"Within recurring scheduled window ({window.start_time}–{window.end_time} campus time on weekday {window.day_of_week})"
 
     # One-off / temporary window
     if now < window.start_at:

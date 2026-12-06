@@ -11,7 +11,7 @@ from .config import allowed_origins_list, insecure_configuration_warnings
 from .database import Base, engine
 from .routers import (
     auth, users, credentials, doors, schedules, alerts, faculties, buildings, password_resets,
-    energy, zones, academic, access_windows, anomalies, emergency_overrides, command_center,
+    energy, zones, academic, access_windows, timetable, anomalies, emergency_overrides, command_center,
     audit_logs, investigations, search, face, occupancy, device_faults, rooms_intel, hvac, device_identities, occupancy_intel, energy_intel,
 )
 from .services import (
@@ -91,6 +91,7 @@ app.include_router(energy.router)
 app.include_router(zones.router)
 app.include_router(academic.router)
 app.include_router(access_windows.router)
+app.include_router(timetable.router)
 app.include_router(anomalies.router)
 app.include_router(emergency_overrides.router)
 app.include_router(command_center.router)

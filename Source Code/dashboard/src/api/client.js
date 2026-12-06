@@ -352,6 +352,8 @@ export const api = {
   createAccessWindow: (window) => request("/api/access-windows", { method: "POST", body: window }),
   updateAccessWindow: (id, fields) => request(`/api/access-windows/${id}`, { method: "PUT", body: fields }),
   deleteAccessWindow: (id) => request(`/api/access-windows/${id}`, { method: "DELETE" }),
+  getTimetable: (staffId) => request(`/api/staff/${staffId}/timetable`),
+  saveTimetable: (staffId, body) => request(`/api/staff/${staffId}/timetable`, { method: "PUT", body }),
   checkDoorAuthorization: (doorId, userId) =>
     request(`/api/doors/${doorId}/authorization${userId ? `?user_id=${userId}` : ""}`),
 

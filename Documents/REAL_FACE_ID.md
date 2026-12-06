@@ -89,3 +89,11 @@ sudo cp aiu-face-node.service /etc/systemd/system/ && sudo systemctl enable --no
 
 ## Known limits
 Enrollment liveness not verified; blink liveness is weak; thresholds uncalibrated; dlib accuracy below ArcFace-class models (more false rejects on masks, glasses, side lighting); shared single node key (SEC-05); HTTP on a LAN exposes the key and embeddings to sniffing (use https); rate limit and capture-session state are per-process; hardware (Pi camera, relay, phone camera, mkcert phone trust) is **not verified by automated tests**.
+
+## Weekly timetable -> door access (admin)
+
+Admin dashboard -> Academic -> Doctor/TA profile -> **Weekly Timetable -> Door Access**: add every slot (day, room/door, from-to, optional course) and press *Save timetable*. One save replaces the whole timetable atomically and creates one recurring `AccessWindow` per slot (tagged `reason="Timetable"`), so the doctor can open each room only during its time. A weekly timeline shows all slots; overlaps are flagged. Manual/temporary windows are never touched. No permanent door assignment is created.
+
+- API: `GET/PUT /api/staff/{user_id}/timetable` (admin + college scope, staff only, audited as `timetable_update`, max 80 rows, all rows validated before anything is written).
+- **Time zone:** weekly (recurring) windows are interpreted in `CAMPUS_TIMEZONE` (default `Africa/Cairo`, DST-aware; `tzdata` in requirements). One-off windows and `valid_from/valid_until` stay UTC instants. NOTE: recurring windows created before this change were read as UTC; review them (Cairo is UTC+2/+3).
+- The door authorization check is unchanged (the backend stays the authority at the door).

@@ -80,6 +80,10 @@ class Settings:
     # set it to the real dashboard URL(s) for any shared or deployed instance.
     ALLOWED_ORIGINS: str = os.getenv("ALLOWED_ORIGINS", "*")
 
+    # Time zone that recurring weekly access windows / timetables are written in (the campus wall clock,
+    # including daylight saving). One-off windows and valid_from/valid_until stay absolute UTC instants.
+    CAMPUS_TIMEZONE: str = os.getenv("CAMPUS_TIMEZONE", "Africa/Cairo")
+
     DISABLE_MQTT: bool = os.getenv("DISABLE_MQTT", "false").lower() == "true"
 
     # Phase 1B - per-device MQTT message authentication (HMAC-SHA256).

@@ -23,6 +23,7 @@ _EXTERNAL_DB_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 _TEST_DB_URL = _EXTERNAL_DB_URL or f"sqlite:///./{_DB_FILE}"
 os.environ["DATABASE_URL"] = _TEST_DB_URL
 os.environ["DISABLE_MQTT"] = "true"
+os.environ["CAMPUS_TIMEZONE"] = "UTC"   # existing tests express recurring windows in UTC; timezone behaviour has its own tests
 os.environ["JWT_SECRET"] = "test-secret"
 
 from app.main import app  # noqa: E402

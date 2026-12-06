@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
+import { zonedNow } from "./timetableModel";
 
 const DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -13,9 +14,11 @@ function parseUtc(iso) {
   return new Date(iso.endsWith("Z") ? iso : `${iso}Z`);
 }
 
+// Recurring (weekly) windows are evaluated in the campus time zone by the backend (CAMPUS_TIMEZONE).
+let campusTz = "Africa/Cairo";
 function nowUtcParts() {
   const now = new Date();
-  return { weekday: (now.getUTCDay() + 6) % 7, hm: now.getUTCHours() * 60 + now.getUTCMinutes(), date: now };
+  return { ...zonedNow(campusTz, now), date: now };
 }
 
 // Formats a Date as the local "YYYY-MM-DDTHH:mm" string <input type=
@@ -74,6 +77,7 @@ export default function ScheduledAccessSection({ staff }) {
     setLoading(true);
     setErr(null);
     try {
+      api.getTimetable(staff.user_id).then((t) => { if (t?.timezone) campusTz = t.timezone; }).catch(() => {});
       const [windowList, doorList] = await Promise.all([
         api.listAccessWindows({ userId: staff.user_id }),
         api.listDoors(),
@@ -211,7 +215,7 @@ export default function ScheduledAccessSection({ staff }) {
                     <div>
                       <strong>{w.door_name || w.door_code}</strong>
                       {w.recurring ? (
-                        <span className="muted"> &middot; {DAY_LABELS[w.day_of_week]} {w.start_time?.slice(0, 5)}–{w.end_time?.slice(0, 5)} UTC, recurring</span>
+                        <span className="muted"> &middot; {DAY_LABELS[w.day_of_week]} {w.start_time?.slice(0, 5)}–{w.end_time?.slice(0, 5)} {campusTz}, recurring</span>
                       ) : (
                         <span className="muted"> &middot; Temporary: {new Date(`${w.start_at}Z`).toLocaleString()} – {new Date(`${w.end_at}Z`).toLocaleString()}</span>
                       )}
