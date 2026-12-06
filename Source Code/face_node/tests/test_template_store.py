@@ -24,7 +24,7 @@ def near(vec, cos, seed=99):
     return (cos * v + np.sqrt(1 - cos ** 2) * o).tolist()
 
 
-def snap(people, etag="e1", thr=0.94, margin=0.02):
+def snap(people, etag="e1", thr=0.92, margin=0.02):
     return {"etag": etag, "model_version": MV, "match_threshold": thr, "ambiguity_margin": margin,
             "templates": [{"face_id": i + 1, "user_id": uid, "name": name, "embedding": emb} for i, (uid, name, emb) in enumerate(people)]}
 

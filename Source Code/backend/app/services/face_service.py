@@ -249,14 +249,16 @@ def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_
 
     if quality is None or quality < settings.FACE_DOOR_MIN_QUALITY:
         return deny("Capture quality too low")
-    if settings.FACE_REQUIRE_LIVENESS and liveness_passed is not True:
-        return deny("Liveness check failed or not performed")
     try:
         probe = validate_embedding(embedding)
     except ValueError as exc:
         return deny(f"Invalid face data: {exc}")
 
+    # Identify first, so a failed liveness check is still logged against the person it looked like (never granted).
     user, score, why = identify(db, probe, model_version)
+    if settings.FACE_REQUIRE_LIVENESS and liveness_passed is not True:
+        return deny("Liveness check failed or not performed", user=user,
+                    extra={"match_score": round(score, 4)} if user is not None else None)
     if user is None:
         out = deny(why, extra={"match_score": round(score, 4)})
         if "ambiguous" not in (why or "").lower():           # a face nobody matches -> request for the admin

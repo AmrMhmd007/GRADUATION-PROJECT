@@ -330,12 +330,12 @@ def test_unknown_identity_denied(client, db_session, enrolled):
 
 
 def test_different_real_person_embedding_denied_below_threshold(client, db_session, enrolled):
-    """A vector with cosine 0.90 to the template (typical impostor level for dlib) must not match at 0.94."""
+    """A vector with cosine 0.90 to the template (typical impostor level for dlib) must not match at 0.92."""
     u, door = enrolled
     tpl = np.array(json.loads(crypto.decrypt_blob(faces(db_session)[0].template_enc)))
     rng = np.random.default_rng(3)
     ortho = rng.normal(size=128); ortho -= ortho.dot(tpl) * tpl; ortho /= np.linalg.norm(ortho)
-    for cos, expect in ((0.90, "DENY"), (0.93, "DENY"), (0.97, "GRANT")):
+    for cos, expect in ((0.88, "DENY"), (0.90, "DENY"), (0.935, "GRANT"), (0.97, "GRANT")):
         probe = (cos * tpl + np.sqrt(1 - cos ** 2) * ortho).tolist()
         assert verify(client, door, probe).json()["decision"] == expect, cos
 

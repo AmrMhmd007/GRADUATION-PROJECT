@@ -59,13 +59,13 @@ class Settings:
     # governing SIMULATED/legacy templates). dlib's 128-d vectors are not
     # centred, so impostor cosine similarity is already ~0.85-0.90; the
     # published dlib same-person cut-off (euclidean 0.6 on raw vectors) is
-    # about cosine 0.91. 0.94 (about euclidean 0.5) deliberately favours false
-    # rejects over false accepts. CALIBRATE on real campus captures
+    # about cosine 0.91. 0.92 (about euclidean 0.55 raw) sits just above that cut-off
+    # (it was 0.94, which rejected the same person under different lighting); impostors are ~0.85-0.90. CALIBRATE on real campus captures
     # (scripts/face_calibrate.py) before relying on it.
     # True keeps the pre-existing behaviour (SIMULATED templates, used by demos/tests, can
     # match at a door). Set to false in any real deployment.
     FACE_ALLOW_SIMULATED_AT_DOOR: bool = os.getenv("FACE_ALLOW_SIMULATED_AT_DOOR", "true").lower() == "true"
-    FACE_DLIB_MATCH_THRESHOLD: float = float(os.getenv("FACE_DLIB_MATCH_THRESHOLD", "0.94"))
+    FACE_DLIB_MATCH_THRESHOLD: float = float(os.getenv("FACE_DLIB_MATCH_THRESHOLD", "0.92"))
     FACE_DLIB_AMBIGUITY_MARGIN: float = float(os.getenv("FACE_DLIB_AMBIGUITY_MARGIN", "0.02"))
 
     # Device monitoring thresholds (seconds / watts).
