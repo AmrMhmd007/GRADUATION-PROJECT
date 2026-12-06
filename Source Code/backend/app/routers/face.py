@@ -4,6 +4,7 @@ Templates are never serialized: every response here carries metadata only.
 Door-node endpoints are authenticated by the shared X-Node-Key and are
 DISABLED (403) when FACE_NODE_API_KEY is unset - never open by default.
 """
+import datetime
 import hmac
 from typing import List, Optional
 
@@ -250,6 +251,37 @@ def process_verification(db, door, data: dict) -> dict:
 def _zone_id_for_door(db, door):
     z = db.query(models.Zone).filter(models.Zone.door_id == door.door_id).first()
     return z.zone_id if z else None
+
+
+ARM_LEAD = datetime.timedelta(minutes=2)     # the node wakes up this long before a slot starts
+ARM_GRACE = datetime.timedelta(minutes=2)    # ...and stays up this long after it ends
+
+
+@router.get("/node/schedule", dependencies=[Depends(require_node_key)])
+def node_schedule(door_code: str, db: Session = Depends(get_db)):
+    """Tells the node whether its camera should be watching the door right now (saves the camera/CPU when nobody
+    can be let in anyway). `armed` is true when a permanent assignment exists for the door, a timetable/temporary
+    window is active (or about to start / just ended), or an emergency override is active. This is only a hint
+    for the node: every access decision is still made by /node/verify."""
+    door = db.query(models.Door).filter(models.Door.code == door_code).first()
+    if door is None:
+        raise HTTPException(status_code=404, detail="Unknown door")
+    now = datetime.datetime.utcnow()
+    permanent = db.query(models.DoorAssignment).filter(models.DoorAssignment.door_id == door.door_id).first() is not None
+    from ..services import access_authorization_service as authz
+    reason, armed = "no timetable slot is active", False
+    if permanent:
+        armed, reason = True, "a permanent door assignment exists"
+    else:
+        for w in db.query(models.AccessWindow).filter(models.AccessWindow.door_id == door.door_id).all():
+            for t, why in ((now, "a slot is active"), (now + ARM_LEAD, "a slot starts within 2 minutes"),
+                           (now - ARM_GRACE, "a slot ended less than 2 minutes ago")):
+                if authz.is_window_active(w, t)[0]:
+                    armed, reason = True, why
+                    break
+            if armed:
+                break
+    return {"door_code": door.code, "armed": armed, "reason": reason, "server_time": now.isoformat() + "Z"}
 
 
 @router.get("/node/templates", dependencies=[Depends(require_node_key)])

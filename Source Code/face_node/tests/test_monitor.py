@@ -61,3 +61,30 @@ def test_encode_downsizes():
     j = encode_jpeg(np.zeros((1080, 1920, 3), dtype=np.uint8))
     from PIL import Image; import io
     assert Image.open(io.BytesIO(j)).width == 640
+
+
+def test_node_idles_when_not_armed_and_arms_on_backend_say_so():
+    import threading
+    from face_door_node import FaceDoorNode
+
+    class FakeCam(Cam):
+        reads = 0
+        def read(self): FakeCam.reads += 1; return super().read()
+
+    class FakeClient(Client):
+        def __init__(self): super().__init__(); self.armed = False
+        def schedule(self): return (self.armed, "test")
+        def report_node_fault(self, s): pass
+
+    cl = FakeClient()
+    node = FaceDoorNode(load_config(ENV), FakeCam(), None, cl)
+    called = []
+    node.face_present = lambda: called.append(1) or False
+    stop = threading.Event()
+    node.refresh_schedule(); assert node.armed is False
+    t = threading.Thread(target=node.run, args=(stop,)); t.start()
+    stop.wait(1.5); assert called == []              # idle: no face detection at all
+    cl.armed = True; node.refresh_schedule(); stop.wait(0.8)
+    stop.set(); t.join(3)
+    assert called                                     # armed: detection runs
+    node.refresh_schedule()

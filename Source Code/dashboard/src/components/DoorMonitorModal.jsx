@@ -5,6 +5,7 @@ import { Button, Modal } from "../ui";
 const KIND_LABEL = {
   face_detected: "Face detected", attempt: "Attempt", granted: "Access granted", denied: "Denied",
   camera_error: "Camera error", node_started: "Door node started",
+  armed: "Camera armed (timetable slot)", idle: "Camera idle (no active slot)",
 };
 
 // Live view of one door's face node. The camera is requested only while this dialog is open and the

@@ -1663,3 +1663,21 @@ class DeviceMessageNonce(Base):
     seen_at = Column(DateTime, default=datetime.datetime.utcnow, index=True, nullable=False)
 
     __table_args__ = (UniqueConstraint("identity_id", "nonce", name="uq_device_nonce"),)
+
+
+class TimetableRequest(Base):
+    """A Doctor/TA proposes their own weekly timetable (days, rooms, times); it only takes effect, as recurring
+    AccessWindows, when an admin approves it. One pending request per person (a new one replaces it)."""
+    __tablename__ = "timetable_requests"
+
+    request_id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.user_id"), nullable=False, index=True)
+    status = Column(String(12), nullable=False, default="pending")   # pending | approved | rejected | cancelled
+    entries_json = Column(Text, nullable=False)                       # [{door_id, day_of_week, start_time, end_time, course_id}]
+    note = Column(String(300), nullable=True)                         # message from the requester
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    decided_at = Column(DateTime, nullable=True)
+    decided_by_id = Column(Integer, ForeignKey("users.user_id"), nullable=True)
+    decision_note = Column(String(300), nullable=True)
+
+    user = relationship("User", foreign_keys=[user_id])

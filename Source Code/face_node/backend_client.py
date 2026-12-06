@@ -112,3 +112,11 @@ class BackendClient:
             return r.status_code == 200
         except requests.exceptions.RequestException:
             return False
+
+    def schedule(self):
+        """(armed, reason) from the backend, or None when it cannot be reached (the node then keeps its last state)."""
+        try:
+            d = self._get("/api/face/node/schedule", {"door_code": self.cfg.door_code})
+        except BackendError:
+            return None
+        return bool(d.get("armed")), str(d.get("reason", ""))[:120]

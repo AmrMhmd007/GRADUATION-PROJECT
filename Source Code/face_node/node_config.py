@@ -32,8 +32,8 @@ class NodeConfig:
     request_timeout: float = 5.0
     cooldown_seconds: float = 3.0
     require_https: bool = False
-    min_quality: float = 0.5
-    liveness_window_seconds: float = 4.0
+    min_quality: float = 0.4
+    liveness_window_seconds: float = 5.0
     template_cache: str = "/var/lib/aiu-face-node/templates.enc"
     sync_seconds: float = 15.0
     profile_dir: str = "/var/lib/aiu-face-node/profiles"
@@ -90,7 +90,7 @@ def load_config(env=None) -> NodeConfig:
         liveness_mode=live, lock_driver=lock, lock_gpio_pin=int(env.get("AIU_LOCK_GPIO_PIN", "17")),
         lock_active_high=_bool(env.get("AIU_LOCK_ACTIVE_HIGH"), True), unlock_seconds=unlock,
         request_timeout=float(env.get("AIU_REQUEST_TIMEOUT", "5")), cooldown_seconds=float(env.get("AIU_COOLDOWN_SECONDS", "3")),
-        require_https=require_https, min_quality=float(env.get("AIU_MIN_QUALITY", "0.5")),
+        require_https=require_https, min_quality=float(env.get("AIU_MIN_QUALITY", "0.4")),
         template_cache=env.get("AIU_TEMPLATE_CACHE", "/var/lib/aiu-face-node/templates.enc"), sync_seconds=float(env.get("AIU_SYNC_SECONDS", "15")),
         profile_dir=env.get("AIU_PROFILE_DIR", "/var/lib/aiu-face-node/profiles"),
         live_view=env.get("AIU_LIVE_VIEW", "on").strip().lower() not in ("off", "0", "false", "no"),

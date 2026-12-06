@@ -7,7 +7,7 @@ import {
 const START = 7 * 60, END = 21 * 60, SPAN = END - START;
 const COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777", "#0891b2", "#65a30d", "#dc2626"];
 
-function Timeline({ rows, doors }) {
+export function Timeline({ rows, doors }) {
   const color = (doorId) => COLORS[Math.abs(Number(doorId) || 0) % COLORS.length];
   const code = (id) => doors.find((d) => String(d.door_id) === String(id))?.code || "?";
   const hours = [];

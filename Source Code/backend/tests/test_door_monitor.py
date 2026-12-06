@@ -102,3 +102,23 @@ def test_request_access_not_duplicated_and_resolved_on_grant(client, db_session)
     door_heartbeat.resolve_access_requests(db_session, d.door_id, u.user_id)
     db_session.expire_all()
     assert db_session.query(models.Alert).filter_by(type="access_requested", resolved=False).count() == 0
+
+
+def test_node_schedule_arms_for_slot_and_permanent(client, db_session, monkeypatch):
+    import datetime
+    from app import security
+    d = _setup(db_session); nk = _node(monkeypatch)
+    monkeypatch.setattr(settings, "CAMPUS_TIMEZONE", "UTC")
+    get = lambda: client.get("/api/face/node/schedule?door_code=MON1", headers=nk).json()
+    assert get()["armed"] is False
+    u = models.User(name="Sch Doc", email="sch.doc@example.edu", role="doctor", password_hash=security.hash_password("pw123456"))
+    db_session.add(u); db_session.commit()
+    now = datetime.datetime.utcnow()
+    start = (now + datetime.timedelta(minutes=1)).time().replace(second=0, microsecond=0)
+    end = (now + datetime.timedelta(minutes=30)).time().replace(second=0, microsecond=0)
+    if start < end:       # (skip the midnight edge case)
+        db_session.add(models.AccessWindow(door_id=d.door_id, user_id=u.user_id, recurring=True,
+                                           day_of_week=now.weekday(), start_time=start, end_time=end)); db_session.commit()
+        assert get()["armed"] is True                     # starts within 2 minutes
+    assert client.get("/api/face/node/schedule?door_code=MON1").status_code == 403
+    assert client.get("/api/face/node/schedule?door_code=NOPE", headers=nk).status_code == 404

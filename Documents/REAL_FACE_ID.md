@@ -110,3 +110,12 @@ Admin -> Doors -> a door card -> **Live camera**. Shows the door node's online s
 ## Housekeeping
 - Deleting a door now also removes its history (access events/windows/readings) and its room (zone) in Campus Intelligence. For rooms left over from earlier deletions: `python scripts/remove_zones.py` (list) and `python scripts/remove_zones.py 1 2 3` (remove).
 - Doctors/TAs now see the rooms and today's classes from their weekly timetable on their own dashboard.
+
+## Self-service timetable (Doctor/TA -> admin approval)
+A Doctor/TA opens their dashboard -> **My timetable & room access**, adds slots (day, room, from-to, course) and presses *Send for approval*. Admins see **Timetable requests** at the top of Academic Administration and *Approve & give access* (the timetable becomes recurring access windows, audited) or *Reject* with a note. One pending request per person (a new one replaces it); nothing opens a door until approved. API: `GET /api/timetable-requests/mine`, `POST /api/timetable-requests`, `DELETE /api/timetable-requests/{id}`; admin: `GET /api/timetable-requests`, `POST .../{id}/approve|reject`.
+
+## Door camera follows the timetable
+The Pi asks the backend every 10 s (`GET /api/face/node/schedule`) whether anyone can be let in: **armed** when a timetable/temporary slot is active (or starts within 2 min / ended less than 2 min ago) or the door has a permanent assignment. Armed = camera watches for faces and verifies them automatically; idle = no face detection. If the backend is unreachable the node keeps its last state (starts armed). The live admin camera is optional and not needed for doors to work. Every access decision still comes from `/node/verify`.
+
+## Door tolerance (less strict capture checks)
+At the door the capture gates are looser than at enrollment: quality >= 0.35 (backend `FACE_DOOR_MIN_QUALITY`; node `AIU_MIN_QUALITY=0.4`), face width >= 70 px, 2 consecutive detections to start an attempt, easier blink test (5 s window). The identity match threshold is unchanged (`FACE_DLIB_MATCH_THRESHOLD=0.94`) because lowering it makes a look-alike more likely to be accepted; each access event stores its match score so the value can be calibrated (`scripts/face_calibrate.py`).

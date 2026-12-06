@@ -83,10 +83,8 @@ def get_timetable(user_id: int, db: Session = Depends(get_db), admin=Depends(sec
     return _out(_rows(db, user_id), _permanent(db, user_id))
 
 
-@router.put("/api/staff/{user_id}/timetable")
-def save_timetable(user_id: int, payload: TimetableIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
-    """Replaces the staff member's whole timetable. All rows are validated first: nothing is written if any is invalid."""
-    staff = _staff(db, user_id, admin)
+def validate_timetable(db: Session, payload: "TimetableIn") -> None:
+    """Raises HTTPException (nothing written) when any row is invalid."""
     if payload.valid_from and payload.valid_until and payload.valid_until <= payload.valid_from:
         raise HTTPException(status_code=400, detail="valid_until must be after valid_from")
     seen = set()
@@ -101,13 +99,25 @@ def save_timetable(user_id: int, payload: TimetableIn, db: Session = Depends(get
         if key in seen:
             raise HTTPException(status_code=400, detail=f"Row {i}: duplicate of an earlier row")
         seen.add(key)
-    for old in _rows(db, user_id):
+
+
+def apply_timetable(db: Session, staff: models.User, payload: "TimetableIn", admin: models.User, *, via: str = "") -> None:
+    """Replaces the person's timetable windows with the validated rows (caller commits and audits)."""
+    for old in _rows(db, staff.user_id):
         db.delete(old)
     for e in payload.entries:
-        db.add(models.AccessWindow(door_id=e.door_id, user_id=user_id, course_id=e.course_id, recurring=True,
+        db.add(models.AccessWindow(door_id=e.door_id, user_id=staff.user_id, course_id=e.course_id, recurring=True,
                                    day_of_week=e.day_of_week, start_time=e.start_time, end_time=e.end_time,
                                    valid_from=payload.valid_from, valid_until=payload.valid_until,
                                    reason=TIMETABLE_TAG, created_by_id=admin.user_id))
+
+
+@router.put("/api/staff/{user_id}/timetable")
+def save_timetable(user_id: int, payload: TimetableIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Replaces the staff member's whole timetable. All rows are validated first: nothing is written if any is invalid."""
+    staff = _staff(db, user_id, admin)
+    validate_timetable(db, payload)
+    apply_timetable(db, staff, payload, admin)
     db.commit()
     audit_service.log(db, admin, "timetable_update", "access_window", resource_id=user_id, resource_label=staff.email,
                       description=f"Timetable for {staff.email} replaced: {len(payload.entries)} rows ({settings.CAMPUS_TIMEZONE})")

@@ -42,7 +42,7 @@ BASELINE_TABLES = frozenset("""
     alerts password_reset_requests power_readings energy_readings system_settings zones sensors
     occupancy_events devices automation_logs automation_rules hardware_health zone_schedules audit_logs
     event_investigations face_credentials occupancy_readings device_telemetry device_fault_alerts
-    hvac_systems hvac_vents hvac_readings device_identities device_security_events device_message_nonces
+    hvac_systems hvac_vents hvac_readings device_identities device_security_events device_message_nonces timetable_requests
 """.split())
 
 

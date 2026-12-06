@@ -32,7 +32,7 @@ from template_store import TemplateStore
 
 log = logging.getLogger("aiu.node")
 PROC_WIDTH = 640           # frames are downscaled so HOG detection stays fast on a Pi 4
-MIN_FACE_WIDTH = 90        # px at PROC_WIDTH; further away than this is not an access attempt
+MIN_FACE_WIDTH = 70        # px at PROC_WIDTH; further away than this is not an access attempt
 
 
 @dataclass
@@ -55,6 +55,7 @@ def downscale(frame):
 class FaceDoorNode:
     def __init__(self, cfg, camera, lock, client, core_mod=core, liveness_factory=None, sleep=time.sleep, clock=time.monotonic, store=None, profiles=None, monitor=None):
         self.monitor = monitor
+        self.armed = True                 # until the backend says otherwise (never locks people out on its own)
         self.cfg, self.camera, self.lock, self.client = cfg, camera, lock, client
         self.store = store
         self.profiles = profiles
@@ -163,11 +164,30 @@ class FaceDoorNode:
                 log.info("template cache updated: %d people", len(self.store))
             stop.wait(self.cfg.sync_seconds)
 
+    def refresh_schedule(self) -> None:
+        got = self.client.schedule()
+        if got is None:
+            return                                   # backend unreachable: keep the last known state
+        armed, reason = got
+        if armed != self.armed:
+            log.info("camera %s (%s)", "ARMED" if armed else "idle", reason)
+            self._note("armed" if armed else "idle", reason)
+        self.armed = armed
+
+    def _schedule_loop(self, stop: threading.Event):
+        while not stop.is_set():
+            try:
+                self.refresh_schedule()
+            except Exception as exc:
+                log.warning("schedule refresh failed: %s", type(exc).__name__)
+            stop.wait(10)
+
     def _note(self, kind, text=""):
         if self.monitor is not None:
             self.monitor.event(kind, text)
 
     def run(self, stop: threading.Event):
+        threading.Thread(target=self._schedule_loop, args=(stop,), daemon=True, name="schedule").start()
         if self.monitor is not None:
             self._note("node_started", "Door node started")
             threading.Thread(target=self.monitor.run, args=(stop,), daemon=True, name="monitor").start()
@@ -176,6 +196,14 @@ class FaceDoorNode:
         consecutive = 0
         camera_failures = 0
         while not stop.is_set():
+            if not self.armed:                       # nobody can be let in right now: camera idle, no detection
+                consecutive = 0
+                try:
+                    self.camera.read()               # keeps the latest frame fresh for the admin live view
+                except CameraError:
+                    pass
+                stop.wait(1.0)
+                continue
             try:
                 consecutive = consecutive + 1 if self.face_present() else 0
                 if consecutive == 1 and self.monitor is not None:
@@ -188,7 +216,7 @@ class FaceDoorNode:
                     self.client.report_node_fault("camera_error")
                 stop.wait(min(30, 2 * camera_failures))
                 continue
-            if consecutive >= 3:
+            if consecutive >= 2:
                 out = self.attempt()
                 log.info("attempt result=%s %s", out.result, out.detail)   # no embedding / image in logs
                 self._note("granted" if out.result == "granted" else ("camera_error" if out.result == "camera_error" else "attempt"),

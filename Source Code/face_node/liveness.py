@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import numpy as np
 
-BLINK_DROP = 0.72     # EAR below this fraction of the open-eye baseline counts as closed
+BLINK_DROP = 0.80     # EAR below this fraction of the open-eye baseline counts as closed
 RECOVER = 0.88        # and must come back above this fraction
-MIN_FRAMES = 8
+MIN_FRAMES = 6
 MAX_CENTER_SHIFT = 0.35   # fraction of face width the face may move: guards against swapping faces mid-check
 
 

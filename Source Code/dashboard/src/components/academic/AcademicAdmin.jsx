@@ -7,6 +7,7 @@ import StaffScopeView from "./StaffScopeView";
 import ManageOrgModal from "./ManageOrgModal";
 import AcademicOverview from "./AcademicOverview";
 import StaffManagement from "./StaffManagement";
+import TimetableRequestsPanel from "./TimetableRequestsPanel";
 import CoursesManagement from "./CoursesManagement";
 import DepartmentsManagement from "./DepartmentsManagement";
 
@@ -182,6 +183,8 @@ export default function AcademicAdmin({ suggestEmail, navState, navRevision, onN
           own summary cards below still link into these same sections, which
           is normal in-page content (like SystemHome's domain cards), not a
           second nav bar. */}
+
+      <TimetableRequestsPanel />
 
       {section === "overview" && (
         <AcademicOverview colleges={colleges} onNavigate={goToSection} />

@@ -247,7 +247,7 @@ def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_
         return {"decision": "DENY", "reason": reason, "event_id": e.event_id,
                 "user_id": user.user_id if user else None}
 
-    if quality is None or quality < settings.FACE_MIN_QUALITY:
+    if quality is None or quality < settings.FACE_DOOR_MIN_QUALITY:
         return deny("Capture quality too low")
     if settings.FACE_REQUIRE_LIVENESS and liveness_passed is not True:
         return deny("Liveness check failed or not performed")

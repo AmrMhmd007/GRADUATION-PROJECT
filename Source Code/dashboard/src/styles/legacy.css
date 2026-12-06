@@ -80,3 +80,6 @@ main table tbody tr:hover td { background: var(--bg-hover); }
 .dm-events { list-style: none; padding: 0; margin: 0; max-height: 180px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 .tt-warn { background: var(--warn-bg, #fef3c7); color: var(--warn-text, #92400e); border: 1px solid var(--warn-border, #f59e0b); border-radius: var(--radius-md); padding: 8px 12px; font-size: 13px; margin: 8px 0; }
 .tt-perm { display: inline-flex; gap: 6px; align-items: center; margin-left: 10px; font-weight: 650; }
+.tt-req { border: 1px solid var(--border, #e5e7eb); border-radius: var(--radius-md); padding: 10px 12px; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.tt-req-list { margin: 0; padding-left: 18px; font-size: 13px; }
+.tt-note { width: 100%; margin: 6px 0; }

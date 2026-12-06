@@ -352,6 +352,13 @@ export const api = {
   createAccessWindow: (window) => request("/api/access-windows", { method: "POST", body: window }),
   updateAccessWindow: (id, fields) => request(`/api/access-windows/${id}`, { method: "PUT", body: fields }),
   deleteAccessWindow: (id) => request(`/api/access-windows/${id}`, { method: "DELETE" }),
+  // Doctor/TA proposes a timetable; admin approves
+  myTimetableRequests: () => request("/api/timetable-requests/mine"),
+  submitTimetableRequest: (body) => request("/api/timetable-requests", { method: "POST", body }),
+  cancelTimetableRequest: (id) => request(`/api/timetable-requests/${id}`, { method: "DELETE" }),
+  listTimetableRequests: (status = "pending") => request(`/api/timetable-requests?status=${status}`),
+  approveTimetableRequest: (id, note) => request(`/api/timetable-requests/${id}/approve`, { method: "POST", body: { note: note || null } }),
+  rejectTimetableRequest: (id, note) => request(`/api/timetable-requests/${id}/reject`, { method: "POST", body: { note: note || null } }),
   getTimetable: (staffId) => request(`/api/staff/${staffId}/timetable`),
   saveTimetable: (staffId, body) => request(`/api/staff/${staffId}/timetable`, { method: "PUT", body }),
   // Door Monitor (admin): events + on-demand live camera (frames only while watched)
