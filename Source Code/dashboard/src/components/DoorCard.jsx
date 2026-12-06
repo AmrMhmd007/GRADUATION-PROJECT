@@ -15,6 +15,7 @@ export default function DoorCard({
   door,
   onOverride,
   onViewLogs,
+  onMonitor,
   canOverride,
   canRequestAccess,
   onRequestAccess,
@@ -113,6 +114,11 @@ export default function DoorCard({
           <button type="button" className="link-button" disabled={busy} onClick={handleToggleStatus}>
             Mark {door.online ? "Offline" : "Online"}
           </button>
+          {onMonitor && (
+            <button type="button" className="link-button" onClick={() => onMonitor(door)}>
+              Live camera
+            </button>
+          )}
           {!isRoom && (
             <button type="button" className="link-button" onClick={() => onViewLogs(door.door_id)}>
               History

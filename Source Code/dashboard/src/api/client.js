@@ -354,6 +354,18 @@ export const api = {
   deleteAccessWindow: (id) => request(`/api/access-windows/${id}`, { method: "DELETE" }),
   getTimetable: (staffId) => request(`/api/staff/${staffId}/timetable`),
   saveTimetable: (staffId, body) => request(`/api/staff/${staffId}/timetable`, { method: "PUT", body }),
+  // Door Monitor (admin): events + on-demand live camera (frames only while watched)
+  monitorState: (doorId, since = 0, auto = false) => request(`/api/monitor/doors/${doorId}?since=${since}&auto=${auto}`),
+  monitorWatch: (doorId) => request(`/api/monitor/doors/${doorId}/watch`, { method: "POST" }),
+  monitorStop: (doorId) => request(`/api/monitor/doors/${doorId}/stop`, { method: "POST" }),
+  monitorFrame: async (doorId) => {
+    const token = getToken();
+    const resp = await safeFetch(`${BASE_URL}/api/monitor/doors/${doorId}/frame`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (resp.status !== 200) return null;
+    return resp.blob();
+  },
   checkDoorAuthorization: (doorId, userId) =>
     request(`/api/doors/${doorId}/authorization${userId ? `?user_id=${userId}` : ""}`),
 

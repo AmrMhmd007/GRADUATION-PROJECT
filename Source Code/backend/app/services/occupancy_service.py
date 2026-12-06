@@ -122,6 +122,7 @@ def classes_today(db, user: models.User, now_local=None, now_utc=None) -> list[d
     """Today's classes for this staff member, from REAL rows only:
     CourseAssignment -> Schedule (local-time convention of the legacy
     Schedule table) and recurring AccessWindow (UTC convention)."""
+    from . import access_authorization_service as authz
     now_local = now_local or datetime.datetime.now()
     now_utc = now_utc or datetime.datetime.utcnow()
     out = []
@@ -139,10 +140,9 @@ def classes_today(db, user: models.User, now_local=None, now_utc=None) -> list[d
                         "course_name": getattr(a.course, "name", None) if a.course else None,
                         "start": s.start_time, "end": s.end_time,
                         "in_progress": s.start_time <= now_local.time() < s.end_time})
-    from . import access_authorization_service as authz
     for w in db.query(models.AccessWindow).filter(models.AccessWindow.user_id == user.user_id,
                                                   models.AccessWindow.recurring.is_(True),
-                                                  models.AccessWindow.day_of_week == now_utc.weekday()).all():
+                                                  models.AccessWindow.day_of_week == authz.campus_local(now_utc).weekday()).all():
         active, _ = authz.is_window_active(w, now_utc)
         key = ("w", w.access_window_id)
         if key in seen:

@@ -24,6 +24,7 @@ import aiu_face_core as core
 from backend_client import BackendClient, BackendError
 from camera import CameraError, make_camera
 from liveness import BlinkLiveness
+from monitor import LatestFrameCamera, Monitor
 from lock import make_lock
 from node_config import ConfigError, load_config
 from profile_store import ProfileStore
@@ -52,7 +53,8 @@ def downscale(frame):
 
 
 class FaceDoorNode:
-    def __init__(self, cfg, camera, lock, client, core_mod=core, liveness_factory=None, sleep=time.sleep, clock=time.monotonic, store=None, profiles=None):
+    def __init__(self, cfg, camera, lock, client, core_mod=core, liveness_factory=None, sleep=time.sleep, clock=time.monotonic, store=None, profiles=None, monitor=None):
+        self.monitor = monitor
         self.cfg, self.camera, self.lock, self.client = cfg, camera, lock, client
         self.store = store
         self.profiles = profiles
@@ -161,7 +163,14 @@ class FaceDoorNode:
                 log.info("template cache updated: %d people", len(self.store))
             stop.wait(self.cfg.sync_seconds)
 
+    def _note(self, kind, text=""):
+        if self.monitor is not None:
+            self.monitor.event(kind, text)
+
     def run(self, stop: threading.Event):
+        if self.monitor is not None:
+            self._note("node_started", "Door node started")
+            threading.Thread(target=self.monitor.run, args=(stop,), daemon=True, name="monitor").start()
         if self.store is not None:
             threading.Thread(target=self._sync_loop, args=(stop,), daemon=True, name="template-sync").start()
         consecutive = 0
@@ -169,6 +178,8 @@ class FaceDoorNode:
         while not stop.is_set():
             try:
                 consecutive = consecutive + 1 if self.face_present() else 0
+                if consecutive == 1 and self.monitor is not None:
+                    self.monitor.face_detected()
                 camera_failures = 0
             except CameraError as exc:
                 camera_failures += 1
@@ -180,6 +191,8 @@ class FaceDoorNode:
             if consecutive >= 3:
                 out = self.attempt()
                 log.info("attempt result=%s %s", out.result, out.detail)   # no embedding / image in logs
+                self._note("granted" if out.result == "granted" else ("camera_error" if out.result == "camera_error" else "attempt"),
+                           f"{out.result}: {out.detail}"[:160])
                 consecutive = 0
                 stop.wait(self.cfg.cooldown_seconds)
             else:
@@ -204,10 +217,11 @@ def main() -> int:
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
-    camera, lock = make_camera(cfg), make_lock(cfg)
+    camera, lock = LatestFrameCamera(make_camera(cfg)), make_lock(cfg)
+    client = BackendClient(cfg)
     try:
-        FaceDoorNode(cfg, camera, lock, BackendClient(cfg), store=TemplateStore(cfg.template_cache, cfg.node_key),
-                     profiles=ProfileStore(cfg.profile_dir, cfg.node_key)).run(stop)
+        FaceDoorNode(cfg, camera, lock, client, store=TemplateStore(cfg.template_cache, cfg.node_key),
+                     profiles=ProfileStore(cfg.profile_dir, cfg.node_key), monitor=Monitor(cfg, client, camera)).run(stop)
     finally:
         camera.close()
         getattr(lock, "close", lambda: None)()

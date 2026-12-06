@@ -37,6 +37,7 @@ class NodeConfig:
     template_cache: str = "/var/lib/aiu-face-node/templates.enc"
     sync_seconds: float = 15.0
     profile_dir: str = "/var/lib/aiu-face-node/profiles"
+    live_view: bool = True            # AIU_LIVE_VIEW=off: never send camera frames to the admin Door Monitor
 
     def __repr__(self):  # never print the key
         return f"NodeConfig(backend={self.backend_url}, door={self.door_code}, node={self.node_id}, key=<hidden>)"
@@ -92,4 +93,5 @@ def load_config(env=None) -> NodeConfig:
         require_https=require_https, min_quality=float(env.get("AIU_MIN_QUALITY", "0.5")),
         template_cache=env.get("AIU_TEMPLATE_CACHE", "/var/lib/aiu-face-node/templates.enc"), sync_seconds=float(env.get("AIU_SYNC_SECONDS", "15")),
         profile_dir=env.get("AIU_PROFILE_DIR", "/var/lib/aiu-face-node/profiles"),
+        live_view=env.get("AIU_LIVE_VIEW", "on").strip().lower() not in ("off", "0", "false", "no"),
     )

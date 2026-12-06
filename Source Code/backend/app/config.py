@@ -38,6 +38,8 @@ class Settings:
     # Shared secret a door/enrollment Pi sends as X-Node-Key over HTTP. Empty
     # = the HTTP node endpoints are disabled (403), never open.
     FACE_NODE_API_KEY: str = os.getenv("FACE_NODE_API_KEY", "")
+    # Live camera relay for the admin Door Monitor (frames only while an admin watches; in memory). false = kill switch.
+    DOOR_LIVE_VIEW_ENABLED: bool = os.getenv("DOOR_LIVE_VIEW_ENABLED", "true").lower() in ("1", "true", "yes", "on")
     # Which adapter produces embeddings. "none" = no embedding provider is
     # installed; the UI reports enrollment capture as UNAVAILABLE.
     FACE_EMBEDDING_PROVIDER: str = os.getenv("FACE_EMBEDDING_PROVIDER", "none")   # none | dlib

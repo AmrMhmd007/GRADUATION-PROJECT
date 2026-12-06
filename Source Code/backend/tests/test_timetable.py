@@ -97,3 +97,17 @@ def test_campus_local_handles_dst(monkeypatch):
     monkeypatch.setattr(settings, "CAMPUS_TIMEZONE", "Europe/Berlin")
     assert aas.campus_local(datetime.datetime(2026, 1, 15, 12, 0)).hour == 13
     assert aas.campus_local(datetime.datetime(2026, 7, 15, 12, 0)).hour == 14
+
+
+def test_staff_sees_timetable_rooms_and_todays_classes(client, admin_token, db_session, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "CAMPUS_TIMEZONE", "UTC")
+    a = _door(db_session, "T7"); _door(db_session, "T8")
+    u = _staff(db_session, "Doc Vis")
+    client.put(f"/api/staff/{u.user_id}/timetable", headers=_h(admin_token), json={"entries": [_row(a, datetime.datetime.utcnow().weekday())]})
+    tok = client.post("/api/auth/login", json={"email": u.email, "password": "pw123456"}).json()["access_token"]
+    doors = client.get("/api/doors", headers=_h(tok)).json()
+    assert [d["code"] for d in doors] == ["T7"]
+    assert client.get(f"/api/doors/{a.door_id}", headers=_h(tok)).status_code == 200
+    classes = client.get("/api/occupancy/my-classes", headers=_h(tok)).json()
+    assert [c["door_code"] for c in classes] == ["T7"]

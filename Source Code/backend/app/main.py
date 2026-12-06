@@ -12,7 +12,7 @@ from .database import Base, engine
 from .routers import (
     auth, users, credentials, doors, schedules, alerts, faculties, buildings, password_resets,
     energy, zones, academic, access_windows, timetable, anomalies, emergency_overrides, command_center,
-    audit_logs, investigations, search, face, occupancy, device_faults, rooms_intel, hvac, device_identities, occupancy_intel, energy_intel,
+    audit_logs, investigations, search, face, occupancy, device_faults, rooms_intel, hvac, device_identities, door_monitor, occupancy_intel, energy_intel,
 )
 from .services import (
     mqtt_service, staleness_watchdog, energy_service, automation_engine, hardware_health_service,
@@ -106,6 +106,7 @@ app.include_router(device_faults.router)
 app.include_router(rooms_intel.router)
 app.include_router(hvac.router)
 app.include_router(device_identities.router)
+app.include_router(door_monitor.router)
 
 app.mount("/media", StaticFiles(directory=str(MEDIA_DIR)), name="media")
 

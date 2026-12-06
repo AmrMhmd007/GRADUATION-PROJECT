@@ -70,3 +70,11 @@ main table tbody tr:hover td { background: var(--bg-hover); }
 .tt-range { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; font-size: 13px; }
 .tt-actions { display: flex; gap: 8px; margin-top: 8px; }
 .tt-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); border-radius: var(--radius-md); padding: 8px 12px; font-size: 13px; margin-top: 6px; }
+
+/* Door monitor */
+.dm-view { background: #000; border-radius: var(--radius-md); min-height: 240px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.dm-view img { width: 100%; display: block; }
+.dm-placeholder { color: #9ca3af; padding: 24px; }
+.dm-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 10px 0; }
+.dm-auto { font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.dm-events { list-style: none; padding: 0; margin: 0; max-height: 180px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }

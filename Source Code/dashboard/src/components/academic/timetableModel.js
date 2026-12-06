@@ -11,7 +11,9 @@ export function fmt(min) {
 }
 
 export function emptyRow(over = {}) {
-  return { key: Math.random().toString(36).slice(2), door_id: "", day_of_week: 0, start_time: "09:00", end_time: "11:00", course_id: "", ...over };
+  const row = { key: Math.random().toString(36).slice(2), door_id: "", day_of_week: 0, start_time: "09:00", end_time: "11:00", course_id: "", ...over };
+  if (!row.key) row.key = Math.random().toString(36).slice(2);
+  return row;
 }
 
 export function rowsFromServer(entries) {

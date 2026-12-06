@@ -7,10 +7,12 @@ from typing import List
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from openpyxl import load_workbook
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from .. import models, schemas, security
 from ..database import get_db
+from ..services import zone_cleanup
 from ..services import mqtt_service, audit_service
 
 router = APIRouter(prefix="/api/doors", tags=["doors"])
@@ -22,9 +24,10 @@ def list_doors(db: Session = Depends(get_db), user=Depends(security.get_current_
     if user.role in ("instructor", "doctor"):
         # Instructors and doctors only see doors an admin has explicitly
         # assigned them — not the full building. See models.DoorAssignment.
-        query = query.join(
-            models.DoorAssignment, models.DoorAssignment.door_id == models.Door.door_id
-        ).filter(models.DoorAssignment.instructor_id == user.user_id)
+        # ...plus rooms in their weekly timetable / scheduled access windows.
+        assigned = db.query(models.DoorAssignment.door_id).filter(models.DoorAssignment.instructor_id == user.user_id)
+        windowed = db.query(models.AccessWindow.door_id).filter(models.AccessWindow.user_id == user.user_id)
+        query = query.filter(or_(models.Door.door_id.in_(assigned), models.Door.door_id.in_(windowed)))
     return query.all()
 
 
@@ -197,9 +200,11 @@ def delete_door(door_id: int, db: Session = Depends(get_db), admin=Depends(secur
     # itself is recorded in the audit log below.
     for model in (models.AccessWindow, models.AccessEvent, models.EmergencyOverride, models.PowerReading):
         db.query(model).filter(model.door_id == door_id).delete(synchronize_session=False)
-    db.query(models.Zone).filter(models.Zone.door_id == door_id).update({"door_id": None}, synchronize_session=False)
+    for zone_id in [z.zone_id for z in db.query(models.Zone).filter(models.Zone.door_id == door_id).all()]:
+        zone_cleanup.delete_zone_everywhere(db, zone_id)     # the room disappears from Campus Intelligence too
     db.query(models.Device).filter(models.Device.door_ref_id == door_id).update({"door_ref_id": None}, synchronize_session=False)
-    db.expire(door)
+    db.expire_all()
+    door = db.get(models.Door, door_id)
     db.delete(door)
     db.commit()
     audit_service.log(db, actor=admin, action="delete", resource_type="door", resource_id=door_id,
@@ -224,6 +229,10 @@ def _require_door_visible(door: "models.Door", user: "models.User", db: Session)
         .filter(models.DoorAssignment.door_id == door.door_id, models.DoorAssignment.instructor_id == user.user_id)
         .first()
     )
+    if not assigned:
+        assigned = (db.query(models.AccessWindow)
+                    .filter(models.AccessWindow.door_id == door.door_id, models.AccessWindow.user_id == user.user_id)
+                    .first())
     if not assigned:
         raise HTTPException(status_code=403, detail="You aren't assigned to this door")
 

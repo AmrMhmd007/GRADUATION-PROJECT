@@ -97,3 +97,16 @@ Admin dashboard -> Academic -> Doctor/TA profile -> **Weekly Timetable -> Door A
 - API: `GET/PUT /api/staff/{user_id}/timetable` (admin + college scope, staff only, audited as `timetable_update`, max 80 rows, all rows validated before anything is written).
 - **Time zone:** weekly (recurring) windows are interpreted in `CAMPUS_TIMEZONE` (default `Africa/Cairo`, DST-aware; `tzdata` in requirements). One-off windows and `valid_from/valid_until` stay UTC instants. NOTE: recurring windows created before this change were read as UTC; review them (Cairo is UTC+2/+3).
 - The door authorization check is unchanged (the backend stays the authority at the door).
+
+## Door Monitor (admin live view of a door node)
+
+Admin -> Doors -> a door card -> **Live camera**. Shows the door node's online status, its events (face detected, attempt, granted/denied, camera error) and, on demand, the live camera.
+
+- The Pi sends camera frames **only while an admin watches** (the open dialog renews the watch every 10 s; it expires 30 s after the last renewal; closing the dialog stops it). **Auto** mode (default on in the dialog) opens the camera as soon as the Pi reports a detected face.
+- Frames are kept in backend memory only (newest one per door, discarded after 6 s), served only to unrestricted admins, never written to disk or database. Starting a watch is audited (`live_view_start`).
+- Kill switches: `DOOR_LIVE_VIEW_ENABLED=false` on the backend, or `AIU_LIVE_VIEW=off` in `/etc/aiu-face-node/node.env` on the Pi (then only status events are sent).
+- Node endpoints (X-Node-Key): `POST /api/face/node/monitor`, `POST /api/face/node/monitor/frame`. Admin: `GET /api/monitor/doors/{id}`, `POST .../watch`, `POST .../stop`, `GET .../frame`.
+
+## Housekeeping
+- Deleting a door now also removes its history (access events/windows/readings) and its room (zone) in Campus Intelligence. For rooms left over from earlier deletions: `python scripts/remove_zones.py` (list) and `python scripts/remove_zones.py 1 2 3` (remove).
+- Doctors/TAs now see the rooms and today's classes from their weekly timetable on their own dashboard.

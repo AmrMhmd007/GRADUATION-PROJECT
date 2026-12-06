@@ -20,6 +20,7 @@ import { buildNavigationCommands, buildExecuteCommands } from "../commandPalette
 import CommandCenter from "../components/CommandCenter";
 import BuildingGrid from "../components/BuildingGrid";
 import InvestigationPanel from "../components/academic/InvestigationPanel";
+import DoorMonitorModal from "../components/DoorMonitorModal";
 import AccessEventsPage from "../components/academic/AccessEventsPage";
 
 const POLL_MS = 5000;
@@ -76,6 +77,7 @@ export default function Dashboard() {
   const [alerts, setAlerts] = useState([]);
   const [logs, setLogs] = useState([]);
   const [selectedDoorId, setSelectedDoorId] = useState(null);
+  const [monitorDoor, setMonitorDoor] = useState(null);
   const [err, setErr] = useState(null);
   // "home" is System Home (Level 1 of the nav hierarchy) — a valid activeTab
   // value alongside every ADMIN_TABS key, not a separate state machine; see
@@ -956,6 +958,7 @@ export default function Dashboard() {
                       onRequestAccess={handleRequestAccess}
                       onSetStatus={handleSetStatus}
                       onViewLogs={setSelectedDoorId}
+                      onMonitor={user?.role === "admin" ? setMonitorDoor : undefined}
                       onDelete={handleDeleteDoor}
                       onOpenRoom={openRoomProfile}
                     />
@@ -1058,6 +1061,7 @@ export default function Dashboard() {
           </>
         )}
       </main>
+      {monitorDoor && <DoorMonitorModal door={monitorDoor} onClose={() => setMonitorDoor(null)} />}
         </div>
       </div>
 

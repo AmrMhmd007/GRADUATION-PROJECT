@@ -52,15 +52,23 @@ export default function TimetableEditor({ staff }) {
   const [err, setErr] = useState(null);
   const [ok, setOk] = useState(null);
   const [dirty, setDirty] = useState(false);
-  const courses = staff.assigned_courses || [];
+  const [allCourses, setAllCourses] = useState([]);
+  const assignedIds = useMemo(() => new Set((staff.assigned_courses || []).map((c) => String(c.course_id))), [staff]);
+  const assigned = allCourses.filter((c) => assignedIds.has(String(c.course_id)));
+  const others = allCourses.filter((c) => !assignedIds.has(String(c.course_id)));
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const [t, d] = await Promise.all([api.getTimetable(staff.user_id), api.listDoors()]);
+        const [t, d, cs] = await Promise.all([
+          api.getTimetable(staff.user_id), api.listDoors(),
+          api.listCourses(staff.department_id ? { departmentId: staff.department_id } : undefined).catch(() => []),
+        ]);
         if (!alive) return;
-        setDoors(Array.isArray(d) ? d : d.items || []);
+        const doorList = Array.isArray(d) ? d : d.items || [];
+        setDoors(doorList);
+        setAllCourses(Array.isArray(cs) ? cs : cs.items || []);
         setRows(rowsFromServer(t.entries));
         setTz(t.timezone);
         setValidFrom(t.valid_from ? t.valid_from.slice(0, 10) : "");
@@ -72,19 +80,31 @@ export default function TimetableEditor({ staff }) {
       }
     })();
     return () => { alive = false; };
-  }, [staff.user_id]);
+  }, [staff.user_id, staff.department_id]);
 
   const errors = useMemo(() => validateRows(rows), [rows]);
   const warnings = useMemo(() => overlapWarnings(rows), [rows]);
 
   const edit = (key, patch) => { setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r))); setDirty(true); setOk(null); };
-  const add = () => { setRows((rs) => [...rs, emptyRow(rs.length ? { day_of_week: rs[rs.length - 1].day_of_week, door_id: rs[rs.length - 1].door_id } : {})]); setDirty(true); setOk(null); };
+  const add = () => {
+    setRows((rs) => {
+      const last = rs[rs.length - 1];
+      const base = last ? { day_of_week: last.day_of_week, door_id: last.door_id, course_id: last.course_id }
+                        : { door_id: doors.length === 1 ? String(doors[0].door_id) : "" };
+      return [...rs, emptyRow(base)];
+    });
+    setDirty(true); setOk(null);
+  };
+  const duplicate = (r) => { setRows((rs) => [...rs, emptyRow({ ...r, key: undefined, day_of_week: (Number(r.day_of_week) + 1) % 7 })]); setDirty(true); setOk(null); };
   const remove = (key) => { setRows((rs) => rs.filter((r) => r.key !== key)); setDirty(true); setOk(null); };
 
   async function save() {
     if (errors.length) return;
     setBusy(true); setErr(null); setOk(null);
     try {
+      // A course picked from "Other courses" gets assigned to this Doctor/TA first (so the course shows their name).
+      const toAssign = [...new Set(rows.filter((r) => r.course_id && !assignedIds.has(String(r.course_id))).map((r) => r.course_id))];
+      for (const cid of toAssign) await api.assignStaffToCourse(Number(cid), staff.user_id);
       const body = toPayload(rows, validFrom ? `${validFrom}T00:00:00` : null, validUntil ? `${validUntil}T23:59:59` : null);
       const t = await api.saveTimetable(staff.user_id, body);
       setRows(rowsFromServer(t.entries));
@@ -118,12 +138,18 @@ export default function TimetableEditor({ staff }) {
                   <option value="">Room / door&hellip;</option>
                   {doors.map((d) => <option key={d.door_id} value={d.door_id}>{d.code} &mdash; {d.name}</option>)}
                 </select>
-                <input type="time" aria-label="From" value={r.start_time} onChange={(e) => edit(r.key, { start_time: e.target.value })} />
-                <input type="time" aria-label="To" value={r.end_time} onChange={(e) => edit(r.key, { end_time: e.target.value })} />
+                <input type="time" step="300" aria-label="From" value={r.start_time} onChange={(e) => edit(r.key, { start_time: e.target.value })} />
+                <input type="time" step="300" aria-label="To" value={r.end_time} onChange={(e) => edit(r.key, { end_time: e.target.value })} />
                 <select aria-label="Course (optional)" value={r.course_id} onChange={(e) => edit(r.key, { course_id: e.target.value })}>
                   <option value="">Course (optional)</option>
-                  {courses.map((c) => <option key={c.course_id} value={c.course_id}>{c.code}</option>)}
+                  {assigned.length > 0 && <optgroup label="Courses of this person">
+                    {assigned.map((c) => <option key={c.course_id} value={c.course_id}>{c.code} — {c.name}</option>)}
+                  </optgroup>}
+                  {others.length > 0 && <optgroup label="Other courses (assigned to them on save)">
+                    {others.map((c) => <option key={c.course_id} value={c.course_id}>{c.code} — {c.name}</option>)}
+                  </optgroup>}
                 </select>
+                <button type="button" className="btn btn-ghost" onClick={() => duplicate(r)} title="Copy this slot to the next day">Copy &rarr; next day</button>
                 <button type="button" className="btn btn-ghost" onClick={() => remove(r.key)} aria-label={`Remove slot ${i + 1}`}>Remove</button>
               </div>
             ))}
