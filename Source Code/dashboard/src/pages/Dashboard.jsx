@@ -418,8 +418,10 @@ export default function Dashboard() {
   async function handleRequestAccess(doorId) {
     try {
       await api.requestDoorAccess(doorId);
+      return true;
     } catch (e) {
       setErr(e.message);
+      return false;
     }
   }
 

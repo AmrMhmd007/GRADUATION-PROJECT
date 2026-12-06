@@ -28,6 +28,13 @@ class OpenCVCamera:
         self._cap.release()
 
 
+def bgr_to_rgb(arr):
+    """Picamera2's "RGB888" format is laid out as B,G,R in memory (a long-standing libcamera naming quirk), so
+    the numpy array it returns is BGR. dlib and the JPEG preview expect RGB: without this the faces look blue
+    and the embeddings differ from the ones enrolled from a phone/laptop camera."""
+    return np.ascontiguousarray(arr[:, :, :3][:, :, ::-1])
+
+
 class Picamera2Camera:
     def __init__(self, width=1280, height=720):
         try:
@@ -40,7 +47,7 @@ class Picamera2Camera:
 
     def read(self):
         try:
-            return np.ascontiguousarray(self._cam.capture_array("main")[:, :, :3])
+            return bgr_to_rgb(self._cam.capture_array("main"))
         except Exception as exc:
             raise CameraError(f"capture failed: {type(exc).__name__}")
 

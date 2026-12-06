@@ -169,3 +169,21 @@ def test_unknown_face_request_throttled_and_reject(client, admin_token, db_sessi
 def test_let_in_needs_admin(client, instructor_token, db_session):
     d = _setup(db_session)
     assert client.post(f"/api/monitor/doors/{d.door_id}/let-in", headers=_h(instructor_token)).status_code in (401, 403)
+
+
+def test_known_face_with_failed_liveness_is_denied_but_reaches_the_admin(client, db_session, monkeypatch):
+    from app import security
+    from app.services import face_service
+    d = _setup(db_session)
+    u = models.User(name="Blink Doc", email="blink.doc@example.edu", role="doctor", password_hash=security.hash_password("pw123456"))
+    db_session.add(u); db_session.commit()
+    monkeypatch.setattr(face_service, "identify", lambda db, probe, mv=None: (u, 0.95, "ok"))
+    monkeypatch.setattr(face_service, "validate_embedding", lambda e: e)
+    r = face_service.decide(db_session, d, embedding=[0.1] * 128, quality=0.9, liveness_passed=False)
+    assert r["decision"] == "DENY" and "Liveness" in r["reason"] and r.get("request_sent") is True
+    assert db_session.query(models.Alert).filter_by(type="access_requested", requested_by=u.user_id, resolved=False).count() == 1
+    # an unknown face that also fails liveness (e.g. a photo) does NOT create a request
+    monkeypatch.setattr(face_service, "identify", lambda db, probe, mv=None: (None, 0.2, "No enrolled face matched"))
+    n = db_session.query(models.Alert).count()
+    face_service.decide(db_session, d, embedding=[0.1] * 128, quality=0.9, liveness_passed=False)
+    assert db_session.query(models.Alert).count() == n

@@ -123,3 +123,6 @@ The alert banner then offers **Live camera / Let in / Reject** (admin only). *Le
 
 ## Door tolerance (less strict capture checks)
 At the door the capture gates are looser than at enrollment: quality >= 0.35 (backend `FACE_DOOR_MIN_QUALITY`; node `AIU_MIN_QUALITY=0.4`), face width >= 70 px, 2 consecutive detections to start an attempt, easier blink test (5 s window). The identity match threshold was lowered from 0.94 to 0.92 (`FACE_DLIB_MATCH_THRESHOLD`); going lower than ~0.91 starts accepting look-alikes. A failed liveness check is now logged against the person it looked like, and every access event stores its match score for calibration (`scripts/face_calibrate.py`). Nodes pick the new threshold up on their next template sync (15 s).
+
+## Camera colour order and liveness requests
+Picamera2's "RGB888" frames are BGR in memory; `camera.bgr_to_rgb` fixes that (otherwise faces look blue in the live view and recognition is degraded). A known person whose blink check fails is still denied, but the admin gets a request with the live camera (`Let in` / `Reject`); unknown faces failing liveness create no request.

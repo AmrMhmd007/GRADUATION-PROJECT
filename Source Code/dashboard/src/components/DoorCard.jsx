@@ -40,9 +40,11 @@ export default function DoorCard({
   async function handleRequest() {
     setBusy(true);
     try {
-      await onRequestAccess(door.door_id);
-      setRequested(true);
-      setTimeout(() => setRequested(false), 8000);
+      const ok = await onRequestAccess(door.door_id);
+      if (ok !== false) {            // a refused request (e.g. "you are allowed now, use the camera") is not shown as sent
+        setRequested(true);
+        setTimeout(() => setRequested(false), 8000);
+      }
     } finally {
       setBusy(false);
     }

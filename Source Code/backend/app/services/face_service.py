@@ -257,8 +257,14 @@ def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_
     # Identify first, so a failed liveness check is still logged against the person it looked like (never granted).
     user, score, why = identify(db, probe, model_version)
     if settings.FACE_REQUIRE_LIVENESS and liveness_passed is not True:
-        return deny("Liveness check failed or not performed", user=user,
-                    extra={"match_score": round(score, 4)} if user is not None else None)
+        out = deny("Liveness check failed or not performed", user=user,
+                   extra={"match_score": round(score, 4)} if user is not None else None)
+        if user is not None and user.status == "active":
+            # A known person whose blink could not be confirmed is never let in automatically, but the admin gets
+            # the request with the live camera and can decide by looking at the person.
+            door_access_requests.raise_request(db, door, user, now)
+            out["request_sent"] = True
+        return out
     if user is None:
         out = deny(why, extra={"match_score": round(score, 4)})
         if "ambiguous" not in (why or "").lower():           # a face nobody matches -> request for the admin
