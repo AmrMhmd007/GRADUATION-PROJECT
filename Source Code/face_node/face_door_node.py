@@ -170,7 +170,7 @@ class FaceDoorNode:
             return                                   # backend unreachable: keep the last known state
         armed, reason = got
         if armed != self.armed:
-            log.info("camera %s (%s)", "ARMED" if armed else "idle", reason)
+            log.info("timetable slot %s (%s)", "ACTIVE" if armed else "not active", reason)
             self._note("armed" if armed else "idle", reason)
         self.armed = armed
 
@@ -182,6 +182,12 @@ class FaceDoorNode:
                 log.warning("schedule refresh failed: %s", type(exc).__name__)
             stop.wait(10)
 
+    def _admin_unlock(self):
+        """An admin approved a door request from the dashboard: one normal unlock, nothing else changes."""
+        ok = self.lock.unlock(self.cfg.unlock_seconds)
+        log.info("admin approved entry: door %s", "unlocked" if ok else "NOT unlocked (lock error)")
+        self._note("granted", "Admin approved the entry" if ok else "Admin approved but the lock did not respond")
+
     def _note(self, kind, text=""):
         if self.monitor is not None:
             self.monitor.event(kind, text)
@@ -189,6 +195,7 @@ class FaceDoorNode:
     def run(self, stop: threading.Event):
         threading.Thread(target=self._schedule_loop, args=(stop,), daemon=True, name="schedule").start()
         if self.monitor is not None:
+            self.monitor.on_unlock = self._admin_unlock
             self._note("node_started", "Door node started")
             threading.Thread(target=self.monitor.run, args=(stop,), daemon=True, name="monitor").start()
         if self.store is not None:
@@ -196,14 +203,6 @@ class FaceDoorNode:
         consecutive = 0
         camera_failures = 0
         while not stop.is_set():
-            if not self.armed:                       # nobody can be let in right now: camera idle, no detection
-                consecutive = 0
-                try:
-                    self.camera.read()               # keeps the latest frame fresh for the admin live view
-                except CameraError:
-                    pass
-                stop.wait(1.0)
-                continue
             try:
                 consecutive = consecutive + 1 if self.face_present() else 0
                 if consecutive == 1 and self.monitor is not None:

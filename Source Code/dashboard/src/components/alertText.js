@@ -3,6 +3,9 @@ export function describeAlert(a) {
   if (a.type === "access_requested") {
     return `${room} — access requested${a.requested_by_name ? ` by ${a.requested_by_name}` : ""}`;
   }
+  if (a.type === "unknown_face_request") {
+    return `${room} — unknown person asking to enter`;
+  }
   if (a.type === "high_power_empty_room") {
     // Raised by services/energy_service.py: a high-draw device (AC or a
     // plug) is still on while that room's occupancy sensor reports it empty.

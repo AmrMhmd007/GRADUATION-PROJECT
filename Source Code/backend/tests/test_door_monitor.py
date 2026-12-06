@@ -24,11 +24,11 @@ def _node(monkeypatch):
 def test_frames_dropped_unless_watched_then_served_to_admin_only(client, admin_token, instructor_token, db_session, monkeypatch):
     d = _setup(db_session); nk = _node(monkeypatch)
     r = client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1", "events": []})
-    assert r.json() == {"stream": False}
+    assert r.json() == {"stream": False, "unlock": False}
     assert client.post("/api/face/node/monitor/frame?door_code=MON1", headers=nk, content=JPEG).json() == {"stored": False}
     assert client.get(f"/api/monitor/doors/{d.door_id}/frame", headers=_h(admin_token)).status_code == 204
     assert client.post(f"/api/monitor/doors/{d.door_id}/watch", headers=_h(admin_token)).status_code == 200
-    assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json() == {"stream": True}
+    assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json() == {"stream": True, "unlock": False}
     assert client.post("/api/face/node/monitor/frame?door_code=MON1", headers=nk, content=JPEG).json() == {"stored": True}
     g = client.get(f"/api/monitor/doors/{d.door_id}/frame", headers=_h(admin_token))
     assert g.status_code == 200 and g.content == JPEG and g.headers["cache-control"] == "no-store"
@@ -49,10 +49,10 @@ def test_node_endpoints_need_key_and_valid_jpeg(client, db_session, monkeypatch)
 def test_events_and_auto_camera_on_face_detected(client, admin_token, db_session, monkeypatch):
     d = _setup(db_session); nk = _node(monkeypatch)
     ev = {"door_code": "MON1", "events": [{"kind": "face_detected", "text": "x"}]}
-    assert client.post("/api/face/node/monitor", headers=nk, json=ev).json() == {"stream": False}   # not armed: stays off
+    assert client.post("/api/face/node/monitor", headers=nk, json=ev).json() == {"stream": False, "unlock": False}   # not armed: stays off
     s = client.get(f"/api/monitor/doors/{d.door_id}?auto=true", headers=_h(admin_token)).json()
     assert s["armed"] is True and s["node_online"] is True and len(s["events"]) == 1
-    assert client.post("/api/face/node/monitor", headers=nk, json=ev).json() == {"stream": True}    # armed: opens at once
+    assert client.post("/api/face/node/monitor", headers=nk, json=ev).json() == {"stream": True, "unlock": False}    # armed: opens at once
     s2 = client.get(f"/api/monitor/doors/{d.door_id}?since={s['seq']}", headers=_h(admin_token)).json()
     assert s2["watching"] is True and [e["kind"] for e in s2["events"]] == ["face_detected"]
     client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1", "events": [{"kind": "bogus", "text": "x"}]})
@@ -75,7 +75,7 @@ def test_kill_switch(client, admin_token, db_session, monkeypatch):
     d = _setup(db_session); nk = _node(monkeypatch)
     monkeypatch.setattr(settings, "DOOR_LIVE_VIEW_ENABLED", False)
     assert client.post(f"/api/monitor/doors/{d.door_id}/watch", headers=_h(admin_token)).status_code == 403
-    assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json() == {"stream": False}
+    assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json() == {"stream": False, "unlock": False}
     assert client.post("/api/face/node/monitor/frame?door_code=MON1", headers=nk, content=JPEG).status_code == 400
 
 
@@ -122,3 +122,50 @@ def test_node_schedule_arms_for_slot_and_permanent(client, db_session, monkeypat
         assert get()["armed"] is True                     # starts within 2 minutes
     assert client.get("/api/face/node/schedule?door_code=MON1").status_code == 403
     assert client.get("/api/face/node/schedule?door_code=NOPE", headers=nk).status_code == 404
+
+
+def _login(client, u):
+    return client.post("/api/auth/login", json={"email": u.email, "password": "pw123456"}).json()["access_token"]
+
+
+def test_unauthorized_known_face_becomes_request_then_admin_lets_in_once(client, admin_token, db_session, monkeypatch):
+    from app import security
+    from app.services import face_service
+    d = _setup(db_session); nk = _node(monkeypatch)
+    u = models.User(name="Early Doc", email="early.doc@example.edu", role="doctor", password_hash=security.hash_password("pw123456"))
+    db_session.add(u); db_session.commit()
+    face_service.enroll(db_session, u, [0.1] * 128, source="SIMULATED") if False else None
+    # Drive decide() directly with a stub identity (no real embedding needed for the request logic).
+    monkeypatch.setattr(face_service, "identify", lambda db, probe, mv=None: (u, 0.99, "ok"))
+    monkeypatch.setattr(face_service, "validate_embedding", lambda e: e)
+    r = face_service.decide(db_session, d, embedding=[0.1] * 128, quality=0.9, liveness_passed=True)
+    assert r["decision"] == "DENY" and r.get("request_sent") is True
+    alerts = db_session.query(models.Alert).filter_by(door_id=d.door_id, type="access_requested", resolved=False).all()
+    assert len(alerts) == 1 and alerts[0].requested_by == u.user_id
+    face_service.decide(db_session, d, embedding=[0.1] * 128, quality=0.9, liveness_passed=True)   # standing again: no pile-up
+    assert db_session.query(models.Alert).filter_by(type="access_requested", resolved=False).count() == 1
+    # the admin's camera feed opened by itself
+    assert mon.snapshot("MON1")["watching"] is True
+    # admin lets him in: node receives exactly one unlock
+    assert client.post(f"/api/monitor/doors/{d.door_id}/let-in", headers=_h(admin_token)).status_code == 200
+    assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json()["unlock"] is True
+    assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json()["unlock"] is False
+    assert client.post(f"/api/monitor/doors/{d.door_id}/let-in", headers=_h(admin_token)).status_code == 409   # nothing pending now
+    assert db_session.query(models.AuditLog).filter_by(action="remote_entry_approved").count() == 1
+
+
+def test_unknown_face_request_throttled_and_reject(client, admin_token, db_session, monkeypatch):
+    from app.services import face_service
+    d = _setup(db_session)
+    monkeypatch.setattr(face_service, "identify", lambda db, probe, mv=None: (None, 0.2, "No enrolled face matched"))
+    monkeypatch.setattr(face_service, "validate_embedding", lambda e: e)
+    for _ in range(3):
+        face_service.decide(db_session, d, embedding=[0.1] * 128, quality=0.9, liveness_passed=True)
+    assert db_session.query(models.Alert).filter_by(type="unknown_face_request", resolved=False).count() == 1
+    assert client.post(f"/api/monitor/doors/{d.door_id}/reject", headers=_h(admin_token)).status_code == 200
+    assert db_session.query(models.Alert).filter_by(type="unknown_face_request", resolved=False).count() == 0
+
+
+def test_let_in_needs_admin(client, instructor_token, db_session):
+    d = _setup(db_session)
+    assert client.post(f"/api/monitor/doors/{d.door_id}/let-in", headers=_h(instructor_token)).status_code in (401, 403)

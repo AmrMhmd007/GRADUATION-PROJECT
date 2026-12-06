@@ -97,12 +97,12 @@ class BackendClient:
 
     # ---- live monitor (admin Door Monitor) -------------------------------------------------------
     def monitor(self, events):
-        """Heartbeat + events. Returns True/False = should the node stream frames now; None = backend unreachable."""
+        """Heartbeat + events. Returns (stream, unlock) = stream frames now? / admin approved one entry; None = unreachable."""
         try:
             data = self._post("/api/face/node/monitor", {"door_code": self.cfg.door_code, "events": events})
         except BackendError:
             return None
-        return bool(data.get("stream"))
+        return bool(data.get("stream")), bool(data.get("unlock"))
 
     def send_frame(self, jpeg: bytes) -> bool:
         try:

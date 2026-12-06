@@ -364,6 +364,8 @@ export const api = {
   // Door Monitor (admin): events + on-demand live camera (frames only while watched)
   monitorState: (doorId, since = 0, auto = false) => request(`/api/monitor/doors/${doorId}?since=${since}&auto=${auto}`),
   monitorWatch: (doorId) => request(`/api/monitor/doors/${doorId}/watch`, { method: "POST" }),
+  monitorLetIn: (doorId) => request(`/api/monitor/doors/${doorId}/let-in`, { method: "POST" }),
+  monitorReject: (doorId) => request(`/api/monitor/doors/${doorId}/reject`, { method: "POST" }),
   monitorStop: (doorId) => request(`/api/monitor/doors/${doorId}/stop`, { method: "POST" }),
   monitorFrame: async (doorId) => {
     const token = getToken();

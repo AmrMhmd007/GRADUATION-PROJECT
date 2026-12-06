@@ -729,7 +729,12 @@ export default function Dashboard() {
       <main>
         {err && <div className="form-error">{err}</div>}
 
-        <AlertBanner alerts={alerts} onResolve={handleResolve} canResolve={canOverride} />
+        <AlertBanner
+          alerts={alerts} onResolve={handleResolve} canResolve={canOverride}
+          onCamera={user?.role === "admin" ? (id) => setMonitorDoor(doors.find((d) => d.door_id === id) || { door_id: id, name: `Door #${id}`, code: "" }) : undefined}
+          onLetIn={user?.role === "admin" ? (id) => api.monitorLetIn(id).then(refresh).catch((e) => setErr(e.message)) : undefined}
+          onReject={user?.role === "admin" ? (id) => api.monitorReject(id).then(refresh).catch((e) => setErr(e.message)) : undefined}
+        />
 
         {/* System Home IS the domain selector (its own cards, below) — the
             sidebar's workspace list is the same set, so the choice never

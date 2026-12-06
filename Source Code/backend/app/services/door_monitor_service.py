@@ -27,7 +27,7 @@ _doors: dict[str, dict] = {}
 
 def _d(code: str) -> dict:
     return _doors.setdefault(code, {"events": collections.deque(maxlen=MAX_EVENTS), "watch_until": 0.0, "armed_until": 0.0,
-                                    "frame": None, "frame_at": 0.0, "node_seen": 0.0, "seq": 0, "watch_started": False})
+                                    "frame": None, "frame_at": 0.0, "node_seen": 0.0, "seq": 0, "watch_started": False, "unlock_until": 0.0})
 
 
 def reset() -> None:  # tests
@@ -112,3 +112,31 @@ def snapshot(code: str, since: int = 0, now: float | None = None) -> dict:
                 "has_frame": d["frame"] is not None and now - d["frame_at"] <= FRAME_MAX_AGE,
                 "seq": d["seq"],
                 "events": [e for e in d["events"] if e["seq"] > since][-MAX_EVENTS:]}
+
+
+UNLOCK_TTL = 60.0         # an admin's "let in" is valid this long; the node consumes it once
+
+
+def request_watch(code: str, seconds: float = AUTO_WATCH, now: float | None = None) -> None:
+    """A door request opens the camera feed for the admin without anyone clicking Live camera."""
+    now = now if now is not None else time.time()
+    with _lock:
+        d = _d(code)
+        d["watch_until"] = max(d["watch_until"], now + seconds)
+
+
+def approve_unlock(code: str, now: float | None = None) -> None:
+    now = now if now is not None else time.time()
+    with _lock:
+        _d(code)["unlock_until"] = now + UNLOCK_TTL
+
+
+def take_unlock(code: str, now: float | None = None) -> bool:
+    """True exactly once per approval (and only while it is still fresh)."""
+    now = now if now is not None else time.time()
+    with _lock:
+        d = _d(code)
+        if d["unlock_until"] > now:
+            d["unlock_until"] = 0.0
+            return True
+        return False

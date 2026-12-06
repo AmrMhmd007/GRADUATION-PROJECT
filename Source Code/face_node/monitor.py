@@ -55,6 +55,7 @@ class Monitor:
         self._events = collections.deque(maxlen=20)
         self._lock = threading.Lock()
         self._last_face = -1e9
+        self.on_unlock = None             # set by the node: called ONCE when an admin approves an entry
 
     def event(self, kind: str, text: str = "") -> None:
         with self._lock:
@@ -75,7 +76,10 @@ class Monitor:
     def step(self) -> bool:
         """One cycle. Returns True when frames are being streamed (so the caller polls faster)."""
         ev = self._drain()
-        stream = self.client.monitor(ev)
+        got = self.client.monitor(ev)
+        stream, unlock = got if got is not None else (None, False)
+        if unlock and self.on_unlock is not None:
+            self.on_unlock()
         if stream is None:                       # backend unreachable: keep events for the next cycle
             with self._lock:
                 self._events.extendleft(reversed(ev))

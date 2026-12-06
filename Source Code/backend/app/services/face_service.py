@@ -22,7 +22,7 @@ import math
 from .. import crypto, models
 from ..config import settings
 from . import access_authorization_service as authz
-from . import audit_service, emergency_override_service
+from . import audit_service, door_access_requests, emergency_override_service
 
 EVIDENCE_SOURCE_FACE = "face_door_node"
 DLIB_MODEL_VERSION = "dlib-resnet-v1-128d"  # must equal aiu_face_core.MODEL_VERSION (asserted in tests)
@@ -258,7 +258,10 @@ def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_
 
     user, score, why = identify(db, probe, model_version)
     if user is None:
-        return deny(why, extra={"match_score": round(score, 4)})
+        out = deny(why, extra={"match_score": round(score, 4)})
+        if "ambiguous" not in (why or "").lower():           # a face nobody matches -> request for the admin
+            door_access_requests.raise_request(db, door, None, now)
+        return out
     # The node's local match is only a HINT. The backend's own match decides; a disagreement is a DENY
     # (never "trust the claim", never "switch to the other person").
     if claimed_user_id is not None and user.user_id != claimed_user_id:
@@ -278,7 +281,9 @@ def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_
         evidence["reason"] = "Face verified but not authorized: " + evaluation["reason"]
         e = _record(db, door, result="denied", user=user, evidence=evidence, reason=evidence["reason"])
         db.commit()
-        return {"decision": "DENY", "reason": evidence["reason"], "event_id": e.event_id, "user_id": user.user_id}
+        door_access_requests.raise_request(db, door, user, now)   # known person, not allowed now -> asks the admin
+        return {"decision": "DENY", "reason": evidence["reason"], "event_id": e.event_id, "user_id": user.user_id,
+                "request_sent": True}
 
     e = _record(db, door, result="granted", user=user, evidence=evidence,
                 reason="Face verified + authorized + valid schedule/window")

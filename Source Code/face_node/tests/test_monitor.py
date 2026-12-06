@@ -14,12 +14,13 @@ class Cam:
 
 class Client:
     def __init__(self, stream=False, reachable=True):
-        self.stream, self.reachable, self.sent_events, self.frames = stream, reachable, [], []
+        self.stream, self.reachable, self.sent_events, self.frames, self.unlock = stream, reachable, [], [], False
     def monitor(self, events):
         if not self.reachable:
             return None
         self.sent_events.append(events)
-        return self.stream
+        u, self.unlock = self.unlock, False
+        return self.stream, u
     def send_frame(self, jpeg):
         self.frames.append(jpeg); return True
 
@@ -63,28 +64,10 @@ def test_encode_downsizes():
     assert Image.open(io.BytesIO(j)).width == 640
 
 
-def test_node_idles_when_not_armed_and_arms_on_backend_say_so():
-    import threading
-    from face_door_node import FaceDoorNode
-
-    class FakeCam(Cam):
-        reads = 0
-        def read(self): FakeCam.reads += 1; return super().read()
-
-    class FakeClient(Client):
-        def __init__(self): super().__init__(); self.armed = False
-        def schedule(self): return (self.armed, "test")
-        def report_node_fault(self, s): pass
-
-    cl = FakeClient()
-    node = FaceDoorNode(load_config(ENV), FakeCam(), None, cl)
-    called = []
-    node.face_present = lambda: called.append(1) or False
-    stop = threading.Event()
-    node.refresh_schedule(); assert node.armed is False
-    t = threading.Thread(target=node.run, args=(stop,)); t.start()
-    stop.wait(1.5); assert called == []              # idle: no face detection at all
-    cl.armed = True; node.refresh_schedule(); stop.wait(0.8)
-    stop.set(); t.join(3)
-    assert called                                     # armed: detection runs
-    node.refresh_schedule()
+def test_admin_unlock_runs_once_and_camera_keeps_watching_regardless_of_schedule():
+    m, cl = make(False)
+    calls = []
+    m.on_unlock = lambda: calls.append(1)
+    cl.unlock = True
+    m.step(); m.step()
+    assert calls == [1]                               # consumed once

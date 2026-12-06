@@ -3,7 +3,7 @@ import { api } from "../api/client";
 import { Button, Modal } from "../ui";
 
 const KIND_LABEL = {
-  face_detected: "Face detected", attempt: "Attempt", granted: "Access granted", denied: "Denied",
+  face_detected: "Face detected", access_request: "Entry request", admin_unlock: "Admin approved", attempt: "Attempt", granted: "Access granted", denied: "Denied",
   camera_error: "Camera error", node_started: "Door node started",
   armed: "Camera armed (timetable slot)", idle: "Camera idle (no active slot)",
 };
@@ -89,6 +89,10 @@ export default function DoorMonitorModal({ door, onClose }) {
           <Button onClick={() => { if (live) { api.monitorStop(door.door_id).catch(() => {}); setLive(false); setFrameUrl(null); } else setLive(true); }}>
             {live ? "Stop camera" : "Open live camera"}
           </Button>
+          <Button variant="secondary" onClick={() => api.monitorLetIn(door.door_id).then(() => setErr(null)).catch((e) => setErr(e.message))}>
+            Let in (once)
+          </Button>
+          <Button variant="secondary" onClick={() => api.monitorReject(door.door_id).catch((e) => setErr(e.message))}>Reject</Button>
           <label className="dm-auto">
             <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
             Open the camera automatically when a face is detected

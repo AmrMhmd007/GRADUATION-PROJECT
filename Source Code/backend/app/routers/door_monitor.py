@@ -8,11 +8,11 @@ from sqlalchemy.orm import Session
 from .. import models, security
 from ..config import settings
 from ..database import get_db
-from ..services import audit_service, door_heartbeat, door_monitor_service as mon
+from ..services import audit_service, door_access_requests, door_heartbeat, door_monitor_service as mon
 from .face import require_node_key
 
 router = APIRouter(tags=["door-monitor"])
-_EVENT_KINDS = {"face_detected", "attempt", "granted", "denied", "camera_error", "node_started", "armed", "idle"}
+_EVENT_KINDS = {"access_request", "face_detected", "attempt", "granted", "denied", "camera_error", "node_started", "armed", "idle", "admin_unlock"}
 
 
 class NodeEvent(BaseModel):
@@ -40,11 +40,11 @@ def node_monitor(payload: NodeMonitorIn, db: Session = Depends(get_db)):
     if door is not None:
         door_heartbeat.touch(db, door)          # a talking node means an online door
     if not settings.DOOR_LIVE_VIEW_ENABLED:
-        return {"stream": False}
+        return {"stream": False, "unlock": mon.take_unlock(payload.door_code)}
     for e in payload.events:
         if e.kind in _EVENT_KINDS:
             mon.add_event(payload.door_code, e.kind, e.text)
-    return {"stream": mon.node_poll(payload.door_code)}
+    return {"stream": mon.node_poll(payload.door_code), "unlock": mon.take_unlock(payload.door_code)}
 
 
 @router.post("/api/face/node/monitor/frame", dependencies=[Depends(require_node_key)])
@@ -92,3 +92,36 @@ def monitor_frame(door_id: int, db: Session = Depends(get_db), admin=Depends(sec
     if jpeg is None:
         return Response(status_code=204)
     return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+def _resolve_requests(db: Session, door: models.Door) -> list:
+    pending = door_access_requests.pending_requests(db, door.door_id)
+    names = [a.requested_by_name or "unknown person" for a in pending]
+    for a in pending:
+        a.resolved = True
+    db.commit()
+    return names
+
+
+@router.post("/api/monitor/doors/{door_id}/let-in")
+def let_in(door_id: int, db: Session = Depends(get_db), admin=Depends(security.require_unrestricted_admin)):
+    """Admin approves a pending door request: the node unlocks ONCE, for its normal unlock time. Needs a pending
+    request (so the button cannot be used to open a door nobody asked for); the approval expires after 60 s."""
+    door = _door(db, door_id)
+    if not door_access_requests.pending_requests(db, door.door_id):
+        raise HTTPException(status_code=409, detail="There is no pending request at this door")
+    who = _resolve_requests(db, door)
+    mon.approve_unlock(door.code)
+    mon.add_event(door.code, "admin_unlock", f"{admin.name} let {', '.join(who)} in")
+    audit_service.log(db, actor=admin, action="remote_entry_approved", resource_type="door", resource_id=door.door_id,
+                      resource_label=f"{door.name} ({door.code})", description=f"Entry approved for: {', '.join(who)}")
+    return {"approved": True}
+
+
+@router.post("/api/monitor/doors/{door_id}/reject")
+def reject_entry(door_id: int, db: Session = Depends(get_db), admin=Depends(security.require_unrestricted_admin)):
+    door = _door(db, door_id)
+    who = _resolve_requests(db, door)
+    audit_service.log(db, actor=admin, action="remote_entry_rejected", resource_type="door", resource_id=door.door_id,
+                      resource_label=f"{door.name} ({door.code})", description=f"Entry refused for: {', '.join(who) or 'nobody'}")
+    return {"rejected": True}
