@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
 import { zonedNow } from "./timetableModel";
+import { useCampusTz } from "./campusTime";
 
 const DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -56,6 +57,8 @@ function computeStatus(w) {
 }
 
 export default function ScheduledAccessSection({ staff }) {
+  const zone = useCampusTz();
+  campusTz = zone;
   const [windows, setWindows] = useState([]);
   const [doors, setDoors] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -77,7 +80,6 @@ export default function ScheduledAccessSection({ staff }) {
     setLoading(true);
     setErr(null);
     try {
-      api.getTimetable(staff.user_id).then((t) => { if (t?.timezone) campusTz = t.timezone; }).catch(() => {});
       const [windowList, doorList] = await Promise.all([
         api.listAccessWindows({ userId: staff.user_id }),
         api.listDoors(),

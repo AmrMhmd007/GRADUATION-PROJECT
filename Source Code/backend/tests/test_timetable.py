@@ -120,3 +120,8 @@ def test_permanent_assignment_is_reported_and_always_opens(client, admin_token, 
     assert [p["door_code"] for p in r.json()["permanent_access"]] == ["T9"]
     off_hours = datetime.datetime(2026, 12, 6, 3, 0)   # a Sunday 03:00: outside the slot
     assert aas.evaluate_door_authorization(db_session, u, a, now=off_hours)["authorized"] is True
+
+
+def test_system_settings_report_campus_timezone(client, admin_token):
+    r = client.get("/api/system/settings", headers=_h(admin_token)).json()
+    assert r["campus_timezone"] and "checkout_time" in r

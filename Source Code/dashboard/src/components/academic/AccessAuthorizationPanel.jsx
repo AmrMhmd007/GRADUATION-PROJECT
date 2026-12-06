@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
+import { useCampusTz } from "./campusTime";
+import { DAYS, zonedNow, toMinutes } from "./timetableModel";
 
 // Stage B — "Access Decision UX" / "Authorization Source" (admin-only,
 // shown from RoomProfile for ANY door, critical or room). This deliberately
@@ -30,6 +32,7 @@ import { api } from "../../api/client";
 // this panel without a manual reopen — the actual proof a check happened,
 // not just a claim in this panel's own state.
 export default function AccessAuthorizationPanel({ doorId, door, onChecked }) {
+  const campusTz = useCampusTz();
   const [assignments, setAssignments] = useState(null);
   const [windows, setWindows] = useState(null);
   const [users, setUsers] = useState([]);
@@ -108,7 +111,9 @@ export default function AccessAuthorizationPanel({ doorId, door, onChecked }) {
     if (w.recurring) {
       if (w.valid_until && new Date(`${w.valid_until}Z`) < now) return { label: "Expired", kind: "expired" };
       if (w.valid_from && new Date(`${w.valid_from}Z`) > now) return { label: "Upcoming", kind: "pending" };
-      return { label: "Recurring", kind: "active" };
+      const z = zonedNow(campusTz);
+      if (z.weekday === w.day_of_week && z.hm >= toMinutes(w.start_time) && z.hm < toMinutes(w.end_time)) return { label: "Active now", kind: "active" };
+      return { label: "Recurring", kind: "pending" };
     }
     const start = new Date(`${w.start_at}Z`);
     const end = new Date(`${w.end_at}Z`);
@@ -171,7 +176,7 @@ export default function AccessAuthorizationPanel({ doorId, door, onChecked }) {
                       <div>
                         {userLabel(w.user_id)}
                         {w.recurring ? (
-                          <span className="muted"> &middot; weekly, {w.start_time?.slice(0, 5)}–{w.end_time?.slice(0, 5)} UTC</span>
+                          <span className="muted"> &middot; {DAYS[w.day_of_week]} {w.start_time?.slice(0, 5)}–{w.end_time?.slice(0, 5)} ({campusTz}), weekly</span>
                         ) : (
                           <span className="muted"> &middot; {new Date(`${w.start_at}Z`).toLocaleString()} – {new Date(`${w.end_at}Z`).toLocaleString()}</span>
                         )}

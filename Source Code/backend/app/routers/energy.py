@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import models, schemas, security
+from ..config import settings
 from ..database import get_db
 from ..services import audit_service, energy_service
 
@@ -57,7 +58,7 @@ def door_power_readings(door_id: int, limit: int = 100, db: Session = Depends(ge
 
 @router.get("/system/settings", response_model=schemas.SystemSettingsOut)
 def get_system_settings(db: Session = Depends(get_db), _user=Depends(security.get_current_user)):
-    return schemas.SystemSettingsOut(checkout_time=energy_service.get_checkout_time(db))
+    return schemas.SystemSettingsOut(checkout_time=energy_service.get_checkout_time(db), campus_timezone=settings.CAMPUS_TIMEZONE)
 
 
 @router.put("/system/settings", response_model=schemas.SystemSettingsOut)
@@ -70,7 +71,7 @@ def update_system_settings(payload: schemas.SystemSettingsUpdate, db: Session = 
     energy_service.set_checkout_time(db, payload.checkout_time)
     audit_service.log(db, actor=_admin, action="update", resource_type="system_settings",
                        resource_label="checkout_time", description=f"checkout_time set to {payload.checkout_time}")
-    return schemas.SystemSettingsOut(checkout_time=payload.checkout_time)
+    return schemas.SystemSettingsOut(checkout_time=payload.checkout_time, campus_timezone=settings.CAMPUS_TIMEZONE)
 
 
 @router.post("/system/run-checkout-sweep", response_model=schemas.CheckoutSweepResult)

@@ -780,6 +780,7 @@ class PowerReadingOut(BaseModel):
 
 class SystemSettingsOut(BaseModel):
     checkout_time: str  # "HH:MM", 24h
+    campus_timezone: Optional[str] = None   # weekly (recurring) access windows are read in this zone
 
 
 class SystemSettingsUpdate(BaseModel):
