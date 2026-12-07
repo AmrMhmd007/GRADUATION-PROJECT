@@ -5,7 +5,7 @@ const TYPE_LABEL = { lab: "Labs", lecture: "Lecture halls", tutorial: "Tutorial 
 
 // Upload the registrar's timetable (PDF) or the Excel template for ONE college. The system reads the departments,
 // courses, labs / lecture halls and weekly classes, shows them organised, and only saves after one confirmation.
-// Lecturer names are not read from the file; attach lecturers afterwards from each course's schedule.
+// Doctors / TAs are read from the PDF's Arabic text (English spelling) and can be created in the same step.
 export default function ScheduleImportModal({ colleges, onClose, onDone, replaceImport }) {
   const [step, setStep] = useState("pick");          // pick | preview | done
   const [facultyId, setFacultyId] = useState(() => {
@@ -72,7 +72,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
             <p className="muted">
               Upload the registrar&apos;s timetable PDF (one page per programme / term / group) or an Excel sheet.
               The system reads the departments, courses, labs and lecture halls and the weekly classes. Nothing is
-              saved until you confirm. Lecturer names are not imported.
+              saved until you confirm. Doctors and teaching assistants in the file are read too (أ.د / أ.م.د / د = Doctor, م = TA, م.م = Asst. TA).
             </p>
             <label style={{ display: "block", margin: "10px 0" }}>College{" "}
               <select value={facultyId} onChange={(e) => setFacultyId(e.target.value)}>
@@ -137,7 +137,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
                       {pv.lecturers.map((l) => (
                         <tr key={l.en}>
                           <td><strong>{l.en}</strong>{l.approx ? " ⚠" : ""}<div className="muted" dir="rtl">{l.ar}</div></td>
-                          <td>{l.title || "—"}{l.exists ? <div className="muted">already exists</div> : null}</td>
+                          <td>{l.title || "—"} <span className="muted">({l.role === "doctor" ? "Doctor" : "TA"})</span>{l.exists ? <div className="muted">already exists</div> : null}</td>
                           <td>{l.programs.join(", ")}</td>
                           <td>{l.courses.join(", ")}</td>
                           <td>{l.rooms.join(", ") || "—"}</td>

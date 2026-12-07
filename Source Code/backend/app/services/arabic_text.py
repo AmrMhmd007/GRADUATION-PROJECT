@@ -215,7 +215,7 @@ def decode_chars(chars, decoder):
 # ------------------------------------------------------------------ names in a timetable cell
 _TITLES = {                          # letters before the "/" -> (English title, staff role)
     "اد": ("Prof.", "doctor"), "امد": ("Assoc. Prof.", "doctor"), "د": ("Dr.", "doctor"),
-    "م": ("Lecturer", "doctor"), "مم": ("Asst. Lecturer", "instructor"), "معيد": ("Teaching Assistant", "instructor"),
+    "م": ("TA", "instructor"), "مم": ("Asst. TA", "instructor"), "معيد": ("TA", "instructor"),
 }
 
 

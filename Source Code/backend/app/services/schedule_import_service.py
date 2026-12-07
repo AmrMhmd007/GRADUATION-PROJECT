@@ -83,8 +83,10 @@ def room_types(rows):
     return {room: sorted(k, key=lambda x: _KIND_ORDER[x])[0] for room, k in kinds.items()}
 
 
-_ACADEMIC_TITLE = {"Prof.": "Professor", "Assoc. Prof.": "Associate Professor", "Dr.": None, "Lecturer": "Lecturer",
-                   "Asst. Lecturer": "Teaching Assistant"}
+# أ.د = Professor, أ.م.د = Associate Professor, د = Doctor (all "doctor" accounts);
+# م = TA (معيد), م.م = assistant TA (معيد مساعد) (both "instructor" accounts)
+_ACADEMIC_TITLE = {"Prof.": "Professor", "Assoc. Prof.": "Associate Professor", "Dr.": None, "TA": "Teaching Assistant",
+                   "Asst. TA": "Teaching Assistant"}
 
 
 def _people(row):
