@@ -26,6 +26,14 @@ MEDIA_DIR.mkdir(exist_ok=True)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    try:  # a missed `python migrate_students.py` must not break the timetable screens
+        from sqlalchemy import inspect as _inspect, text as _text
+        _cols = {c["name"] for c in _inspect(engine).get_columns("course_slots")}
+        if "import_id" not in _cols:
+            with engine.begin() as _c:
+                _c.execute(_text("ALTER TABLE course_slots ADD COLUMN import_id INTEGER"))
+    except Exception:
+        logging.getLogger("app.config").warning("Could not check course_slots.import_id; run migrate_students.py")
     for _w in insecure_configuration_warnings():
         logging.getLogger("app.config").warning("Configuration: %s", _w)
     try:  # report-only; must never stop start-up, and never prints a secret
