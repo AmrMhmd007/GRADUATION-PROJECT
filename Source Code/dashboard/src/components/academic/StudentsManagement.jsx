@@ -3,6 +3,7 @@ import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
 import EnrollmentRequests from "./EnrollmentRequests";
+import BulkImportPanel from "./BulkImportPanel";
 
 const YEARS = [1, 2, 3, 4, 5, 6, 7];
 const EMPTY = { name: "", email: "", student_number: "", student_group: "", password: "", faculty_id: "", department_id: "", study_year: "" };
@@ -20,6 +21,7 @@ export default function StudentsManagement({ colleges, departments, onChanged })
   const [search, setSearch] = useState("");
 
   const [showAdd, setShowAdd] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [formErr, setFormErr] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -135,12 +137,21 @@ export default function StudentsManagement({ colleges, departments, onChanged })
             courses from the student portal; you approve the registrations.
           </p>
         </div>
-        <button className="secondary" type="button" onClick={() => (showAdd ? setShowAdd(false) : startAdd())}>
-          {showAdd ? "Cancel" : "+ Add Student"}
-        </button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="secondary" type="button" onClick={() => setShowImport(true)}>Import from Excel</button>
+          <button className="secondary" type="button" onClick={() => (showAdd ? setShowAdd(false) : startAdd())}>
+            {showAdd ? "Cancel" : "+ Add Student"}
+          </button>
+        </div>
       </div>
 
       <EnrollmentRequests />
+
+      {showImport && (
+        <BulkImportPanel title="Import students from Excel" templatePath="/api/students/import/template"
+          templateName="students-import-template.xlsx" upload={(f) => api.importStudents(f)}
+          onDone={() => { load(); onChanged?.(); }} onClose={() => setShowImport(false)} />
+      )}
 
       {showAdd && (
         <form className="aa-inline-form aa-inline-form-wide" onSubmit={submit} style={{ flexWrap: "wrap" }}>

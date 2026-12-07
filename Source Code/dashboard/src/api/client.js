@@ -201,6 +201,19 @@ export const api = {
   listUsers: () => request("/api/users"),
   createUser: (user) => request("/api/users", { method: "POST", body: user }),
   importUsers: (file, role) => uploadRequest("/api/users/import", file, { role }),
+  importStudents: (file) => uploadRequest("/api/students/import", file),
+  downloadTemplate: async (path, filename) => {
+    const token = getToken();
+    const resp = await safeFetch(`${BASE_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (resp.status !== 200) throw new Error("Could not download the template");
+    const url = URL.createObjectURL(await resp.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  },
+  listScheduleImports: () => request("/api/schedule-imports"),
+  deleteScheduleImport: (id, removeCreated) =>
+    request(`/api/schedule-imports/${id}?remove_created=${removeCreated ? "true" : "false"}`, { method: "DELETE" }),
   deleteUser: (userId) => request(`/api/users/${userId}`, { method: "DELETE" }),
 
   listDoors: () => request("/api/doors"),

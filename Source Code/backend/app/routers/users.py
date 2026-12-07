@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 from typing import List
 
+from fastapi.responses import StreamingResponse
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from openpyxl import load_workbook
 from sqlalchemy.orm import Session
@@ -301,18 +302,49 @@ def update_staff_profile(user_id: int, payload: schemas.StaffUpdate, db: Session
     return staff
 
 
+STAFF_IMPORT_HEADERS = ["Name", "Email", "Staff ID", "Password", "College", "Department", "Title", "Phone", "Specialization"]
+_TITLES = {"professor": "Professor", "associate professor": "Associate Professor", "assistant professor": "Assistant Professor",
+           "lecturer": "Lecturer", "instructor": "Instructor", "teaching assistant": "Teaching Assistant",
+           "assistant lecturer": "Teaching Assistant"}
+
+
+def _find_department(db, faculty_id, text):
+    key = (text or "").strip().lower()
+    for d in db.query(models.Department).filter(models.Department.faculty_id == faculty_id).all():
+        if key in {d.name.lower(), (d.code or "").lower()}:
+            return d
+    return None
+
+
+@router.get("/import/template")
+def import_template(role: str = "doctor", admin=Depends(security.require_admin)):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Staff"
+    ws.append(STAFF_IMPORT_HEADERS)
+    for c in ws[1]:
+        c.font = Font(bold=True)
+    ws.append(["Dr. Ahmed Ali", "ahmed.ali@aiu.is", "D-1001", "", "Engineering Science", "Electronics and Communication",
+               "Professor" if role == "doctor" else "Teaching Assistant", "", ""])
+    for col, w in zip("ABCDEFGHI", (26, 28, 12, 14, 24, 30, 22, 14, 24)):
+        ws.column_dimensions[col].width = w
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers={"Content-Disposition": f'attachment; filename="{role}-import-template.xlsx"'})
+
+
 @router.post("/import")
 async def import_users(role: str = Form(...), file: UploadFile = File(...),
                         db: Session = Depends(get_db), admin=Depends(security.require_admin)):
-    """Bulk-creates TAs or doctors from an uploaded .xlsx — for importing a
-    whole staff roster at once instead of adding each one by hand. Expected
-    columns (header row, any order, case-insensitive): Name (required), and
-    optionally Email (auto-generated as name@aiu.is if blank), Password
-    (a random one is generated if blank), and Faculty (created if it
-    doesn't already exist). Generated passwords are returned in the
-    response since they can't be recovered later — bcrypt only stores the
-    hash — so the admin needs to copy them out immediately to hand out.
-    """
+    """Bulk-creates doctors or TAs from an .xlsx. Header row, any order, case-insensitive. Required: Name.
+    Optional: Email (name@aiu.is if blank), Staff ID, Password (random if blank), College, Department, Title
+    (Professor / Associate Professor / Assistant Professor / Lecturer / Instructor / Teaching Assistant), Phone,
+    Specialization. Every imported person must change their password at first sign-in. Generated passwords are
+    returned once (only the hash is stored), so the admin copies them out to hand out."""
     if role not in ("instructor", "doctor"):
         raise HTTPException(status_code=400, detail="role must be 'instructor' or 'doctor'")
     if not (file.filename or "").lower().endswith((".xlsx", ".xlsm")):
@@ -339,25 +371,34 @@ async def import_users(role: str = Form(...), file: UploadFile = File(...),
     col_name = find_col({"name", "full name", "fullname"})
     col_email = find_col({"email"})
     col_password = find_col({"password"})
-    col_faculty = find_col({"faculty"})
+    col_faculty = find_col({"faculty", "college"})
+    col_dept = find_col({"department", "dept"})
+    col_staff = find_col({"staff id", "staff_id", "id", "staffid"})
+    col_title = find_col({"title", "academic title"})
+    col_phone = find_col({"phone", "mobile"})
+    col_spec = find_col({"specialization", "specialisation"})
 
     if col_name is None:
-        raise HTTPException(
-            status_code=400,
-            detail="Sheet needs a Name column (Email, Password, and Faculty are optional).",
-        )
+        raise HTTPException(status_code=400, detail="Sheet needs a Name column. Download the template for the full list.")
 
     def cell(row, idx):
         if idx is None or idx >= len(row):
             return None
         v = row[idx]
-        return str(v).strip() if v is not None else None
+        if v is None:
+            return None
+        if isinstance(v, float) and v.is_integer():
+            v = int(v)
+        return str(v).strip() or None
 
-    existing_emails = {e for (e,) in db.query(models.User.email).all()}
-    faculty_by_name = {f.name: f for f in db.query(models.Faculty).all()}
+    existing_emails = {e.lower() for (e,) in db.query(models.User.email).all()}
+    existing_ids = {i for (i,) in db.query(models.User.staff_id).filter(models.User.staff_id.isnot(None)).all()}
+    faculty_by_name = {f.name.lower(): f for f in db.query(models.Faculty).all()}
 
     created, skipped, errors = [], [], []
     for row_num, row in enumerate(rows[1:], start=2):
+        if not any(c not in (None, "") for c in row):
+            continue
         name = cell(row, col_name)
         if not name:
             errors.append(f"Row {row_num}: missing name — skipped")
@@ -367,23 +408,51 @@ async def import_users(role: str = Form(...), file: UploadFile = File(...),
         if email in existing_emails:
             skipped.append(f"Row {row_num}: email '{email}' already exists — skipped")
             continue
+        staff_id = cell(row, col_staff)
+        if staff_id and staff_id in existing_ids:
+            skipped.append(f"Row {row_num}: staff ID '{staff_id}' already exists — skipped")
+            continue
+        title = cell(row, col_title)
+        if title:
+            title = _TITLES.get(title.lower())
+            if title is None:
+                errors.append(f"Row {row_num}: unknown title — use one of: " + ", ".join(sorted(set(_TITLES.values()))))
+                continue
 
         password = cell(row, col_password) or _random_password()
+        if len(password) < 8:
+            errors.append(f"Row {row_num}: password must be at least 8 characters — skipped")
+            continue
 
         faculty_name = cell(row, col_faculty)
         faculty_id = None
         if faculty_name:
-            faculty = faculty_by_name.get(faculty_name)
+            faculty = faculty_by_name.get(faculty_name.lower())
             if not faculty:
                 faculty = models.Faculty(name=faculty_name)
                 db.add(faculty)
                 db.flush()
-                faculty_by_name[faculty_name] = faculty
+                faculty_by_name[faculty_name.lower()] = faculty
             faculty_id = faculty.faculty_id
 
-        # A scope-restricted admin may only import staff into a college
-        # they're authorized for — mirrors create_user's require_faculty_access
-        # check below, closing a gap where bulk import bypassed it entirely.
+        department_id = None
+        dept_text = cell(row, col_dept)
+        if dept_text:
+            if faculty_id is None:
+                errors.append(f"Row {row_num}: a Department needs a College on the same row — skipped")
+                continue
+            dept = _find_department(db, faculty_id, dept_text)
+            if dept is None:
+                errors.append(f"Row {row_num}: department '{dept_text}' not found in '{faculty_name}' — skipped")
+                continue
+            try:
+                security.require_department_access(dept, admin, db)
+            except HTTPException:
+                errors.append(f"Row {row_num}: not authorized for department '{dept_text}' — skipped")
+                continue
+            department_id = dept.department_id
+
+        # A scope-restricted admin may only import staff into a college they're authorized for.
         if faculty_id is not None:
             try:
                 security.require_faculty_access(faculty_id, admin, db)
@@ -391,19 +460,23 @@ async def import_users(role: str = Form(...), file: UploadFile = File(...),
                 errors.append(f"Row {row_num}: not authorized to add staff to '{faculty_name}' — skipped")
                 continue
         elif security.is_scope_restricted(admin, db):
-            errors.append(f"Row {row_num}: missing Faculty column — required for a scoped admin — skipped")
+            errors.append(f"Row {row_num}: missing College column — required for a scoped admin — skipped")
             continue
 
         user = models.User(
-            name=name, email=email, role=role,
-            password_hash=security.hash_password(password),
-            faculty_id=faculty_id,
+            name=name, email=email, role=role, password_hash=security.hash_password(password), must_change_password=True,
+            faculty_id=faculty_id, department_id=department_id, staff_id=staff_id, academic_title=title,
+            phone=cell(row, col_phone), specialization=cell(row, col_spec),
         )
         db.add(user)
         existing_emails.add(email)
-        created.append({"name": name, "email": email, "password": password})
+        if staff_id:
+            existing_ids.add(staff_id)
+        created.append({"name": name, "email": email, "password": password, "staff_id": staff_id})
 
     db.commit()
+    audit_service.log(db, admin, "bulk_import", "user", resource_label=file.filename,
+                      description=f"role={role}: {len(created)} created, {len(skipped)} skipped, {len(errors)} errors")
     return {"created": created, "skipped": skipped, "errors": errors}
 
 

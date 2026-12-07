@@ -18,6 +18,10 @@ export default defineConfig({
     // machine. Combined with client.js's runtime API-host detection, no
     // per-device config is needed.
     host: true,
+    // Lets the dev server answer when reached through a tunnel hostname (e.g. *.trycloudflare.com).
+    allowedHosts: ['.trycloudflare.com', 'localhost', '.local'],
+    // Same-origin API for https dev (see VITE_USE_PROXY in src/api/client.js); harmless otherwise.
+    proxy: { '/api': 'http://127.0.0.1:8000', '/media': 'http://127.0.0.1:8000' },
     ...(httpsCert && httpsKey ? { https: { cert: fs.readFileSync(httpsCert), key: fs.readFileSync(httpsKey) } } : {}),
   },
 })

@@ -1792,8 +1792,27 @@ class CourseSlot(Base):
     instructor_label = Column(String(300), nullable=True)              # names as written in the source
     lecturer_ids = Column(String(120), nullable=True)                  # comma-separated user ids that were matched
     source = Column(String(10), nullable=False, default="manual")      # manual | import
+    import_id = Column(Integer, ForeignKey("schedule_imports.import_id"), nullable=True, index=True)
 
     __table_args__ = (CheckConstraint("kind IN ('lecture','tutorial','lab','online')", name="ck_course_slot_kind"),)
 
     course = relationship("Course")
     door = relationship("Door")
+
+
+class ScheduleImport(Base):
+    """One uploaded timetable (PDF/Excel). Lets an admin delete the whole upload or replace it with a new file;
+    the ids of what the import itself created are kept so they can be removed too when nothing else uses them."""
+    __tablename__ = "schedule_imports"
+
+    import_id = Column(Integer, primary_key=True, index=True)
+    filename = Column(String(200), nullable=True)
+    faculty_id = Column(Integer, ForeignKey("faculties.faculty_id"), nullable=False)
+    created_by_id = Column(Integer, ForeignKey("users.user_id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    slots_created = Column(Integer, nullable=False, default=0)
+    created_courses = Column(Text, nullable=True)       # JSON list of course ids this import created
+    created_doors = Column(Text, nullable=True)         # JSON list of door ids
+    created_departments = Column(Text, nullable=True)   # JSON list of department ids
+
+    faculty = relationship("Faculty")

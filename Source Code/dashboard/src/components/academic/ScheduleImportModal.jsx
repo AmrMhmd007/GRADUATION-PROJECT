@@ -6,9 +6,10 @@ const TYPE_LABEL = { lab: "Labs", lecture: "Lecture halls", tutorial: "Tutorial 
 // Upload the registrar's timetable (PDF) or the Excel template for ONE college. The system reads the departments,
 // courses, labs / lecture halls and weekly classes, shows them organised, and only saves after one confirmation.
 // Lecturer names are not read from the file; attach lecturers afterwards from each course's schedule.
-export default function ScheduleImportModal({ colleges, onClose, onDone }) {
+export default function ScheduleImportModal({ colleges, onClose, onDone, replaceImport }) {
   const [step, setStep] = useState("pick");          // pick | preview | done
   const [facultyId, setFacultyId] = useState(() => {
+    if (replaceImport?.faculty_id) return String(replaceImport.faculty_id);
     const eng = colleges.find((c) => /engineer/i.test(c.name));
     return String((eng || colleges[0])?.faculty_id || "");
   });
@@ -47,7 +48,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone }) {
     }
     setBusy(true); setErr(null);
     try {
-      setResult(await api.applyScheduleImport({ token: pv.token, departments, create_rooms: createRooms }));
+      setResult(await api.applyScheduleImport({ token: pv.token, departments, create_rooms: createRooms, replace_import_id: replaceImport?.import_id }));
       setStep("done");
       onDone?.();
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
@@ -62,7 +63,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone }) {
       <div role="dialog" aria-modal="true" aria-label="Import timetable" className="aa-modal aa-modal-wide"
            style={{ maxHeight: "88vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
-        <h3>Import timetable</h3>
+        <h3>{replaceImport ? `Replace “${replaceImport.filename}”` : "Import timetable"}</h3>
         {err && <div className="form-error">{err}</div>}
 
         {step === "pick" && (

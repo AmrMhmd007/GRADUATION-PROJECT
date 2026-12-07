@@ -7,9 +7,14 @@ password that the student must change at first sign-in.
 
 Scope: every endpoint is admin-only and honours college/department admin scope.
 """
+import io
+import re
+import secrets
+import string
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from .. import models, schemas, security
@@ -140,3 +145,126 @@ def delete_student(user_id: int, db: Session = Depends(get_db), admin=Depends(se
     audit_service.log(db, actor=admin, action="delete", resource_type="student", resource_id=user_id,
                       resource_label=label)
     return Response(status_code=204)
+
+
+# ------------------------------------------------------------------ Excel import
+IMPORT_HEADERS = ["Name", "Email", "Student ID", "Password", "College", "Department", "Year", "Group"]
+
+
+@router.get("/import/template")
+def import_template(admin=Depends(security.require_admin)):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Students"
+    ws.append(IMPORT_HEADERS)
+    for c in ws[1]:
+        c.font = Font(bold=True)
+    ws.append(["Sara Ali", "sara.ali@student.aiu.is", "22100439", "", "Engineering Science",
+               "Electronics and Communication", 3, "G2"])
+    for col, w in zip("ABCDEFGH", (24, 30, 12, 14, 24, 30, 6, 8)):
+        ws.column_dimensions[col].width = w
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers={"Content-Disposition": 'attachment; filename="students-import-template.xlsx"'})
+
+
+def _random_password():
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(10))
+
+
+@router.post("/import")
+async def import_students(file: UploadFile = File(...), db: Session = Depends(get_db),
+                          admin=Depends(security.require_admin)):
+    """Bulk-creates students from an .xlsx (header row, any order). Required: Name, Student ID, College,
+    Department, Year. Optional: Email (<student id>@student.aiu.is if blank), Password (random if blank), Group.
+    Everyone must change their password at first sign-in; generated passwords are returned once."""
+    if not (file.filename or "").lower().endswith((".xlsx", ".xlsm")):
+        raise HTTPException(status_code=400, detail="Please upload an .xlsx (Excel) file")
+    from openpyxl import load_workbook
+    data = await file.read()
+    try:
+        rows = list(load_workbook(io.BytesIO(data), data_only=True, read_only=True).active.iter_rows(values_only=True))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Couldn't read that file — is it a valid .xlsx?")
+    if not rows:
+        raise HTTPException(status_code=400, detail="That sheet is empty")
+    header = [str(c).strip().lower() if c is not None else "" for c in rows[0]]
+
+    def col(*names):
+        return next((i for i, h in enumerate(header) if h in names), None)
+
+    c_name, c_email, c_id, c_pw = col("name", "full name"), col("email"), col("student id", "id", "student_id"), col("password")
+    c_fac, c_dept, c_year, c_grp = col("college", "faculty"), col("department", "dept"), col("year", "study year", "level"), col("group")
+    if None in (c_name, c_id, c_fac, c_dept, c_year):
+        raise HTTPException(status_code=400, detail="Sheet needs Name, Student ID, College, Department and Year columns. "
+                                                    "Download the template.")
+
+    def cell(row, i):
+        if i is None or i >= len(row) or row[i] is None:
+            return None
+        v = row[i]
+        if isinstance(v, float) and v.is_integer():
+            v = int(v)
+        return str(v).strip() or None
+
+    emails = {e.lower() for (e,) in db.query(models.User.email).all()}
+    numbers = {n for (n,) in db.query(models.User.student_number).filter(models.User.student_number.isnot(None)).all()}
+    faculties = {f.name.lower(): f for f in db.query(models.Faculty).all()}
+    created, skipped, errors = [], [], []
+    for n, row in enumerate(rows[1:], start=2):
+        if not any(c not in (None, "") for c in row):
+            continue
+        name, sid = cell(row, c_name), cell(row, c_id)
+        if not name or not sid:
+            errors.append(f"Row {n}: name and student ID are required — skipped")
+            continue
+        email = (cell(row, c_email) or f"{sid}@student.aiu.is").lower()
+        if email in emails or sid in numbers:
+            skipped.append(f"Row {n}: '{sid}' / '{email}' already exists — skipped")
+            continue
+        fac = faculties.get((cell(row, c_fac) or "").lower())
+        if fac is None:
+            errors.append(f"Row {n}: college '{cell(row, c_fac)}' not found — skipped")
+            continue
+        try:
+            security.require_faculty_access(fac.faculty_id, admin, db)
+        except HTTPException:
+            errors.append(f"Row {n}: not authorized for college '{fac.name}' — skipped")
+            continue
+        key = (cell(row, c_dept) or "").lower()
+        dept = next((d for d in db.query(models.Department).filter(models.Department.faculty_id == fac.faculty_id)
+                     if key in {d.name.lower(), (d.code or "").lower()}), None)
+        if dept is None:
+            errors.append(f"Row {n}: department '{cell(row, c_dept)}' not found in '{fac.name}' — skipped")
+            continue
+        try:
+            security.require_department_access(dept, admin, db)
+        except HTTPException:
+            errors.append(f"Row {n}: not authorized for department '{dept.name}' — skipped")
+            continue
+        try:
+            year = int(re.search(r"\d+", cell(row, c_year) or "").group())
+            if not 1 <= year <= 7:
+                raise ValueError
+        except (AttributeError, ValueError):
+            errors.append(f"Row {n}: Year must be a number from 1 to 7 — skipped")
+            continue
+        password = cell(row, c_pw) or _random_password()
+        if len(password) < 8:
+            errors.append(f"Row {n}: password must be at least 8 characters — skipped")
+            continue
+        db.add(models.User(name=name, email=email, role="student", password_hash=security.hash_password(password),
+                           must_change_password=True, faculty_id=fac.faculty_id, department_id=dept.department_id,
+                           student_number=sid, study_year=year, student_group=(cell(row, c_grp) or "").upper() or None))
+        emails.add(email)
+        numbers.add(sid)
+        created.append({"name": name, "email": email, "password": password, "student_id": sid})
+    db.commit()
+    audit_service.log(db, admin, "bulk_import", "student", resource_label=file.filename,
+                      description=f"{len(created)} created, {len(skipped)} skipped, {len(errors)} errors")
+    return {"created": created, "skipped": skipped, "errors": errors}

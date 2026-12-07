@@ -24,6 +24,13 @@ if "student_group" not in cols:
     print("Added users.student_group")
 cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_student_number ON users(student_number)")
 
+tables = {r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+if "course_slots" in tables:
+    slot_cols = {r[1] for r in cur.execute("PRAGMA table_info(course_slots)")}
+    if "import_id" not in slot_cols:
+        cur.execute("ALTER TABLE course_slots ADD COLUMN import_id INTEGER")
+        print("Added course_slots.import_id")
+
 sql = cur.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()[0]
 old = "role IN ('admin','instructor','doctor')"
 if old in sql:

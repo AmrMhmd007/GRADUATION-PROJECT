@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import StaffProfile from "./StaffProfile";
+import BulkImportPanel from "./BulkImportPanel";
 
 const ACADEMIC_TITLES = [
   "Professor", "Associate Professor", "Assistant Professor",
@@ -56,6 +57,7 @@ export default function StaffManagement({ role, roleLabel, roleLabelPlural, coll
   const [search, setSearch] = useState("");
 
   const [showAdd, setShowAdd] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", password: "", faculty_id: "", department_id: "" });
   const [addErr, setAddErr] = useState(null);
   const [addBusy, setAddBusy] = useState(false);
@@ -151,10 +153,19 @@ export default function StaffManagement({ role, roleLabel, roleLabelPlural, coll
           <h2 className="aa-title">{roleLabelPlural}</h2>
           <p className="aa-subtitle">Every {roleLabel.toLowerCase()} you're authorized to manage, across every college and department.</p>
         </div>
-        <button className="secondary" type="button" onClick={() => setShowAdd((v) => !v)}>
-          {showAdd ? "Cancel" : `+ Add ${roleLabel}`}
-        </button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="secondary" type="button" onClick={() => setShowImport(true)}>Import from Excel</button>
+          <button className="secondary" type="button" onClick={() => setShowAdd((v) => !v)}>
+            {showAdd ? "Cancel" : `+ Add ${roleLabel}`}
+          </button>
+        </div>
       </div>
+
+      {showImport && (
+        <BulkImportPanel title={`Import ${roleLabelPlural} from Excel`} templatePath={`/api/users/import/template?role=${role}`}
+          templateName={`${role}-import-template.xlsx`} upload={(f) => api.importUsers(f, role)}
+          onDone={() => { load(); onChanged?.(); }} onClose={() => setShowImport(false)} />
+      )}
 
       {showAdd && (
         <form className="aa-inline-form aa-inline-form-wide" onSubmit={handleAdd} style={{ flexWrap: "wrap" }}>

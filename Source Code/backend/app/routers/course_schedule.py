@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Union
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, security
@@ -59,6 +60,16 @@ def _slot_out(sl):
 def _slots(db, course_id):
     return (db.query(models.CourseSlot).filter(models.CourseSlot.course_id == course_id)
             .order_by(models.CourseSlot.day_of_week, models.CourseSlot.start_time).all())
+
+
+@router.get("/api/course-schedule/summary")
+def schedule_summary(db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """{course_id: {lecture: n, tutorial: n, lab: n, online: n}} so the Courses page can show what each course has."""
+    out = {}
+    for course_id, kind, n in (db.query(models.CourseSlot.course_id, models.CourseSlot.kind, func.count())
+                               .group_by(models.CourseSlot.course_id, models.CourseSlot.kind).all()):
+        out.setdefault(course_id, {})[kind] = n
+    return out
 
 
 @router.get("/api/courses/{course_id}/schedule")
@@ -150,7 +161,7 @@ async def import_preview(faculty_id: int, file: UploadFile = File(...), db: Sess
     if not rows:
         raise HTTPException(status_code=400, detail="No classes were found in this file.")
     try:
-        return imp.preview(db, admin, rows, errors, faculty_id)
+        return imp.preview(db, admin, rows, errors, faculty_id, file.filename)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
@@ -159,14 +170,42 @@ class ApplyIn(BaseModel):
     token: str
     departments: Dict[str, Union[int, str]]     # programme code -> existing department id, or a new department's name
     create_rooms: bool = True
+    replace_import_id: Optional[int] = None      # delete that earlier upload's classes first (replace the file)
 
 
 @router.post("/api/schedule-import/apply")
 def import_apply(p: ApplyIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
     try:
-        res = imp.apply(db, admin, p.token, p.departments, p.create_rooms)
+        res = imp.apply(db, admin, p.token, p.departments, p.create_rooms, p.replace_import_id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     audit_service.log(db, admin, "course_schedule_import", "course", resource_label="timetable file",
                       description=", ".join(f"{k}={v}" for k, v in res.items()))
+    return res
+
+
+@router.get("/api/schedule-imports")
+def list_imports(db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    allowed = security.authorized_faculty_ids(admin, db)
+    out = []
+    for r in db.query(models.ScheduleImport).order_by(models.ScheduleImport.created_at.desc()).all():
+        if allowed is not None and r.faculty_id not in allowed:
+            continue
+        n = db.query(func.count()).select_from(models.CourseSlot).filter(models.CourseSlot.import_id == r.import_id).scalar()
+        out.append({"import_id": r.import_id, "filename": r.filename, "faculty_id": r.faculty_id,
+                    "college": r.faculty.name if r.faculty else None, "created_at": r.created_at, "classes": n})
+    return out
+
+
+@router.delete("/api/schedule-imports/{import_id}")
+def delete_import(import_id: int, remove_created: bool = False, db: Session = Depends(get_db),
+                  admin=Depends(security.require_admin)):
+    """Deletes an uploaded timetable. remove_created=true also deletes the courses, rooms and departments it created
+    when nothing else uses them."""
+    try:
+        res = imp.delete_import(db, admin, import_id, remove_created)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    audit_service.log(db, admin, "course_schedule_import_delete", "course", resource_id=import_id,
+                      resource_label="timetable file", description=", ".join(f"{k}={v}" for k, v in res.items()))
     return res

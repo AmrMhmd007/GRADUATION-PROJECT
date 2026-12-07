@@ -1,11 +1,11 @@
-"""Baseline: the schema as of Phase 1C (46 tables).
+"""Baseline: the schema as of Phase 1C (47 tables).
 
 Revision ID: 0001_baseline
 Revises:
 Create Date: 2026-11-15
 
 WHAT THIS DOES
-  Creates any of the 46 baseline tables that do not exist yet
+  Creates any of the 47 baseline tables that do not exist yet
   (CREATE TABLE IF NOT EXISTS semantics via checkfirst). It NEVER alters,
   drops, truncates or rewrites an existing table or row, so it is safe on:
     - an empty database  -> builds the whole schema;
@@ -43,7 +43,7 @@ BASELINE_TABLES = frozenset("""
     occupancy_events devices automation_logs automation_rules hardware_health zone_schedules audit_logs
     event_investigations face_credentials occupancy_readings device_telemetry device_fault_alerts
     hvac_systems hvac_vents hvac_readings device_identities device_security_events device_message_nonces timetable_requests
-    student_enrollments lecture_sessions attendance_records attendance_reports course_slots
+    student_enrollments lecture_sessions attendance_records attendance_reports course_slots schedule_imports
 """.split())
 
 

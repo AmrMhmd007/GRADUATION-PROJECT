@@ -143,7 +143,8 @@ def test_student_sees_only_courses_of_own_year_and_bulk_approve(client, admin_to
                         models.Course(department_id=dep, code="NOLVL", name="No level")])
     db_session.commit()
     stok = client.post("/api/auth/login", json={"email": "s@x.edu", "password": "pw123456"}).json()["access_token"]
-    codes = {c["code"] for c in client.get("/api/student/courses", headers=H(stok)).json()}
+    listed = client.get("/api/student/courses", headers=H(stok)).json()
+    codes = {c["code"] for c in listed}
     assert codes == {"DSP", "Y3B"}
     y5 = db_session.query(models.Course).filter_by(code="Y5").first()
     assert client.post("/api/student/enrollments", json={"course_id": y5.course_id}, headers=H(stok)).status_code == 403

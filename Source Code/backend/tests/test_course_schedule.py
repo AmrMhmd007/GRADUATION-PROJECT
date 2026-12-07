@@ -63,9 +63,13 @@ def test_excel_preview_apply_and_idempotent(client, admin_token, instructor_toke
     body = {"token": j["token"], "departments": {"ELE": dept.department_id, "MEC": "Mechanical Engineering"}}
     r = client.post("/api/schedule-import/apply", json=body, headers=H(admin_token))
     assert r.status_code == 200, r.text
-    assert r.json() == {"departments_created": 1, "courses_created": 2, "rooms_created": 3, "slots_created": 3,
-                        "slots_skipped": 0}
+    assert {k: v for k, v in r.json().items() if k != "import_id"} == {
+        "departments_created": 1, "courses_created": 2, "rooms_created": 3, "slots_created": 3, "slots_skipped": 0}
     assert db_session.query(models.Door).filter_by(code="B11-1065").first().name == "Lab B11-1065"
+    assert db_session.query(models.Course).filter_by(code="ECE301").first().semester == "3"      # term number as written
+    assert db_session.query(models.Course).filter_by(code="ECE301").first().level == "2"
+    summ = client.get("/api/course-schedule/summary", headers=H(admin_token)).json()
+    assert summ[str(db_session.query(models.Course).filter_by(code="ECE302").first().course_id)] == {"lab": 1}
     assert db_session.query(models.Department).filter_by(name="Mechanical Engineering", faculty_id=fid).count() == 1
     again = client.post(f"/api/schedule-import/preview?faculty_id={fid}", files=files, headers=H(admin_token)).json()
     r2 = client.post("/api/schedule-import/apply", json={**body, "token": again["token"]}, headers=H(admin_token)).json()
@@ -89,3 +93,37 @@ def test_registrar_pdf_parses(client, admin_token, db_session):
     first = [r for r in rows if r["program"] == "Fresh" and r["group"] == "G1" and r["course_code"] == "PHY111"][0]
     assert (first["kind"], first["day_of_week"], first["start_time"], first["end_time"]) == ("lecture", 6, "09:00", "10:45")
     assert first["rooms"] == ["B11-1065"] and first["section_id"] == "3056" and first["instructors"] == []
+
+
+def test_delete_and_replace_an_upload(client, admin_token, db_session):
+    c, doc, door, dept = _setup(db_session)
+    fid = dept.faculty_id
+    def up(rows):
+        files = {"file": ("plan.xlsx", _xlsx(rows), "application/octet-stream")}
+        j = client.post(f"/api/schedule-import/preview?faculty_id={fid}", files=files, headers=H(admin_token)).json()
+        return client.post("/api/schedule-import/apply", json={"token": j["token"], "departments": {"ELE": dept.department_id}},
+                           headers=H(admin_token), ).json()
+    a = up([["ELE", 1, 1, "G1", "NEW101", "Intro", "Lecture", "Sun", "09:00", "10:45", "B99-1", "1", ""]])
+    imports = client.get("/api/schedule-imports", headers=H(admin_token)).json()
+    assert len(imports) == 1 and imports[0]["classes"] == 1 and imports[0]["filename"] == "plan.xlsx"
+    # replace: the old classes go, the new file's come in
+    files = {"file": ("plan2.xlsx", _xlsx([["ELE", 1, 1, "G1", "NEW101", "Intro", "Lab", "Mon", "11:00", "12:30", "B99-1", "2", ""]]),
+                      "application/octet-stream")}
+    j = client.post(f"/api/schedule-import/preview?faculty_id={fid}", files=files, headers=H(admin_token)).json()
+    r = client.post("/api/schedule-import/apply", json={"token": j["token"], "departments": {"ELE": dept.department_id},
+                                                         "replace_import_id": a["import_id"]}, headers=H(admin_token))
+    assert r.status_code == 200 and r.json()["slots_created"] == 1
+    kinds = [s.kind for s in db_session.query(models.CourseSlot).all()]
+    assert kinds == ["lab"] and len(client.get("/api/schedule-imports", headers=H(admin_token)).json()) == 1
+    # delete only the classes: the course/room stay
+    new_id = r.json()["import_id"]
+    d = client.delete(f"/api/schedule-imports/{new_id}", headers=H(admin_token)).json()
+    assert d["slots_deleted"] == 1 and d["courses_deleted"] == 0
+    assert db_session.query(models.Course).filter_by(code="NEW101").count() == 1
+    # delete with created items: they were created by the FIRST upload, which is already gone -> upload a third time
+    b = up([["ELE", 1, 1, "G1", "NEW202", "Other", "Lecture", "Sun", "09:00", "10:45", "B99-2", "3", ""]])
+    d2 = client.delete(f"/api/schedule-imports/{b['import_id']}?remove_created=true", headers=H(admin_token)).json()
+    assert d2["courses_deleted"] == 1 and d2["rooms_deleted"] == 1
+    assert db_session.query(models.Course).filter_by(code="NEW202").count() == 0
+    assert db_session.query(models.Door).filter_by(code="B99-2").count() == 0
+    assert client.delete("/api/schedule-imports/9999", headers=H(admin_token)).status_code == 404

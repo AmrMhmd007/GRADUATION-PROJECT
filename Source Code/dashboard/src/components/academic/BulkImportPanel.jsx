@@ -1,0 +1,68 @@
+import { useRef, useState } from "react";
+import { api } from "../../api/client";
+
+// Excel import for people: download the template, fill it in, upload it. Shows what was created (with the
+// generated passwords, once) and which rows were skipped and why.
+export default function BulkImportPanel({ title, templatePath, templateName, upload, onDone, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [res, setRes] = useState(null);
+  const ref = useRef(null);
+
+  async function pick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusy(true); setErr(null);
+    try { setRes(await upload(file)); onDone?.(); } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
+  }
+
+  function csv() {
+    const cols = Object.keys(res.created[0] || {});
+    const lines = [cols.join(","), ...res.created.map((r) => cols.map((c) => `"${String(r[c] ?? "").replace(/"/g, '""')}"`).join(","))];
+    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "new-accounts.csv";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="aa-modal-backdrop" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="aa-modal aa-modal-wide"
+           style={{ maxHeight: "88vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
+        <h3>{title}</h3>
+        {err && <div className="form-error">{err}</div>}
+        {!res ? (
+          <>
+            <p className="muted">1) Download the Excel template. 2) Fill one row per person (leave Password blank to
+              generate one). 3) Upload it. Everyone must change their password at first sign-in.</p>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" className="secondary" onClick={() => api.downloadTemplate(templatePath, templateName).catch((e) => setErr(e.message))}>Download template</button>
+              <button type="button" disabled={busy} onClick={() => ref.current?.click()}>{busy ? "Importing…" : "Upload Excel file"}</button>
+              <input ref={ref} type="file" accept=".xlsx,.xlsm" hidden onChange={pick} />
+            </div>
+          </>
+        ) : (
+          <>
+            <p><strong>{res.created.length}</strong> created · {res.skipped.length} skipped · {res.errors.length} with errors</p>
+            {res.created.length > 0 && (
+              <>
+                <p className="muted">Save these passwords now — they are not shown again.</p>
+                <table className="aa-table"><thead><tr>{Object.keys(res.created[0]).map((c) => <th key={c}>{c}</th>)}</tr></thead>
+                  <tbody>{res.created.map((r, i) => <tr key={i}>{Object.values(r).map((v, j) => <td key={j}>{String(v ?? "")}</td>)}</tr>)}</tbody></table>
+                <button type="button" className="secondary" onClick={csv} style={{ marginTop: 8 }}>Download as CSV</button>
+              </>
+            )}
+            {[...res.errors, ...res.skipped].length > 0 && (
+              <ul style={{ color: "var(--danger, #b00020)", marginTop: 10 }}>
+                {[...res.errors, ...res.skipped].map((m, i) => <li key={i}>{m}</li>)}
+              </ul>
+            )}
+            <button type="button" onClick={onClose} style={{ marginTop: 10 }}>Done</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

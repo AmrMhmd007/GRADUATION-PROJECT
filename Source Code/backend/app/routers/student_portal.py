@@ -34,6 +34,26 @@ def _course_row(c):
 
 
 # ------------------------------------------------------------------ student side
+DAY_NAMES = DAYS
+
+
+def semester_number(course):
+    m = re.search(r"\d+", course.semester or "")
+    return int(m.group()) if m else None
+
+
+def _classes(db, course_id, group):
+    out = []
+    for sl in (db.query(models.CourseSlot).filter(models.CourseSlot.course_id == course_id)
+               .order_by(models.CourseSlot.day_of_week, models.CourseSlot.start_time).all()):
+        if group and sl.group_label and sl.group_label != group:
+            continue
+        out.append({"day": DAYS[sl.day_of_week], "start_time": sl.start_time.strftime("%H:%M"),
+                    "end_time": sl.end_time.strftime("%H:%M"), "kind": sl.kind,
+                    "room": sl.door.name if sl.door else sl.room_label, "group": sl.group_label})
+    return out
+
+
 def course_year(course):
     """The study year a course belongs to, from its free-text level ("5", "Year 5", "5th"); None if unset."""
     m = re.search(r"\d+", course.level or "")
@@ -52,9 +72,11 @@ def available_courses(student=Depends(security.require_student), db: Session = D
         if course_year(c) != student.study_year:
             continue
         e = mine.get(c.course_id)
-        out.append({**_course_row(c), "semester": c.semester, "same_department": c.department_id == student.department_id,
+        out.append({**_course_row(c), "year": student.study_year, "semester": semester_number(c) or c.semester,
+                    "same_department": c.department_id == student.department_id,
+                    "classes": _classes(db, c.course_id, student.student_group),
                     "status": e.status if e else None, "enrollment_id": e.enrollment_id if e else None})
-    out.sort(key=lambda r: (not r["same_department"], r["semester"] or "", r["code"]))
+    out.sort(key=lambda r: (r["semester"] if isinstance(r["semester"], int) else 99, not r["same_department"], r["code"]))
     return out
 
 

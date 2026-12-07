@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../AuthContext";
 import FaceIdCard from "../components/physical/FaceIdCard";
@@ -63,27 +63,37 @@ export default function StudentPortal() {
         <div className="ph-card-head"><h3>Course registration</h3></div>
         <p className="ph-small">Courses of your study year{user?.study_year ? ` (Year ${user.study_year})` : ""}. Request the ones you take; an admin approves them. Attendance is only recorded for approved courses.</p>
         <table className="aa-data-table">
-          <thead><tr><th>Course</th><th>Department</th><th>Semester</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Course</th><th>Classes</th><th>Status</th><th></th></tr></thead>
           <tbody>
-            {courses.map((c) => (
-              <tr key={c.course_id}>
-                <td><strong>{c.code}</strong><div className="muted">{c.name}</div></td>
-                <td>{c.department_name}</td>
-                <td>{c.semester || "—"}</td>
-                <td>{c.status ? label[c.status] : "—"}</td>
-                <td>
-                  {(!c.status || c.status === "rejected") && (
-                    <button type="button" className="link-button" disabled={busy === c.course_id}
-                            onClick={() => act(c.course_id, () => api.studentRequestCourse(c.course_id))}>Request</button>
-                  )}
-                  {c.status === "pending" && (
-                    <button type="button" className="link-button" disabled={busy === c.course_id}
-                            onClick={() => act(c.course_id, () => api.studentCancelEnrollment(c.enrollment_id))}>Cancel request</button>
-                  )}
-                </td>
-              </tr>
+            {courses.map((c, i) => (
+              <Fragment key={c.course_id}>
+                {(i === 0 || courses[i - 1].semester !== c.semester) && (
+                  <tr><td colSpan={4} style={{ background: "var(--surface-2, #f3f4f6)", fontWeight: 600 }}>
+                    Year {user?.study_year || c.year || "?"} · {typeof c.semester === "number" || /^\d+$/.test(String(c.semester)) ? `Semester ${c.semester}` : (c.semester || "No semester")}
+                  </td></tr>
+                )}
+                <tr>
+                  <td><strong>{c.code}</strong><div className="muted">{c.name}</div><div className="muted">{c.department_name}</div></td>
+                  <td>
+                    {(c.classes || []).length === 0 ? <span className="muted">—</span> : c.classes.map((k, j) => (
+                      <div key={j} className="ph-small">{k.day} {k.start_time}–{k.end_time} · {k.kind}{k.room ? ` · ${k.room}` : ""}{k.group ? ` · ${k.group}` : ""}</div>
+                    ))}
+                  </td>
+                  <td>{c.status ? label[c.status] : "—"}</td>
+                  <td>
+                    {(!c.status || c.status === "rejected") && (
+                      <button type="button" className="link-button" disabled={busy === c.course_id}
+                              onClick={() => act(c.course_id, () => api.studentRequestCourse(c.course_id))}>Request</button>
+                    )}
+                    {c.status === "pending" && (
+                      <button type="button" className="link-button" disabled={busy === c.course_id}
+                              onClick={() => act(c.course_id, () => api.studentCancelEnrollment(c.enrollment_id))}>Cancel request</button>
+                    )}
+                  </td>
+                </tr>
+              </Fragment>
             ))}
-            {courses.length === 0 && <tr><td colSpan={5} className="muted">No courses are listed for your study year yet. Ask the administration to add them.</td></tr>}
+            {courses.length === 0 && <tr><td colSpan={4} className="muted">No courses are listed for your study year yet. Ask the administration to add them.</td></tr>}
           </tbody>
         </table>
       </section>

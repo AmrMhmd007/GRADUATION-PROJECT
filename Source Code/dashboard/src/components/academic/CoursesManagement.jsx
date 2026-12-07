@@ -5,9 +5,12 @@ import CourseAssignmentsModal from "./CourseAssignmentsModal";
 import ConfirmDialog from "./ConfirmDialog";
 import CourseScheduleModal from "./CourseScheduleModal";
 import ScheduleImportModal from "./ScheduleImportModal";
+import ImportedTimetables from "./ImportedTimetables";
 
 const YEARS = ["1", "2", "3", "4", "5", "6", "7"];
-const SEMESTERS = ["Fall", "Spring", "Summer"];
+const SEMESTERS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+const semLabel = (v) => (/^\d+$/.test(String(v)) ? `Semester ${v}` : v);
+const semRank = (v) => { const m = String(v).match(/\d+/); return m ? Number(m[0]) : /fall/i.test(v) ? 1 : /spring/i.test(v) ? 2 : 99; };
 const yearOf = (c) => { const m = /\d+/.exec(c.level || ""); return m ? m[0] : ""; };
 
 // Global Courses Management — every course across every college/department
@@ -46,6 +49,8 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
   const [assignmentsCourse, setAssignmentsCourse] = useState(null);
   const [scheduleCourse, setScheduleCourse] = useState(null);
   const [showImport, setShowImport] = useState(false);
+  const [replaceImport, setReplaceImport] = useState(null);
+  const [importsKey, setImportsKey] = useState(0);
   const openedInitialRef = useRef(false);
 
   // Deep-linking: #tab=academic&aa_section=courses&aa_course=42 opens that
@@ -208,7 +213,6 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
       if (!sems.has(sem)) sems.set(sem, []);
       sems.get(sem).push(c);
     }
-    const semRank = (n) => { const i = SEMESTERS.indexOf(n); return i === -1 ? 99 : i; };
     return [...colleges.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([college, years]) => ({
       college,
       years: [...years.entries()].sort((a, b) => (a[0] || "9").localeCompare(b[0] || "9")).map(([year, sems]) => ({
@@ -235,7 +239,7 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
                         </select>
                         <select value={editForm.semester} onChange={(e) => setEditForm({ ...editForm, semester: e.target.value })}>
                           <option value="">— Semester —</option>
-                          {SEMESTERS.map((x) => <option key={x} value={x}>{x}</option>)}
+                          {SEMESTERS.map((x) => <option key={x} value={x}>{semLabel(x)}</option>)}
                         </select>
                         <select value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
                           <option value="active">Active</option>
@@ -305,6 +309,9 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
         </div>
       </div>
 
+      <ImportedTimetables refreshKey={importsKey} onReplace={setReplaceImport}
+        onChanged={() => { load(); onChanged?.(); setImportsKey((k) => k + 1); }} />
+
       {showAdd && (
         <form className="aa-inline-form aa-inline-form-wide" onSubmit={handleAdd} style={{ flexWrap: "wrap" }}>
           <select value={form.faculty_id} onChange={(e) => setForm({ ...form, faculty_id: e.target.value, department_id: "" })}>
@@ -324,7 +331,7 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
           </select>
           <select value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })}>
             <option value="">— Semester —</option>
-            {SEMESTERS.map((x) => <option key={x} value={x}>{x}</option>)}
+            {SEMESTERS.map((x) => <option key={x} value={x}>{semLabel(x)}</option>)}
           </select>
           <input placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <button type="submit" disabled={addBusy}>{addBusy ? "Saving…" : "Save"}</button>
@@ -366,7 +373,7 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
                 <h4 className="aa-course-year-title">{y.label}</h4>
                 {y.semesters.map((sem) => (
                   <div key={sem.name} className="aa-course-semester">
-                    <div className="aa-course-semester-title">{sem.name}</div>
+                    <div className="aa-course-semester-title">{`Year ${year.year || "?"} · ${semLabel(sem.name)}`}</div>
                     <table className="aa-data-table">
                       <thead>
                         <tr><th>Code</th><th>Name</th><th>College</th><th>Department</th><th>Credit Hrs</th><th>Status</th><th></th></tr>
@@ -382,8 +389,10 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
         </>
       )}
 
-      {showImport && (
-        <ScheduleImportModal colleges={colleges} onClose={() => setShowImport(false)} onDone={() => { load(); onChanged?.(); }} />
+      {(showImport || replaceImport) && (
+        <ScheduleImportModal colleges={colleges} replaceImport={replaceImport}
+          onClose={() => { setShowImport(false); setReplaceImport(null); }}
+          onDone={() => { load(); onChanged?.(); setImportsKey((k) => k + 1); }} />
       )}
 
       {scheduleCourse && (

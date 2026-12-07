@@ -98,3 +98,54 @@ def test_students_listed_for_face_enrollment(client, admin_token, db_session):
     client.post("/api/students", json=_body(f, d), headers=_hdr(admin_token))
     rows = client.get("/api/face/users", headers=_hdr(admin_token)).json()
     assert any(r["role"] == "student" for r in rows)
+
+
+def _xl(rows):
+    import io, openpyxl
+    wb = openpyxl.Workbook()
+    for r in rows:
+        wb.active.append(r)
+    b = io.BytesIO(); wb.save(b); return b.getvalue()
+
+
+def test_students_excel_import(client, admin_token, db_session):
+    f, d, _ = _org(db_session)
+    h = _hdr(admin_token)
+    t = client.get("/api/students/import/template", headers=h)
+    assert t.status_code == 200 and t.content[:2] == b"PK"
+    data = _xl([["Name", "Email", "Student ID", "Password", "College", "Department", "Year", "Group"],
+                ["Mona Hassan", "", "22100001", "", "Engineering", "ECE", 3, "g2"],
+                ["Omar Said", "omar@x.edu", "22100002", "Strong-pass-1", "Engineering", "CSE", "Year 4", ""],
+                ["Bad Dept", "", "22100003", "", "Engineering", "Nope", 3, ""],
+                ["Bad Year", "", "22100004", "", "Engineering", "ECE", 9, ""],
+                ["Dup ID", "", "22100001", "", "Engineering", "ECE", 3, ""]])
+    r = client.post("/api/students/import", files={"file": ("s.xlsx", data, "application/octet-stream")}, headers=h)
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert len(j["created"]) == 2 and len(j["errors"]) == 2 and len(j["skipped"]) == 1
+    assert j["created"][0]["email"] == "22100001@student.aiu.is" and len(j["created"][0]["password"]) >= 8
+    rows = {s["student_number"]: s for s in client.get("/api/students", headers=h).json()}
+    assert rows["22100001"]["student_group"] == "G2" and rows["22100002"]["study_year"] == 4
+    login = client.post("/api/auth/login", json={"email": "omar@x.edu", "password": "Strong-pass-1"})
+    assert login.status_code == 200
+    assert client.get("/api/users/me", headers=_hdr(login.json()["access_token"])).json()["must_change_password"] is True
+    assert client.post("/api/students/import", files={"file": ("s.xlsx", b"nope", "application/octet-stream")},
+                       headers=h).status_code == 400
+
+
+def test_staff_excel_import_with_department_and_ids(client, admin_token, db_session):
+    f, d, _ = _org(db_session)
+    h = _hdr(admin_token)
+    t = client.get("/api/users/import/template?role=doctor", headers=h)
+    assert t.status_code == 200 and t.content[:2] == b"PK"
+    data = _xl([["Name", "Email", "Staff ID", "Password", "College", "Department", "Title", "Phone"],
+                ["Dr Nada", "nada@x.edu", "D-1", "", "Engineering", "ECE", "Professor", "0100"],
+                ["Eng Karim", "", "T-2", "Strong-pass-1", "Engineering", "Nowhere", "", ""],
+                ["Eng Lina", "lina@x.edu", "T-3", "", "Engineering", "CSE", "Wizard", ""]])
+    r = client.post("/api/users/import", data={"role": "doctor"},
+                    files={"file": ("s.xlsx", data, "application/octet-stream")}, headers=h)
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert len(j["created"]) == 1 and len(j["errors"]) == 2 and j["created"][0]["staff_id"] == "D-1"
+    u = db_session.query(models.User).filter_by(email="nada@x.edu").one()
+    assert (u.department_id, u.staff_id, u.academic_title, u.phone, u.must_change_password) == (d, "D-1", "Professor", "0100", True)
