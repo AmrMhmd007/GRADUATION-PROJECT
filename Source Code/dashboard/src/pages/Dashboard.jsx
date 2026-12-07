@@ -5,6 +5,7 @@ import { useAuth } from "../AuthContext";
 import { api } from "../api/client";
 import DoorCard from "../components/DoorCard";
 import AlertBanner from "../components/AlertBanner";
+import EnrollmentNotice from "../components/academic/EnrollmentNotice";
 import LogsTable from "../components/LogsTable";
 import AccountMenu from "../components/AccountMenu";
 import RoomProfile from "../components/RoomProfile";
@@ -315,6 +316,7 @@ export default function Dashboard() {
       ? ACADEMIC_NAV_SECTIONS.map((s) => ({
           key: s.key,
           label: s.label,
+          group: s.group,
           active: aaSection === s.key,
           onClick: () => goToAcademicSection(s.key),
         }))
@@ -730,6 +732,8 @@ export default function Dashboard() {
         <div className="shell-main">
       <main>
         {err && <div className="form-error">{err}</div>}
+
+        {user?.role === "admin" && <EnrollmentNotice onNavigate={() => { selectTab("academic"); goToAcademicSection("students"); }} />}
 
         <AlertBanner
           alerts={alerts} onResolve={handleResolve} canResolve={canOverride}

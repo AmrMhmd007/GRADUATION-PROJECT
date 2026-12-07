@@ -82,7 +82,8 @@ def create_student(payload: schemas.StudentCreate, db: Session = Depends(get_db)
     s = models.User(name=payload.name.strip(), email=payload.email, role="student",
                     password_hash=security.hash_password(payload.password), must_change_password=True,
                     faculty_id=payload.faculty_id, department_id=payload.department_id,
-                    student_number=payload.student_number.strip(), study_year=payload.study_year)
+                    student_number=payload.student_number.strip(), study_year=payload.study_year,
+                    student_group=(payload.student_group or "").strip().upper() or None)
     db.add(s)
     db.commit()
     db.refresh(s)
@@ -110,6 +111,8 @@ def update_student(user_id: int, payload: schemas.StudentUpdate, db: Session = D
     if "student_number" in data and data["student_number"] != s.student_number and \
             db.query(models.User).filter(models.User.student_number == data["student_number"]).first():
         raise HTTPException(status_code=409, detail="Student number already in use")
+    if "student_group" in data:
+        data["student_group"] = (data["student_group"] or "").strip().upper() or None
     for k, v in data.items():
         setattr(s, k, v)
     db.commit()

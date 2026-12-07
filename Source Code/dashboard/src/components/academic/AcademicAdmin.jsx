@@ -17,12 +17,12 @@ import StudentsManagement from "./StudentsManagement";
 // for the label set, instead of the sidebar re-typing them and risking drift.
 export const NAV_SECTIONS = [
   { key: "overview", label: "Overview" },
-  { key: "colleges", label: "Colleges" },
-  { key: "departments", label: "Departments" },
-  { key: "doctors", label: "Doctors / Instructors" },
-  { key: "tas", label: "Teaching Assistants" },
-  { key: "courses", label: "Courses" },
-  { key: "students", label: "Students" },
+  { key: "colleges", label: "Colleges", group: "Organization" },
+  { key: "departments", label: "Departments", group: "Organization" },
+  { key: "doctors", label: "Doctors / Instructors", group: "People" },
+  { key: "tas", label: "Teaching Assistants", group: "People" },
+  { key: "students", label: "Students", group: "People" },
+  { key: "courses", label: "Courses & schedules", group: "Teaching" },
 ];
 const SECTION_KEYS = NAV_SECTIONS.map((s) => s.key);
 

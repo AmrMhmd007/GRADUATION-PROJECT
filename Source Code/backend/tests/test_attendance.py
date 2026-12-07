@@ -14,7 +14,7 @@ H = lambda t: {"Authorization": f"Bearer {t}"}
 def _world(db):
     f = models.Faculty(name="Eng"); db.add(f); db.flush()
     d = models.Department(faculty_id=f.faculty_id, name="ECE"); db.add(d); db.flush()
-    c = models.Course(department_id=d.department_id, code="DSP", name="Signals"); db.add(c); db.flush()
+    c = models.Course(department_id=d.department_id, code="DSP", name="Signals", level="3"); db.add(c); db.flush()
     door = db.query(models.Door).first()
     doc = models.User(name="Dr Ahmed", email="dr@x.edu", role="doctor", password_hash=security.hash_password("pw123456"),
                       faculty_id=f.faculty_id, department_id=d.department_id)
@@ -112,7 +112,7 @@ def test_enrollment_request_and_admin_approval(client, admin_token, db_session):
     w = _world(db_session)
     if w is None:
         pytest.skip("too close to midnight for a same-day lecture window")
-    c2 = models.Course(department_id=w["course"].department_id, code="EM", name="EM Waves"); db_session.add(c2); db_session.commit()
+    c2 = models.Course(department_id=w["course"].department_id, code="EM", name="EM Waves", level="3"); db_session.add(c2); db_session.commit()
     stok = client.post("/api/auth/login", json={"email": "s@x.edu", "password": "pw123456"}).json()["access_token"]
     r = client.post("/api/student/enrollments", json={"course_id": c2.course_id}, headers=H(stok))
     assert r.status_code == 201 and r.json()["status"] == "pending"
@@ -123,5 +123,36 @@ def test_enrollment_request_and_admin_approval(client, admin_token, db_session):
                        headers=H(stok)).status_code == 403
     assert client.post(f"/api/student-enrollments/{eid}/decision", json={"decision": "approve"},
                        headers=H(admin_token)).json()["status"] == "approved"
+    db_session.add(models.CourseSlot(course_id=w["course"].course_id, kind="lecture", day_of_week=6,
+                                     start_time=datetime.time(9, 0), end_time=datetime.time(10, 45), room_label="B11-1065",
+                                     group_label="G2"))
+    db_session.commit()
     tt = client.get("/api/student/timetable", headers=H(stok)).json()
     assert any(l["course_code"] == "DSP" for l in tt["lectures"])
+    w["stu"].student_group = "G9"; db_session.commit()          # another group's section must not show
+    assert client.get("/api/student/timetable", headers=H(stok)).json()["lectures"] == []
+
+
+def test_student_sees_only_courses_of_own_year_and_bulk_approve(client, admin_token, db_session):
+    w = _world(db_session)
+    if w is None:
+        pytest.skip("too close to midnight for a same-day lecture window")
+    dep = w["course"].department_id
+    db_session.add_all([models.Course(department_id=dep, code="Y5", name="Year five", level="Year 5"),
+                        models.Course(department_id=dep, code="Y3B", name="Year three B", level="3rd"),
+                        models.Course(department_id=dep, code="NOLVL", name="No level")])
+    db_session.commit()
+    stok = client.post("/api/auth/login", json={"email": "s@x.edu", "password": "pw123456"}).json()["access_token"]
+    codes = {c["code"] for c in client.get("/api/student/courses", headers=H(stok)).json()}
+    assert codes == {"DSP", "Y3B"}
+    y5 = db_session.query(models.Course).filter_by(code="Y5").first()
+    assert client.post("/api/student/enrollments", json={"course_id": y5.course_id}, headers=H(stok)).status_code == 403
+    b = db_session.query(models.Course).filter_by(code="Y3B").first()
+    client.post("/api/student/enrollments", json={"course_id": b.course_id}, headers=H(stok))
+    pend = client.get("/api/student-enrollments", headers=H(admin_token)).json()
+    assert len(pend) == 2           # Omar's pending DSP + Sara's new request
+    r = client.post("/api/student-enrollments/bulk-decision",
+                    json={"enrollment_ids": [p["enrollment_id"] for p in pend], "decision": "approve"}, headers=H(admin_token))
+    assert r.json()["decided"] == 2
+    assert client.post("/api/student-enrollments/bulk-decision", json={"enrollment_ids": [1], "decision": "approve"},
+                       headers=H(stok)).status_code == 403

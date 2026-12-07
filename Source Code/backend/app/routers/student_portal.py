@@ -4,6 +4,7 @@ Students can only reach /api/student/* plus their own Face ID setup (/api/face/m
 refuses a student session (security.get_current_user). A student never opens a door; they are recorded as
 attending lectures that the assigned Doctor/TA opened (see services/attendance_service.py)."""
 import datetime
+import re
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -33,16 +34,28 @@ def _course_row(c):
 
 
 # ------------------------------------------------------------------ student side
+def course_year(course):
+    """The study year a course belongs to, from its free-text level ("5", "Year 5", "5th"); None if unset."""
+    m = re.search(r"\d+", course.level or "")
+    return int(m.group()) if m else None
+
+
 @router.get("/api/student/courses")
 def available_courses(student=Depends(security.require_student), db: Session = Depends(get_db)):
-    """Courses the student can register for (their college's courses) with their current request status."""
+    """The courses of the student's own study year in their college, with their current request status."""
     q = db.query(models.Course).join(models.Department, models.Course.department_id == models.Department.department_id)
     if student.faculty_id:
         q = q.filter(models.Department.faculty_id == student.faculty_id)
     mine = {e.course_id: e for e in db.query(models.StudentEnrollment).filter_by(student_id=student.user_id)}
-    return [{**_course_row(c), "status": mine[c.course_id].status if c.course_id in mine else None,
-             "enrollment_id": mine[c.course_id].enrollment_id if c.course_id in mine else None}
-            for c in q.filter(models.Course.status == "active").order_by(models.Course.code).all()]
+    out = []
+    for c in q.filter(models.Course.status == "active").order_by(models.Course.semester, models.Course.code).all():
+        if course_year(c) != student.study_year:
+            continue
+        e = mine.get(c.course_id)
+        out.append({**_course_row(c), "semester": c.semester, "same_department": c.department_id == student.department_id,
+                    "status": e.status if e else None, "enrollment_id": e.enrollment_id if e else None})
+    out.sort(key=lambda r: (not r["same_department"], r["semester"] or "", r["code"]))
+    return out
 
 
 @router.post("/api/student/enrollments", status_code=201)
@@ -52,6 +65,8 @@ def request_enrollment(payload: EnrollRequest, student=Depends(security.require_
         raise HTTPException(status_code=404, detail="Course not found")
     if student.faculty_id and course.faculty_id != student.faculty_id:
         raise HTTPException(status_code=403, detail="That course belongs to another college")
+    if course_year(course) != student.study_year:
+        raise HTTPException(status_code=403, detail="That course is not for your study year")
     e = db.query(models.StudentEnrollment).filter_by(student_id=student.user_id, course_id=course.course_id).first()
     if e and e.status in ("pending", "approved"):
         raise HTTPException(status_code=409, detail=f"Already {e.status}")
@@ -77,19 +92,21 @@ def cancel_enrollment(enrollment_id: int, student=Depends(security.require_stude
 
 @router.get("/api/student/timetable")
 def my_timetable(student=Depends(security.require_student), db: Session = Depends(get_db)):
+    """Weekly classes of the approved courses; if the student has a group (e.g. G3) only that group's sections."""
     enr = db.query(models.StudentEnrollment).filter_by(student_id=student.user_id).all()
     approved = [e.course_id for e in enr if e.status == "approved"]
     lectures = []
     if approved:
-        for w in (db.query(models.AccessWindow)
-                  .filter(models.AccessWindow.recurring.is_(True), models.AccessWindow.reason == att.TIMETABLE_TAG,
-                          models.AccessWindow.course_id.in_(approved))
-                  .order_by(models.AccessWindow.day_of_week, models.AccessWindow.start_time).all()):
-            lectures.append({"course_id": w.course_id, "course_code": w.course_code, "room": w.door_name,
-                             "day_of_week": w.day_of_week, "day": DAYS[w.day_of_week],
-                             "start_time": w.start_time.strftime("%H:%M"), "end_time": w.end_time.strftime("%H:%M"),
-                             "instructor": w.user.name if w.user else None})
-    return {"lectures": lectures,
+        q = db.query(models.CourseSlot).filter(models.CourseSlot.course_id.in_(approved))
+        for sl in q.order_by(models.CourseSlot.day_of_week, models.CourseSlot.start_time).all():
+            if student.student_group and sl.group_label and sl.group_label != student.student_group:
+                continue
+            lectures.append({"course_id": sl.course_id, "course_code": sl.course.code, "course_name": sl.course.name,
+                             "kind": sl.kind, "room": sl.door.name if sl.door else sl.room_label,
+                             "day_of_week": sl.day_of_week, "day": DAYS[sl.day_of_week],
+                             "start_time": sl.start_time.strftime("%H:%M"), "end_time": sl.end_time.strftime("%H:%M"),
+                             "instructor": sl.instructor_label, "group": sl.group_label})
+    return {"lectures": lectures, "group": student.student_group,
             "enrollments": [{"enrollment_id": e.enrollment_id, "status": e.status, **_course_row(e.course)} for e in enr]}
 
 
@@ -147,6 +164,28 @@ def decide_enrollment(enrollment_id: int, payload: Decision, db: Session = Depen
     audit_service.log(db, admin, "enrollment_" + e.status, "student_enrollment", resource_id=e.enrollment_id,
                       resource_label=f"{e.student.name} -> {e.course.code}")
     return _enr_out(e)
+
+
+class BulkDecision(BaseModel):
+    enrollment_ids: List[int]
+    decision: Literal["approve", "reject"]
+
+
+@router.post("/api/student-enrollments/bulk-decision")
+def bulk_decision(payload: BulkDecision, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Approve or reject several pending registrations at once (the notification's one-click action)."""
+    done = 0
+    for eid in payload.enrollment_ids[:200]:
+        e = db.get(models.StudentEnrollment, eid)
+        if not e or e.status != "pending" or not security.is_staff_authorized(e.student, admin, db):
+            continue
+        e.status = "approved" if payload.decision == "approve" else "rejected"
+        e.decided_at, e.decided_by_id = datetime.datetime.utcnow(), admin.user_id
+        done += 1
+    db.commit()
+    audit_service.log(db, admin, "enrollment_bulk_" + payload.decision, "student_enrollment",
+                      description=f"{done} registrations")
+    return {"decided": done}
 
 
 @router.post("/api/students/{user_id}/enrollments", status_code=201)

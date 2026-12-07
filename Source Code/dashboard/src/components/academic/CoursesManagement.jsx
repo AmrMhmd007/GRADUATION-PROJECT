@@ -3,6 +3,12 @@ import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import CourseAssignmentsModal from "./CourseAssignmentsModal";
 import ConfirmDialog from "./ConfirmDialog";
+import CourseScheduleModal from "./CourseScheduleModal";
+import ScheduleImportModal from "./ScheduleImportModal";
+
+const YEARS = ["1", "2", "3", "4", "5", "6", "7"];
+const SEMESTERS = ["Fall", "Spring", "Summer"];
+const yearOf = (c) => { const m = /\d+/.exec(c.level || ""); return m ? m[0] : ""; };
 
 // Global Courses Management — every course across every college/department
 // the acting admin is authorized to see (GET /api/courses with no filter
@@ -38,6 +44,8 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   const [assignmentsCourse, setAssignmentsCourse] = useState(null);
+  const [scheduleCourse, setScheduleCourse] = useState(null);
+  const [showImport, setShowImport] = useState(false);
   const openedInitialRef = useRef(false);
 
   // Deep-linking: #tab=academic&aa_section=courses&aa_course=42 opens that
@@ -134,7 +142,7 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
   function startEdit(c) {
     setEditingId(c.course_id);
     setEditForm({
-      code: c.code, name: c.name, credit_hours: c.credit_hours ?? "", level: c.level || "",
+      code: c.code, name: c.name, credit_hours: c.credit_hours ?? "", level: yearOf(c),
       semester: c.semester || "", description: c.description || "", status: c.status || "active",
     });
     setEditErr(null);
@@ -186,80 +194,33 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
       return c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q);
     });
 
-  function collegeOf(c) {
-    // CourseOut now exposes faculty_id (computed via Course -> Department ->
-    // Faculty, no schema change) — match by ID, not display name, so a
-    // college rename or a name collision can't misroute this lookup.
-    return colleges.find((col) => col.faculty_id === c.faculty_id) || null;
-  }
+  // College > study year > semester blocks, so a long course list stays easy to scan.
+  const groups = (() => {
+    const colleges = new Map();
+    for (const c of visible) {
+      const col = c.faculty_name || "No college";
+      const yr = yearOf(c) || "";
+      const sem = c.semester || "No semester";
+      if (!colleges.has(col)) colleges.set(col, new Map());
+      const years = colleges.get(col);
+      if (!years.has(yr)) years.set(yr, new Map());
+      const sems = years.get(yr);
+      if (!sems.has(sem)) sems.set(sem, []);
+      sems.get(sem).push(c);
+    }
+    const semRank = (n) => { const i = SEMESTERS.indexOf(n); return i === -1 ? 99 : i; };
+    return [...colleges.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([college, years]) => ({
+      college,
+      years: [...years.entries()].sort((a, b) => (a[0] || "9").localeCompare(b[0] || "9")).map(([year, sems]) => ({
+        year, label: year ? `Year ${year}` : "No study year",
+        semesters: [...sems.entries()].sort((a, b) => semRank(a[0]) - semRank(b[0])).map(([name, courses]) => ({
+          name, courses: courses.sort((a, b) => a.code.localeCompare(b.code)),
+        })),
+      })),
+    }));
+  })();
 
-  return (
-    <div>
-      <div className="aa-section-header">
-        <div>
-          <h2 className="aa-title">Courses</h2>
-          <p className="aa-subtitle">Every course you're authorized to manage, across every college and department.</p>
-        </div>
-        <button className="secondary" type="button" onClick={() => setShowAdd((v) => !v)}>
-          {showAdd ? "Cancel" : "+ Add Course"}
-        </button>
-      </div>
-
-      {showAdd && (
-        <form className="aa-inline-form aa-inline-form-wide" onSubmit={handleAdd} style={{ flexWrap: "wrap" }}>
-          <select value={form.faculty_id} onChange={(e) => setForm({ ...form, faculty_id: e.target.value, department_id: "" })}>
-            <option value="">— Choose college —</option>
-            {colleges.map((c) => <option key={c.faculty_id} value={c.faculty_id}>{c.name}</option>)}
-          </select>
-          <select value={form.department_id} onChange={(e) => setForm({ ...form, department_id: e.target.value })} disabled={!form.faculty_id}>
-            <option value="">— Choose department —</option>
-            {addDepts.map((d) => <option key={d.department_id} value={d.department_id}>{d.name}</option>)}
-          </select>
-          <input placeholder="Code (e.g. ECE301)" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} style={{ maxWidth: 140 }} />
-          <input placeholder="Course name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input placeholder="Credit hours" type="number" min="1" value={form.credit_hours} onChange={(e) => setForm({ ...form, credit_hours: e.target.value })} style={{ maxWidth: 110 }} />
-          <input placeholder="Level (e.g. 300)" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} style={{ maxWidth: 110 }} />
-          <input placeholder="Semester (e.g. Fall)" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })} style={{ maxWidth: 140 }} />
-          <input placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          <button type="submit" disabled={addBusy}>{addBusy ? "Saving…" : "Save"}</button>
-          {addErr && <div className="form-error" style={{ width: "100%" }}>{addErr}</div>}
-        </form>
-      )}
-
-      <div className="aa-toolbar">
-        <input className="aa-search" placeholder="Search courses by code or name…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select value={collegeFilter} onChange={(e) => setCollegeFilter(e.target.value)}>
-          <option value="">All colleges</option>
-          {colleges.map((c) => <option key={c.faculty_id} value={c.faculty_id}>{c.name}</option>)}
-        </select>
-        <select value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} disabled={!collegeFilter}>
-          <option value="">All departments</option>
-          {departments.map((d) => <option key={d.department_id} value={d.department_id}>{d.name}</option>)}
-        </select>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="all">All statuses</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
-      </div>
-
-      {err && <div className="form-error">{err}</div>}
-      {deleteErr && <div className="form-error">{deleteErr}</div>}
-
-      {loading ? (
-        <p className="muted">Loading&hellip;</p>
-      ) : visible.length === 0 ? (
-        <p className="muted">No courses match your search/filter.</p>
-      ) : (
-        <table className="aa-data-table">
-          <thead>
-            <tr>
-              <th>Code</th><th>Name</th><th>College</th><th>Department</th>
-              <th>Credit Hrs</th><th>Status</th><th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((c) => (
+  const renderRows = (list) => list.map((c) => (
               editingId === c.course_id ? (
                 <tr key={c.course_id}>
                   <td colSpan={7}>
@@ -268,8 +229,14 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
                         <input value={editForm.code} onChange={(e) => setEditForm({ ...editForm, code: e.target.value })} placeholder="Code" style={{ maxWidth: 120 }} />
                         <input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} placeholder="Name" style={{ flex: 1, minWidth: 180 }} />
                         <input type="number" min="1" value={editForm.credit_hours} onChange={(e) => setEditForm({ ...editForm, credit_hours: e.target.value })} placeholder="Credit hours" style={{ maxWidth: 110 }} />
-                        <input value={editForm.level} onChange={(e) => setEditForm({ ...editForm, level: e.target.value })} placeholder="Level" style={{ maxWidth: 100 }} />
-                        <input value={editForm.semester} onChange={(e) => setEditForm({ ...editForm, semester: e.target.value })} placeholder="Semester" style={{ maxWidth: 130 }} />
+                        <select value={editForm.level} onChange={(e) => setEditForm({ ...editForm, level: e.target.value })}>
+                          <option value="">— Study year —</option>
+                          {YEARS.map((y) => <option key={y} value={y}>Year {y}</option>)}
+                        </select>
+                        <select value={editForm.semester} onChange={(e) => setEditForm({ ...editForm, semester: e.target.value })}>
+                          <option value="">— Semester —</option>
+                          {SEMESTERS.map((x) => <option key={x} value={x}>{x}</option>)}
+                        </select>
                         <select value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
                           <option value="active">Active</option>
                           <option value="inactive">Inactive</option>
@@ -301,6 +268,7 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
                   <td><StatusBadge tone={c.status === "inactive" ? "bad" : "ok"}>{c.status === "inactive" ? "Inactive" : "Active"}</StatusBadge></td>
                   <td onClick={(e) => e.stopPropagation()}>
                     <span className="aa-card-footer-actions">
+                      <button type="button" className="link-button" onClick={() => setScheduleCourse(c)}>Schedule</button>
                       <button type="button" className="link-button" onClick={() => openAssignments(c)}>Assignments</button>
                       <button type="button" className="link-button" onClick={() => startEdit(c)}>Edit</button>
                       <button type="button" className="link-button aa-danger-text" onClick={() => setConfirmDelete(c)}>Delete</button>
@@ -308,9 +276,118 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
                   </td>
                 </tr>
               )
+            ));
+
+  function collegeOf(c) {
+    // CourseOut now exposes faculty_id (computed via Course -> Department ->
+    // Faculty, no schema change) — match by ID, not display name, so a
+    // college rename or a name collision can't misroute this lookup.
+    return colleges.find((col) => col.faculty_id === c.faculty_id) || null;
+  }
+
+  return (
+    <div>
+      <div className="aa-section-header">
+        <div>
+          <h2 className="aa-title">Courses</h2>
+          <p className="aa-subtitle">Every course you're authorized to manage, across every college and department.</p>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="secondary" type="button" onClick={() => api.downloadScheduleTemplate().catch((e) => setErr(e.message))}>
+            Schedule template
+          </button>
+          <button className="secondary" type="button" onClick={() => setShowImport(true)}>
+            Import timetable (PDF / Excel)
+          </button>
+          <button className="secondary" type="button" onClick={() => setShowAdd((v) => !v)}>
+            {showAdd ? "Cancel" : "+ Add Course"}
+          </button>
+        </div>
+      </div>
+
+      {showAdd && (
+        <form className="aa-inline-form aa-inline-form-wide" onSubmit={handleAdd} style={{ flexWrap: "wrap" }}>
+          <select value={form.faculty_id} onChange={(e) => setForm({ ...form, faculty_id: e.target.value, department_id: "" })}>
+            <option value="">— Choose college —</option>
+            {colleges.map((c) => <option key={c.faculty_id} value={c.faculty_id}>{c.name}</option>)}
+          </select>
+          <select value={form.department_id} onChange={(e) => setForm({ ...form, department_id: e.target.value })} disabled={!form.faculty_id}>
+            <option value="">— Choose department —</option>
+            {addDepts.map((d) => <option key={d.department_id} value={d.department_id}>{d.name}</option>)}
+          </select>
+          <input placeholder="Code (e.g. ECE301)" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} style={{ maxWidth: 140 }} />
+          <input placeholder="Course name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input placeholder="Credit hours" type="number" min="1" value={form.credit_hours} onChange={(e) => setForm({ ...form, credit_hours: e.target.value })} style={{ maxWidth: 110 }} />
+          <select value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
+            <option value="">— Study year —</option>
+            {YEARS.map((y) => <option key={y} value={y}>Year {y}</option>)}
+          </select>
+          <select value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })}>
+            <option value="">— Semester —</option>
+            {SEMESTERS.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+          <input placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <button type="submit" disabled={addBusy}>{addBusy ? "Saving…" : "Save"}</button>
+          {addErr && <div className="form-error" style={{ width: "100%" }}>{addErr}</div>}
+        </form>
+      )}
+
+      <div className="aa-toolbar">
+        <input className="aa-search" placeholder="Search courses by code or name…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select value={collegeFilter} onChange={(e) => setCollegeFilter(e.target.value)}>
+          <option value="">All colleges</option>
+          {colleges.map((c) => <option key={c.faculty_id} value={c.faculty_id}>{c.name}</option>)}
+        </select>
+        <select value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} disabled={!collegeFilter}>
+          <option value="">All departments</option>
+          {departments.map((d) => <option key={d.department_id} value={d.department_id}>{d.name}</option>)}
+        </select>
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="all">All statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </div>
+
+      {err && <div className="form-error">{err}</div>}
+      {deleteErr && <div className="form-error">{deleteErr}</div>}
+
+      {loading ? (
+        <p className="muted">Loading&hellip;</p>
+      ) : visible.length === 0 ? (
+        <p className="muted">No courses match your search/filter.</p>
+      ) : (
+<>
+        {groups.map((g) => (
+          <section key={g.college} className="aa-course-college">
+            <h3 className="aa-course-college-title">{g.college}</h3>
+            {g.years.map((y) => (
+              <div key={y.year} className="aa-course-year">
+                <h4 className="aa-course-year-title">{y.label}</h4>
+                {y.semesters.map((sem) => (
+                  <div key={sem.name} className="aa-course-semester">
+                    <div className="aa-course-semester-title">{sem.name}</div>
+                    <table className="aa-data-table">
+                      <thead>
+                        <tr><th>Code</th><th>Name</th><th>College</th><th>Department</th><th>Credit Hrs</th><th>Status</th><th></th></tr>
+                      </thead>
+                      <tbody>{renderRows(sem.courses)}</tbody>
+                    </table>
+                  </div>
+                ))}
+              </div>
             ))}
-          </tbody>
-        </table>
+          </section>
+        ))}
+        </>
+      )}
+
+      {showImport && (
+        <ScheduleImportModal colleges={colleges} staff={allStaff} onClose={() => setShowImport(false)} onDone={() => { load(); onChanged?.(); }} />
+      )}
+
+      {scheduleCourse && (
+        <CourseScheduleModal course={scheduleCourse} staffOptions={allStaff} onClose={() => setScheduleCourse(null)} />
       )}
 
       {assignmentsCourse && (

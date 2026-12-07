@@ -959,3 +959,13 @@ button.danger-highrisk:disabled { background: var(--border-strong); border-color
 .ph-fault { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid var(--warn); border-radius: var(--radius-sm); }
 .ph-fault[data-severity="HIGH"] { border-left-color: var(--warn); }
 .ph-fault[data-severity="CRITICAL"] { border-left-color: var(--red); }
+
+/* Courses: college > year > semester blocks */
+.aa-course-college { margin: 18px 0 8px; }
+.aa-course-college-title { font-size: 1.1rem; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--border, #d8dee9); }
+.aa-course-year { margin: 12px 0 12px 12px; padding-left: 12px; border-left: 3px solid var(--accent, #3b5bdb); }
+.aa-course-year-title { margin: 0 0 6px; font-size: 1rem; }
+.aa-course-semester { margin: 8px 0 12px; }
+.aa-course-semester-title { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .7; margin-bottom: 4px; }
+
+.sb-sub-group { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; opacity: .55; padding: 10px 12px 2px; }

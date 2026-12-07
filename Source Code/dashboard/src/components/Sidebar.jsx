@@ -74,11 +74,16 @@ export default function Sidebar({ domains, activeDomain, contextualItems, isHome
                       </button>
                       {isActive && contextualItems.length > 1 && (
                         <div className="sb-sub">
-                          {contextualItems.map((item) => (
-                            <button key={item.key} type="button" className={`sb-item${item.active ? " active" : ""}`}
-                              onClick={item.onClick} aria-current={item.active ? "page" : undefined}>
-                              <span className="sb-label">{item.label}</span>
-                            </button>
+                          {contextualItems.map((item, i) => (
+                            <div key={item.key}>
+                              {item.group && item.group !== contextualItems[i - 1]?.group && (
+                                <div className="sb-sub-group">{item.group}</div>
+                              )}
+                              <button type="button" className={`sb-item${item.active ? " active" : ""}`}
+                                onClick={item.onClick} aria-current={item.active ? "page" : undefined}>
+                                <span className="sb-label">{item.label}</span>
+                              </button>
+                            </div>
                           ))}
                         </div>
                       )}

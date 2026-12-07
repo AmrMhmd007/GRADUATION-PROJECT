@@ -45,6 +45,7 @@ class UserOut(BaseModel):
     status: str = "active"
     student_number: Optional[str] = None
     study_year: Optional[int] = None
+    student_group: Optional[str] = None
     # Phase 12: only ever populated on GET /api/users/me (see routers/users.py
     # get_me) — tells the frontend whether this admin is unrestricted (can
     # manage AdminScope/OperationalScope grants) or scope-limited (cannot;
@@ -1223,6 +1224,7 @@ class StudentCreate(BaseModel):
     faculty_id: int
     department_id: int
     study_year: int
+    student_group: Optional[str] = None
     password: str          # initial password; the student must change it at first sign-in
 
 
@@ -1233,6 +1235,7 @@ class StudentUpdate(BaseModel):
     faculty_id: Optional[int] = None
     department_id: Optional[int] = None
     study_year: Optional[int] = None
+    student_group: Optional[str] = None
     status: Optional[str] = None
 
 
@@ -1247,4 +1250,5 @@ class StudentOut(BaseModel):
     department_id: Optional[int] = None
     department_name: Optional[str] = None
     study_year: Optional[int] = None
+    student_group: Optional[str] = None
     status: str = "active"

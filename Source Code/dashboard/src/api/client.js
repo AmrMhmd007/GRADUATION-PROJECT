@@ -8,7 +8,9 @@
 // Mac, the API is localhost:8000; opened as 192.168.1.23:5173 from a TA's
 // phone on the same network, the API is 192.168.1.23:8000 automatically —
 // no per-device or per-network config needed to test on the LAN.
-const BASE_URL =
+// VITE_USE_PROXY=1: call the API on the page's own origin (the Vite dev server proxies /api to the backend). Needed
+// when the dashboard is opened over https:// (phone camera / Face ID): the backend itself can stay on plain http.
+const BASE_URL = import.meta.env.VITE_USE_PROXY ? "" :
   import.meta.env.VITE_API_BASE_URL ||
   `${window.location.protocol}//${window.location.hostname}:8000`;
 const TOKEN_KEY = "access_control_token";
@@ -311,6 +313,23 @@ export const api = {
     a.remove();
     URL.revokeObjectURL(url);
   },
+  // Course schedules (slots + Excel import)
+  courseSchedule: (courseId) => request(`/api/courses/${courseId}/schedule`),
+  addCourseSlot: (courseId, body) => request(`/api/courses/${courseId}/schedule`, { method: "POST", body }),
+  deleteCourseSlot: (windowId) => request(`/api/course-schedule/${windowId}`, { method: "DELETE" }),
+  previewScheduleImport: (file) => uploadRequest("/api/schedule-import/preview", file),
+  applyScheduleImport: (body) => request("/api/schedule-import/apply", { method: "POST", body }),
+  downloadScheduleTemplate: async () => {
+    const token = getToken();
+    const resp = await safeFetch(`${BASE_URL}/api/course-schedule/template`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (resp.status !== 200) throw new Error("Could not download the template");
+    const url = URL.createObjectURL(await resp.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = "course-schedule-template.xlsx";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  },
+  bulkDecideEnrollments: (ids, decision) =>
+    request("/api/student-enrollments/bulk-decision", { method: "POST", body: { enrollment_ids: ids, decision } }),
   listDepartments: (facultyId) => request(`/api/departments${facultyId ? `?faculty_id=${facultyId}` : ""}`),
   getDepartment: (departmentId) => request(`/api/departments/${departmentId}`),
   createDepartment: (facultyId, fields) =>

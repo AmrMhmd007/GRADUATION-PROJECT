@@ -44,15 +44,15 @@ export default function StudentPortal() {
       <FaceIdCard />
 
       <section className="ph-card">
-        <div className="ph-card-head"><h3>My timetable</h3></div>
+        <div className="ph-card-head"><h3>My timetable{tt.group ? ` (${tt.group})` : ""}</h3></div>
         {tt.lectures.length === 0 ? (
           <p className="ph-small">No lectures yet. Register for your courses below; once an admin approves them, the weekly schedule appears here.</p>
         ) : (
           <table className="aa-data-table">
-            <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Room</th><th>Lecturer</th></tr></thead>
+            <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Type</th><th>Room</th><th>Lecturer</th></tr></thead>
             <tbody>
               {tt.lectures.map((l, i) => (
-                <tr key={i}><td>{l.day}</td><td>{l.start_time}–{l.end_time}</td><td>{l.course_code}</td><td>{l.room}</td><td>{l.instructor}</td></tr>
+                <tr key={i}><td>{l.day}</td><td>{l.start_time}–{l.end_time}</td><td>{l.course_code}</td><td>{l.kind}</td><td>{l.room || "—"}</td><td>{l.instructor || "—"}</td></tr>
               ))}
             </tbody>
           </table>
@@ -61,14 +61,15 @@ export default function StudentPortal() {
 
       <section className="ph-card">
         <div className="ph-card-head"><h3>Course registration</h3></div>
-        <p className="ph-small">Like registering on the SIS: request a course, then an admin approves it. Attendance is only recorded for approved courses.</p>
+        <p className="ph-small">Courses of your study year{user?.study_year ? ` (Year ${user.study_year})` : ""}. Request the ones you take; an admin approves them. Attendance is only recorded for approved courses.</p>
         <table className="aa-data-table">
-          <thead><tr><th>Course</th><th>Department</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Course</th><th>Department</th><th>Semester</th><th>Status</th><th></th></tr></thead>
           <tbody>
             {courses.map((c) => (
               <tr key={c.course_id}>
                 <td><strong>{c.code}</strong><div className="muted">{c.name}</div></td>
                 <td>{c.department_name}</td>
+                <td>{c.semester || "—"}</td>
                 <td>{c.status ? label[c.status] : "—"}</td>
                 <td>
                   {(!c.status || c.status === "rejected") && (
@@ -82,7 +83,7 @@ export default function StudentPortal() {
                 </td>
               </tr>
             ))}
-            {courses.length === 0 && <tr><td colSpan={4} className="muted">No courses are available for your college yet.</td></tr>}
+            {courses.length === 0 && <tr><td colSpan={5} className="muted">No courses are listed for your study year yet. Ask the administration to add them.</td></tr>}
           </tbody>
         </table>
       </section>

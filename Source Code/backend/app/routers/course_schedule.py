@@ -1,0 +1,168 @@
+"""Course schedules: when/where each course meets and who teaches it.
+
+A slot is a recurring Timetable AccessWindow for the lecturer (same table the staff timetable editor and the
+door/attendance logic already use), tagged with the course. Admins add slots one by one or import an Excel
+sheet with every schedule at once. Students' timetables and attendance are derived from these slots."""
+import datetime
+import io
+from typing import Dict, List, Optional
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from .. import models, security
+from ..database import get_db
+from ..services import audit_service
+from ..services import schedule_import_service as imp
+from ..services import schedule_parser as parser
+
+router = APIRouter(tags=["course-schedule"])
+TAG = "Timetable"
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+
+class SlotIn(BaseModel):
+    user_id: int
+    door_id: int
+    day_of_week: int = Field(ge=0, le=6)
+    start_time: datetime.time
+    end_time: datetime.time
+    kind: str = Field(default="lecture", pattern="^(lecture|tutorial|lab|online)$")
+    group: Optional[str] = None
+
+
+def _course(db, admin, course_id):
+    c = db.get(models.Course, course_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Course not found")
+    security.require_department_access(c.department, admin, db)
+    return c
+
+
+def _slot_out(sl):
+    lecturers = []
+    if sl.lecturer_ids:
+        from sqlalchemy.orm import object_session
+        db = object_session(sl)
+        lecturers = [u.name for u in db.query(models.User).filter(models.User.user_id.in_(
+            [int(x) for x in sl.lecturer_ids.split(",") if x])).all()]
+    return {"slot_id": sl.slot_id, "kind": sl.kind, "day_of_week": sl.day_of_week, "day": DAYS[sl.day_of_week],
+            "start_time": sl.start_time.strftime("%H:%M"), "end_time": sl.end_time.strftime("%H:%M"),
+            "room": sl.door.name if sl.door else sl.room_label, "room_label": sl.room_label, "group": sl.group_label,
+            "section_id": sl.section_id, "lecturer": ", ".join(lecturers) or sl.instructor_label,
+            "matched": bool(lecturers)}
+
+
+def _slots(db, course_id):
+    return (db.query(models.CourseSlot).filter(models.CourseSlot.course_id == course_id)
+            .order_by(models.CourseSlot.day_of_week, models.CourseSlot.start_time).all())
+
+
+@router.get("/api/courses/{course_id}/schedule")
+def get_schedule(course_id: int, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    _course(db, admin, course_id)
+    return [_slot_out(sl) for sl in _slots(db, course_id)]
+
+
+@router.post("/api/courses/{course_id}/schedule", status_code=201)
+def add_slot(course_id: int, p: SlotIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    c = _course(db, admin, course_id)
+    if p.end_time <= p.start_time:
+        raise HTTPException(status_code=400, detail="end time must be after start time")
+    staff = db.get(models.User, p.user_id)
+    if not staff or staff.role not in ("doctor", "instructor"):
+        raise HTTPException(status_code=400, detail="lecturer must be a Doctor or Teaching Assistant")
+    security.require_staff_access(staff, admin, db)
+    door = db.get(models.Door, p.door_id)
+    if not door:
+        raise HTTPException(status_code=400, detail="room not found")
+    if (db.query(models.CourseSlot).filter_by(course_id=course_id, day_of_week=p.day_of_week, start_time=p.start_time,
+                                              end_time=p.end_time, door_id=p.door_id, kind=p.kind).first()):
+        raise HTTPException(status_code=400, detail="this slot already exists")
+    db.add(models.CourseSlot(course_id=course_id, kind=p.kind, day_of_week=p.day_of_week, start_time=p.start_time,
+                             end_time=p.end_time, door_id=door.door_id, room_label=door.code, group_label=p.group or None,
+                             instructor_label=staff.name, lecturer_ids=str(staff.user_id), source="manual"))
+    db.add(models.AccessWindow(door_id=door.door_id, user_id=staff.user_id, course_id=course_id, recurring=True,
+                               day_of_week=p.day_of_week, start_time=p.start_time, end_time=p.end_time, reason=TAG,
+                               created_by_id=admin.user_id))
+    db.commit()
+    audit_service.log(db, admin, "course_schedule_add", "course", resource_id=course_id, resource_label=c.code,
+                      description=f"{DAYS[p.day_of_week]} {p.start_time:%H:%M}-{p.end_time:%H:%M} {staff.email}")
+    return [_slot_out(sl) for sl in _slots(db, course_id)]
+
+
+@router.delete("/api/course-schedule/{slot_id}", status_code=204)
+def delete_slot(slot_id: int, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    sl = db.get(models.CourseSlot, slot_id)
+    if not sl:
+        raise HTTPException(status_code=404, detail="Slot not found")
+    _course(db, admin, sl.course_id)
+    for uid in [int(x) for x in (sl.lecturer_ids or "").split(",") if x]:
+        db.query(models.AccessWindow).filter_by(user_id=uid, course_id=sl.course_id, day_of_week=sl.day_of_week,
+                                                start_time=sl.start_time, end_time=sl.end_time, reason=TAG).delete()
+    db.delete(sl)
+    db.commit()
+
+
+@router.get("/api/course-schedule/template")
+def template(admin=Depends(security.require_admin)):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Schedule"
+    ws.append(parser.XLSX_HEADERS)
+    for c in ws[1]:
+        c.font = Font(bold=True)
+    ws.append(["ELE", 3, 2, "G1", "ECE301", "Signals and Systems", "Lecture", "Sunday", "09:00", "10:45", "B11-1065", "3056",
+               "doctor@example.edu"])
+    for col, w in zip("ABCDEFGHIJKLM", (9, 6, 6, 8, 12, 28, 10, 11, 8, 8, 14, 11, 28)):
+        ws.column_dimensions[col].width = w
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers={"Content-Disposition": 'attachment; filename="course-schedule-template.xlsx"'})
+
+
+@router.post("/api/schedule-import/preview")
+async def import_preview(file: UploadFile = File(...), db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Reads a registrar timetable PDF or an Excel sheet and shows what would be created. Nothing is written yet."""
+    data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="File is larger than 25 MB")
+    name = (file.filename or "").lower()
+    errors = []
+    try:
+        if name.endswith(".pdf") or data[:4] == b"%PDF":
+            rows = parser.parse_pdf(data)
+        else:
+            rows, errors = parser.parse_xlsx(data)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Could not read this file.")
+    if not rows:
+        raise HTTPException(status_code=400, detail="No classes were found in this file.")
+    return imp.preview(db, admin, rows, errors, file.filename)
+
+
+class ApplyIn(BaseModel):
+    token: str
+    departments: Dict[str, int]                 # programme code -> department id
+    lecturers: Dict[str, int] = {}              # lecturer label -> staff user id
+    create_rooms: bool = True
+
+
+@router.post("/api/schedule-import/apply")
+def import_apply(p: ApplyIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    try:
+        res = imp.apply(db, admin, p.token, p.departments, p.lecturers, p.create_rooms)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    audit_service.log(db, admin, "course_schedule_import", "course", resource_label="timetable file",
+                      description=", ".join(f"{k}={v}" for k, v in res.items()))
+    return res

@@ -344,6 +344,7 @@ class User(Base):
     # dashboard (blocked in auth.login and security.get_current_user).
     student_number = Column(String(40), unique=True, nullable=True)
     study_year = Column(Integer, nullable=True)   # 1..7 (batch / year of study)
+    student_group = Column(String(20), nullable=True)   # e.g. 'G3': which section group's timetable they follow
 
     __table_args__ = (
         CheckConstraint("role IN ('admin','instructor','doctor','student')", name="ck_user_role"),
@@ -1767,3 +1768,32 @@ class AttendanceReport(Base):
 
     session = relationship("LectureSession")
     course = relationship("Course")
+
+
+class CourseSlot(Base):
+    """One scheduled class of a course (lecture / tutorial / lab) from the registrar's timetable or added by hand.
+    Students' timetables are built from these. The lecturer's door access/attendance still comes from the
+    recurring Timetable AccessWindows created for lecturers that were matched to a staff account."""
+    __tablename__ = "course_slots"
+
+    slot_id = Column(Integer, primary_key=True, index=True)
+    course_id = Column(Integer, ForeignKey("courses.course_id"), nullable=False, index=True)
+    kind = Column(String(10), nullable=False, default="lecture")       # lecture | tutorial | lab | online
+    day_of_week = Column(SmallInteger, nullable=False)                 # 0 = Monday
+    start_time = Column(Time, nullable=False)
+    end_time = Column(Time, nullable=False)
+    door_id = Column(Integer, ForeignKey("doors.door_id"), nullable=True)
+    room_label = Column(String(80), nullable=True)                     # as written in the source (may list 2 rooms)
+    section_id = Column(String(20), nullable=True)
+    group_label = Column(String(20), nullable=True)                    # e.g. 'G3'; empty = every group
+    program = Column(String(20), nullable=True)
+    term = Column(Integer, nullable=True)
+    capacity = Column(Integer, nullable=True)
+    instructor_label = Column(String(300), nullable=True)              # names as written in the source
+    lecturer_ids = Column(String(120), nullable=True)                  # comma-separated user ids that were matched
+    source = Column(String(10), nullable=False, default="manual")      # manual | import
+
+    __table_args__ = (CheckConstraint("kind IN ('lecture','tutorial','lab','online')", name="ck_course_slot_kind"),)
+
+    course = relationship("Course")
+    door = relationship("Door")

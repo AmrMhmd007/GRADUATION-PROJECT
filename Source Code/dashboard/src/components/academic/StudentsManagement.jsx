@@ -5,7 +5,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import EnrollmentRequests from "./EnrollmentRequests";
 
 const YEARS = [1, 2, 3, 4, 5, 6, 7];
-const EMPTY = { name: "", email: "", student_number: "", password: "", faculty_id: "", department_id: "", study_year: "" };
+const EMPTY = { name: "", email: "", student_number: "", student_group: "", password: "", faculty_id: "", department_id: "", study_year: "" };
 
 // Students: a Face ID identity (no dashboard login) grouped by college,
 // department and study year (batch). Same admin-scope rules as staff.
@@ -63,7 +63,7 @@ export default function StudentsManagement({ colleges, departments, onChanged })
     setForm({
       name: s.name, email: s.email, student_number: s.student_number || "",
       faculty_id: String(s.faculty_id || ""), department_id: String(s.department_id || ""),
-      study_year: String(s.study_year || ""),
+      study_year: String(s.study_year || ""), student_group: s.student_group || "",
     });
     setFormErr(null);
     setShowAdd(true);
@@ -83,7 +83,7 @@ export default function StudentsManagement({ colleges, departments, onChanged })
       ...(editingId ? {} : { password: form.password }),
       name: form.name.trim(), email: form.email.trim(), student_number: form.student_number.trim(),
       faculty_id: Number(form.faculty_id), department_id: Number(form.department_id),
-      study_year: Number(form.study_year),
+      study_year: Number(form.study_year), student_group: form.student_group.trim() || null,
     };
     setBusy(true);
     try {
@@ -164,6 +164,8 @@ export default function StudentsManagement({ colleges, departments, onChanged })
             <option value="">— Year —</option>
             {YEARS.map((y) => <option key={y} value={y}>Year {y}</option>)}
           </select>
+          <input placeholder="Group (e.g. G3)" value={form.student_group} style={{ maxWidth: 120 }}
+                 onChange={(e) => setForm({ ...form, student_group: e.target.value })} />
           <button type="submit" disabled={busy}>{busy ? "Saving…" : editingId ? "Save changes" : "Add student"}</button>
           {formErr && <div className="form-error" style={{ width: "100%" }}>{formErr}</div>}
         </form>
@@ -194,7 +196,7 @@ export default function StudentsManagement({ colleges, departments, onChanged })
       ) : (
         <table className="aa-data-table">
           <thead>
-            <tr><th>Student</th><th>ID</th><th>College</th><th>Department</th><th>Year</th><th>Status</th><th></th></tr>
+            <tr><th>Student</th><th>ID</th><th>College</th><th>Department</th><th>Year</th><th>Group</th><th>Status</th><th></th></tr>
           </thead>
           <tbody>
             {rows.map((s) => (
@@ -204,6 +206,7 @@ export default function StudentsManagement({ colleges, departments, onChanged })
                 <td>{s.faculty_name || "—"}</td>
                 <td>{s.department_name || "—"}</td>
                 <td>{s.study_year ? `Year ${s.study_year}` : "—"}</td>
+                <td>{s.student_group || "—"}</td>
                 <td><StatusBadge tone={s.status === "inactive" ? "bad" : "ok"}>{s.status === "inactive" ? "Inactive" : "Active"}</StatusBadge></td>
                 <td>
                   <span className="aa-card-footer-actions">

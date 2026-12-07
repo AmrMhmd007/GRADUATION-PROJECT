@@ -19,6 +19,9 @@ if "student_number" not in cols:
 if "study_year" not in cols:
     cur.execute("ALTER TABLE users ADD COLUMN study_year INTEGER")
     print("Added users.study_year")
+if "student_group" not in cols:
+    cur.execute("ALTER TABLE users ADD COLUMN student_group VARCHAR(20)")
+    print("Added users.student_group")
 cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_student_number ON users(student_number)")
 
 sql = cur.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()[0]
