@@ -5,11 +5,12 @@ import re
 import string
 import uuid
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from fastapi.responses import StreamingResponse
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from openpyxl import load_workbook
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import models, schemas, security
@@ -522,6 +523,49 @@ def add_door_assignment(user_id: int, payload: schemas.DoorAssignmentCreate,
     db.commit()
     db.refresh(assignment)
     return assignment
+
+
+class BulkDeleteIn(BaseModel):
+    role: str = Field(pattern="^(doctor|instructor)$")
+    faculty_id: Optional[int] = None
+    department_id: Optional[int] = None
+    confirm: str = ""
+    dry_run: bool = False
+
+
+@router.post("/bulk-delete")
+def bulk_delete_staff(p: BulkDeleteIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Deletes every Doctor (or every TA), optionally limited to one college / department, using the same rules as
+    deleting one person (someone who authorized an emergency override is kept). dry_run only counts.
+    Requires confirm == "DELETE"."""
+    q = db.query(models.User).filter(models.User.role == p.role)
+    if p.faculty_id:
+        q = q.filter(models.User.faculty_id == p.faculty_id)
+    if p.department_id:
+        q = q.filter(models.User.department_id == p.department_id)
+    targets = [u for u in q.order_by(models.User.name).all() if u.user_id != admin.user_id]
+    allowed, skipped = [], []
+    for u in targets:
+        try:
+            security.require_staff_access(u, admin, db)
+            allowed.append(u)
+        except HTTPException as e:
+            skipped.append({"name": u.name, "reason": str(e.detail)})
+    if p.dry_run:
+        return {"would_delete": len(allowed), "skipped": skipped, "dry_run": True}
+    if p.confirm != "DELETE":
+        raise HTTPException(status_code=400, detail='Type DELETE to confirm')
+    deleted = 0
+    for u in allowed:
+        try:
+            delete_user(u.user_id, db=db, admin=admin)
+            deleted += 1
+        except HTTPException as e:
+            db.rollback()
+            skipped.append({"name": u.name, "reason": str(e.detail)})
+    audit_service.log(db, admin, "bulk_delete", p.role, resource_label=f"{deleted} {p.role}(s)",
+                      description=f"deleted={deleted} skipped={len(skipped)} faculty={p.faculty_id} dept={p.department_id}")
+    return {"deleted": deleted, "skipped": skipped, "dry_run": False}
 
 
 @router.delete("/{user_id}", status_code=204)

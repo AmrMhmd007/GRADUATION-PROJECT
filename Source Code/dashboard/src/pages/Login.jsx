@@ -10,7 +10,7 @@ const POLL_MS = 3000;
 // "blocked" is a dead end (denied by an admin, or the link was already
 // used) that just sends them back to "idle".
 export default function Login() {
-  const { login, error } = useAuth();
+  const { login, error, refreshProfile } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -25,6 +25,12 @@ export default function Login() {
   const [confirmPw, setConfirmPw] = useState("");
   const [settingPw, setSettingPw] = useState(false);
   const pollRef = useRef(null);
+  const [actEmail, setActEmail] = useState("");
+  const [actCode, setActCode] = useState("");
+  const [actPw, setActPw] = useState("");
+  const [actPw2, setActPw2] = useState("");
+  const [actErr, setActErr] = useState(null);
+  const [activating, setActivating] = useState(false);
 
   // Resume an in-flight request if this tab still has one saved — e.g. the
   // page got reloaded while sitting on the waiting screen.
@@ -79,6 +85,39 @@ export default function Login() {
     setSubmitting(true);
     await login(email, password);
     setSubmitting(false);
+  }
+
+  // First sign-in of an account an admin created/imported: e-mail + the one-time code the admin gave you
+  // (it is the temporary password), then choose your own password. No e-mail is involved.
+  async function handleActivate(e) {
+    e.preventDefault();
+    setActErr(null);
+    if (!actEmail.trim() || !actCode) {
+      setActErr("Enter your e-mail and the activation code you were given.");
+      return;
+    }
+    if (actPw.length < 6) {
+      setActErr("Your new password must be at least 6 characters.");
+      return;
+    }
+    if (actPw !== actPw2) {
+      setActErr("New password and confirmation don't match.");
+      return;
+    }
+    setActivating(true);
+    try {
+      const ok = await login(actEmail.trim(), actCode);
+      if (!ok) {
+        setActErr("That e-mail / activation code doesn't match. Check it with your administrator.");
+        return;
+      }
+      await api.changePassword(actCode, actPw);
+      await refreshProfile();
+    } catch (e2) {
+      setActErr(e2 instanceof ApiError ? e2.message : "Could not activate the account.");
+    } finally {
+      setActivating(false);
+    }
   }
 
   function openForgot() {
@@ -183,7 +222,25 @@ export default function Login() {
             <button type="button" className="link-button" onClick={openForgot}>
               Forgot password?
             </button>
+            <button type="button" className="link-button" onClick={() => { setStage("activate"); setActEmail(email); setActErr(null); }}>
+              First time here? Activate your account
+            </button>
           </>
+        )}
+
+        {stage === "activate" && (
+          <div style={{ marginTop: "4px" }}>
+            <p className="hint" style={{ margin: "0 0 8px" }}>
+              Your administrator gave you an e-mail and an activation code. Enter them, then choose your own password.
+            </p>
+            <label>E-mail<input type="email" value={actEmail} onChange={(e) => setActEmail(e.target.value)} /></label>
+            <label>Activation code<input type="text" autoComplete="off" value={actCode} onChange={(e) => setActCode(e.target.value)} /></label>
+            <label>New password<input type="password" value={actPw} onChange={(e) => setActPw(e.target.value)} /></label>
+            <label>Confirm new password<input type="password" value={actPw2} onChange={(e) => setActPw2(e.target.value)} /></label>
+            {actErr && <div className="form-error">{actErr}</div>}
+            <button type="button" onClick={handleActivate} disabled={activating}>{activating ? "Activating…" : "Activate and sign in"}</button>
+            <button type="button" className="link-button" onClick={() => setStage("idle")}>Back to sign in</button>
+          </div>
         )}
 
         {stage === "form" && (

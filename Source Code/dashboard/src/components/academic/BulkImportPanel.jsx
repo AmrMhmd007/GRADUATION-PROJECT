@@ -3,6 +3,10 @@ import { api } from "../../api/client";
 
 // Excel import for people: download the template, fill it in, upload it. Shows what was created (with the
 // generated passwords, once) and which rows were skipped and why.
+export function invitations(list) {
+  return list.map((a) => `Hello ${a.name},\nYour AIU Smart Campus account is ready.\nOpen the app, choose "First time here? Activate your account" and enter:\nE-mail: ${a.email}\nActivation code: ${a.password}\nThen choose your own password.`).join("\n\n");
+}
+
 export default function BulkImportPanel({ title, templatePath, templateName, upload, onDone, onClose }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
@@ -36,7 +40,7 @@ export default function BulkImportPanel({ title, templatePath, templateName, upl
         {!res ? (
           <>
             <p className="muted">1) Download the Excel template. 2) Fill one row per person (leave Password blank to
-              generate one). 3) Upload it. Everyone must change their password at first sign-in.</p>
+              generate one). 3) Upload it. Each person signs in with "First time here? Activate your account" using their e-mail and the code, then picks their own password.</p>
             <div style={{ display: "flex", gap: 8 }}>
               <button type="button" className="secondary" onClick={() => api.downloadTemplate(templatePath, templateName).catch((e) => setErr(e.message))}>Download template</button>
               <button type="button" disabled={busy} onClick={() => ref.current?.click()}>{busy ? "Importing…" : "Upload Excel file"}</button>
@@ -51,7 +55,10 @@ export default function BulkImportPanel({ title, templatePath, templateName, upl
                 <p className="muted">Save these passwords now — they are not shown again.</p>
                 <table className="aa-table"><thead><tr>{Object.keys(res.created[0]).map((c) => <th key={c}>{c}</th>)}</tr></thead>
                   <tbody>{res.created.map((r, i) => <tr key={i}>{Object.values(r).map((v, j) => <td key={j}>{String(v ?? "")}</td>)}</tr>)}</tbody></table>
-                <button type="button" className="secondary" onClick={csv} style={{ marginTop: 8 }}>Download as CSV</button>
+                <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                  <button type="button" className="secondary" onClick={csv}>Download as CSV</button>
+                  <button type="button" className="secondary" onClick={() => navigator.clipboard?.writeText(invitations(res.created))}>Copy invitation messages</button>
+                </div>
               </>
             )}
             {[...res.errors, ...res.skipped].length > 0 && (

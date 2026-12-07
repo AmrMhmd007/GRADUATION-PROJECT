@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { api } from "../../api/client";
+import { invitations } from "./BulkImportPanel";
 
 const TYPE_LABEL = { lab: "Labs", lecture: "Lecture halls", tutorial: "Tutorial rooms", online: "Other rooms" };
 
@@ -200,9 +201,9 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
             )}
             {(result.staff_accounts || []).length > 0 && (
               <>
-                <p className="muted">Save these sign-in details now — passwords are not shown again. Everyone must change their password at first sign-in, and you can change e-mails later.</p>
+                <p className="muted">Save these now — the codes are not shown again. Each person opens the app, chooses “First time here? Activate your account”, enters their e-mail and code, then picks their own password.</p>
                 <table className="aa-data-table">
-                  <thead><tr><th>Name</th><th>E-mail</th><th>Password</th><th>Role</th></tr></thead>
+                  <thead><tr><th>Name</th><th>E-mail</th><th>Activation code</th><th>Role</th></tr></thead>
                   <tbody>{result.staff_accounts.map((a) => <tr key={a.email}><td>{a.name}</td><td>{a.email}</td><td>{a.password}</td><td>{a.role === "doctor" ? "Doctor" : "Teaching assistant"}</td></tr>)}</tbody>
                 </table>
                 <button type="button" className="secondary" style={{ marginTop: 8 }} onClick={() => {
@@ -211,6 +212,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
                   const el = document.createElement("a"); el.href = url; el.download = "new-staff-accounts.csv";
                   document.body.appendChild(el); el.click(); el.remove(); URL.revokeObjectURL(url);
                 }}>Download as CSV</button>
+                {" "}<button type="button" className="secondary" style={{ marginTop: 8 }} onClick={() => navigator.clipboard?.writeText(invitations(result.staff_accounts))}>Copy invitation messages</button>
               </>
             )}
             <div className="aa-confirm-actions"><button type="button" onClick={onClose}>Done</button></div>

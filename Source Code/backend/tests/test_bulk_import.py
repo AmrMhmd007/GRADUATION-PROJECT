@@ -284,3 +284,21 @@ def test_non_admin_cannot_import_users(client, instructor_token):
         headers={"Authorization": f"Bearer {instructor_token}"},
     )
     assert resp.status_code == 403
+
+
+def test_bulk_delete_staff(client, admin_token, db_session):
+    from app import models, security
+    h = {"Authorization": f"Bearer {admin_token}"}
+    for i in range(3):
+        db_session.add(models.User(name=f"Doc {i}", email=f"d{i}@x.edu", role="doctor", password_hash=security.hash_password("pw123456")))
+    db_session.add(models.User(name="TA", email="ta@x.edu", role="instructor", password_hash=security.hash_password("pw123456")))
+    db_session.commit()
+    body = {"role": "doctor", "confirm": "DELETE"}
+    n = db_session.query(models.User).filter_by(role="doctor").count()
+    r = client.post("/api/users/bulk-delete", json={**body, "dry_run": True}, headers=h).json()
+    assert r["would_delete"] == n
+    assert client.post("/api/users/bulk-delete", json={"role": "doctor", "confirm": "no"}, headers=h).status_code == 400
+    r = client.post("/api/users/bulk-delete", json=body, headers=h).json()
+    assert r["deleted"] == n and db_session.query(models.User).filter_by(role="doctor").count() == 0
+    assert db_session.query(models.User).filter_by(role="instructor").count() >= 1
+    assert client.post("/api/users/bulk-delete", json={"role": "student", "confirm": "DELETE"}, headers=h).status_code == 422

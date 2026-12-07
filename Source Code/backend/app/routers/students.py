@@ -161,7 +161,7 @@ def import_template(admin=Depends(security.require_admin)):
     ws.append(IMPORT_HEADERS)
     for c in ws[1]:
         c.font = Font(bold=True)
-    ws.append(["Sara Ali", "sara.ali@student.aiu.is", "22100439", "", "Engineering Science",
+    ws.append(["Sara Ali", "sara.ali@aiu.is", "22100439", "", "Engineering Science",
                "Electronics and Communication", 3, "G2"])
     for col, w in zip("ABCDEFGH", (24, 30, 12, 14, 24, 30, 6, 8)):
         ws.column_dimensions[col].width = w
@@ -181,7 +181,7 @@ def _random_password():
 async def import_students(file: UploadFile = File(...), db: Session = Depends(get_db),
                           admin=Depends(security.require_admin)):
     """Bulk-creates students from an .xlsx (header row, any order). Required: Name, Student ID, College,
-    Department, Year. Optional: Email (<student id>@student.aiu.is if blank), Password (random if blank), Group.
+    Department, Year. Optional: Email (<student id>@aiu.is if blank), Password (random if blank), Group.
     Everyone must change their password at first sign-in; generated passwords are returned once."""
     if not (file.filename or "").lower().endswith((".xlsx", ".xlsm")):
         raise HTTPException(status_code=400, detail="Please upload an .xlsx (Excel) file")
@@ -223,7 +223,7 @@ async def import_students(file: UploadFile = File(...), db: Session = Depends(ge
         if not name or not sid:
             errors.append(f"Row {n}: name and student ID are required — skipped")
             continue
-        email = (cell(row, c_email) or f"{sid}@student.aiu.is").lower()
+        email = (cell(row, c_email) or f"{sid}@aiu.is").lower()
         if email in emails or sid in numbers:
             skipped.append(f"Row {n}: '{sid}' / '{email}' already exists — skipped")
             continue

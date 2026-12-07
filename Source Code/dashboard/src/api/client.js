@@ -201,6 +201,7 @@ export const api = {
   listUsers: () => request("/api/users"),
   createUser: (user) => request("/api/users", { method: "POST", body: user }),
   importUsers: (file, role) => uploadRequest("/api/users/import", file, { role }),
+  bulkDeleteStaff: (body) => request("/api/users/bulk-delete", { method: "POST", body }),
   importStudents: (file) => uploadRequest("/api/students/import", file),
   downloadTemplate: async (path, filename) => {
     const token = getToken();

@@ -3,6 +3,7 @@ import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import StaffProfile from "./StaffProfile";
 import BulkImportPanel from "./BulkImportPanel";
+import BulkDeleteStaff from "./BulkDeleteStaff";
 
 const ACADEMIC_TITLES = [
   "Professor", "Associate Professor", "Assistant Professor",
@@ -58,6 +59,7 @@ export default function StaffManagement({ role, roleLabel, roleLabelPlural, coll
 
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showBulkDelete, setShowBulkDelete] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", password: "", faculty_id: "", department_id: "" });
   const [addErr, setAddErr] = useState(null);
   const [addBusy, setAddBusy] = useState(false);
@@ -155,11 +157,18 @@ export default function StaffManagement({ role, roleLabel, roleLabelPlural, coll
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className="secondary" type="button" onClick={() => setShowImport(true)}>Import from Excel</button>
+          <button className="secondary" type="button" onClick={() => setShowBulkDelete(true)}>Delete all…</button>
           <button className="secondary" type="button" onClick={() => setShowAdd((v) => !v)}>
             {showAdd ? "Cancel" : `+ Add ${roleLabel}`}
           </button>
         </div>
       </div>
+
+      {showBulkDelete && (
+        <BulkDeleteStaff role={role} label={roleLabelPlural} facultyId={collegeFilter} departmentId={departmentFilter}
+          scopeText={collegeFilter || departmentFilter ? "in the college / department you are filtering" : "in all colleges"}
+          onClose={() => setShowBulkDelete(false)} onDone={() => { load(); onChanged?.(); }} />
+      )}
 
       {showImport && (
         <BulkImportPanel title={`Import ${roleLabelPlural} from Excel`} templatePath={`/api/users/import/template?role=${role}`}

@@ -20,6 +20,7 @@ from sqlalchemy import func
 from .. import models, security
 
 TAG = "Timetable"
+EMAIL_DOMAIN = "aiu.is"          # same domain as the existing accounts (see routers/users.py STAFF_EMAIL_DOMAIN)
 _CACHE: dict = {}
 _LOCK = threading.Lock()
 TTL = 1800
@@ -148,10 +149,10 @@ def _slug(name):
 
 def _make_staff(db, admin, faculty_id, dept_id, p, name, password_len=10):
     base = _slug(name) or "staff"
-    email, n = f"{base}@aiu.edu.eg", 1
+    email, n = f"{base}@{EMAIL_DOMAIN}", 1
     while db.query(models.User).filter(models.User.email == email).first():
         n += 1
-        email = f"{base}{n}@aiu.edu.eg"
+        email = f"{base}{n}@{EMAIL_DOMAIN}"
     pw = "".join(random.choice(string.ascii_letters + string.digits) for _ in range(password_len))
     u = models.User(name=name[:120], email=email, role=p.get("role") if p.get("role") in ("doctor", "instructor") else "doctor",
                     password_hash=security.hash_password(pw), must_change_password=True, faculty_id=faculty_id,
@@ -216,7 +217,7 @@ def apply(db, admin, token, departments, create_rooms, replace_import_id=None, c
         raise ValueError("Choose or name a department for: " + ", ".join(missing))
     security.require_faculty_access(faculty_id, admin, db)
     out = {"departments_created": 0, "courses_created": 0, "rooms_created": 0, "slots_created": 0, "slots_skipped": 0,
-           "staff_created": 0, "staff_matched": 0, "access_windows": 0, "buildings_created": 0}
+           "staff_created": 0, "staff_matched": 0, "access_windows": 0, "buildings_created": 0, "course_assignments": 0}
     staff_accounts = []
     if replace_import_id:
         old = db.get(models.ScheduleImport, replace_import_id)
@@ -324,22 +325,29 @@ def apply(db, admin, token, departments, create_rooms, replace_import_id=None, c
         start = datetime.time.fromisoformat(r["start_time"])
         end = datetime.time.fromisoformat(r["end_time"])
         doors = [d for d in (door_for(x) for x in r["rooms"]) if d is not None]
+        lecturers = [u for u in (staff_for(p) for p in _people(r)) if u is not None]
+        labels = ", ".join((f"{p['title']} " if p.get("title") else "") + canon.get(p["en"].strip(), p["en"].strip())
+                           for p in _people(r))[:160]
         dup = (db.query(models.CourseSlot)
                .filter_by(course_id=course.course_id, kind=r["kind"], day_of_week=r["day_of_week"], start_time=start,
                           end_time=end, section_id=r["section_id"] or None, group_label=r["group"] or None).first())
         if dup:
             out["slots_skipped"] += 1
-            continue
-        lecturers = [u for u in (staff_for(p) for p in _people(r)) if u is not None]
-        labels = ", ".join((f"{p['title']} " if p.get("title") else "") + canon.get(p["en"].strip(), p["en"].strip())
-                           for p in _people(r))[:160]
-        db.add(models.CourseSlot(
-            course_id=course.course_id, kind=r["kind"], day_of_week=r["day_of_week"], start_time=start, end_time=end,
-            door_id=doors[0].door_id if doors else None, room_label=" | ".join(r["rooms"])[:80] or None,
-            section_id=r["section_id"] or None, group_label=r["group"] or None, program=r["program"] or None,
-            term=r["term"], capacity=r["capacity"], source="import", import_id=record.import_id,
-            instructor_label=labels or None, lecturer_ids=",".join(str(u.user_id) for u in lecturers) or None))
-        out["slots_created"] += 1
+            if lecturers and not dup.lecturer_ids:      # re-importing the same file fills in lecturers added later
+                dup.lecturer_ids = ",".join(str(u.user_id) for u in lecturers)
+                dup.instructor_label = labels or dup.instructor_label
+        else:
+            db.add(models.CourseSlot(
+                course_id=course.course_id, kind=r["kind"], day_of_week=r["day_of_week"], start_time=start, end_time=end,
+                door_id=doors[0].door_id if doors else None, room_label=" | ".join(r["rooms"])[:80] or None,
+                section_id=r["section_id"] or None, group_label=r["group"] or None, program=r["program"] or None,
+                term=r["term"], capacity=r["capacity"], source="import", import_id=record.import_id,
+                instructor_label=labels or None, lecturer_ids=",".join(str(u.user_id) for u in lecturers) or None))
+            out["slots_created"] += 1
+        for u in lecturers:                       # "Assigned courses" on the staff profile / list
+            if not db.query(models.CourseAssignment).filter_by(course_id=course.course_id, user_id=u.user_id).first():
+                db.add(models.CourseAssignment(course_id=course.course_id, user_id=u.user_id))
+                out["course_assignments"] += 1
         if doors:                                 # the lecturer may open the room (and holds it) during the class
             for u in lecturers:
                 if not (db.query(models.AccessWindow).filter_by(door_id=doors[0].door_id, user_id=u.user_id, day_of_week=r["day_of_week"],
@@ -383,7 +391,17 @@ def delete_import(db, admin, import_id, remove_created=False):
         for uid in [int(x) for x in (sl.lecturer_ids or "").split(",") if x]:
             db.query(models.AccessWindow).filter_by(user_id=uid, course_id=sl.course_id, day_of_week=sl.day_of_week,
                                                     start_time=sl.start_time, end_time=sl.end_time, reason=TAG).delete()
+    pairs = set()
+    for sl in db.query(models.CourseSlot).filter(models.CourseSlot.import_id == import_id).all():
+        for uid in [int(x) for x in (sl.lecturer_ids or "").split(",") if x]:
+            pairs.add((sl.course_id, uid))
     out["slots_deleted"] = db.query(models.CourseSlot).filter(models.CourseSlot.import_id == import_id).delete()
+    db.flush()
+    for cid, uid in pairs:
+        still = any(str(uid) in (x.lecturer_ids or "").split(",") for x in
+                    db.query(models.CourseSlot).filter(models.CourseSlot.course_id == cid).all())
+        if not still:
+            db.query(models.CourseAssignment).filter_by(course_id=cid, user_id=uid).delete()
     db.flush()
     if remove_created:
         for cid in json.loads(rec.created_courses or "[]"):

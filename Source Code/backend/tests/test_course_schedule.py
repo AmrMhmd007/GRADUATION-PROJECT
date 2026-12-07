@@ -63,7 +63,7 @@ def test_excel_preview_apply_and_idempotent(client, admin_token, instructor_toke
     body = {"token": j["token"], "departments": {"ELE": dept.department_id, "MEC": "Mechanical Engineering"}}
     r = client.post("/api/schedule-import/apply", json=body, headers=H(admin_token))
     assert r.status_code == 200, r.text
-    assert {k: v for k, v in r.json().items() if k not in ("import_id", "staff_accounts", "staff_created", "staff_matched", "access_windows", "buildings_created")} == {
+    assert {k: v for k, v in r.json().items() if k not in ("import_id", "staff_accounts", "staff_created", "staff_matched", "access_windows", "buildings_created", "course_assignments")} == {
         "departments_created": 1, "courses_created": 2, "rooms_created": 3, "slots_created": 3, "slots_skipped": 0}
     assert db_session.query(models.Door).filter_by(code="B11-1065").first().name == "Lab B11-1065"
     d = db_session.query(models.Door).filter_by(code="B11-1065").first()
@@ -181,9 +181,11 @@ def test_pdf_lecturers_become_staff_with_windows(client, admin_token, db_session
     staff = db_session.query(models.User).filter(models.User.role.in_(["doctor", "instructor"])).all()
     new = [u for u in staff if u.email in {a["email"] for a in res["staff_accounts"]}]
     assert len(new) == res["staff_created"] and all(u.must_change_password and u.department_id for u in new)
+    assert res["course_assignments"] > 50 and db_session.query(models.CourseAssignment).count() == res["course_assignments"]
     slot = db_session.query(models.CourseSlot).filter(models.CourseSlot.lecturer_ids.isnot(None)).first()
     assert slot.instructor_label and slot.lecturer_ids
     # removing the upload removes the lecturers' access windows too
     imp_id = res["import_id"]
     assert client.delete(f"/api/schedule-imports/{imp_id}", headers=H(admin_token)).status_code == 200
     assert db_session.query(models.AccessWindow).filter_by(reason="Timetable").count() == 0
+    assert db_session.query(models.CourseAssignment).count() == 0

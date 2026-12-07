@@ -123,7 +123,7 @@ def test_students_excel_import(client, admin_token, db_session):
     assert r.status_code == 200, r.text
     j = r.json()
     assert len(j["created"]) == 2 and len(j["errors"]) == 2 and len(j["skipped"]) == 1
-    assert j["created"][0]["email"] == "22100001@student.aiu.is" and len(j["created"][0]["password"]) >= 8
+    assert j["created"][0]["email"] == "22100001@aiu.is" and len(j["created"][0]["password"]) >= 8
     rows = {s["student_number"]: s for s in client.get("/api/students", headers=h).json()}
     assert rows["22100001"]["student_group"] == "G2" and rows["22100002"]["study_year"] == 4
     login = client.post("/api/auth/login", json={"email": "omar@x.edu", "password": "Strong-pass-1"})
