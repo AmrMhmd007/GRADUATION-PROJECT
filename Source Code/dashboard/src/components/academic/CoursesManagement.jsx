@@ -373,7 +373,7 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
                 <h4 className="aa-course-year-title">{y.label}</h4>
                 {y.semesters.map((sem) => (
                   <div key={sem.name} className="aa-course-semester">
-                    <div className="aa-course-semester-title">{`Year ${year.year || "?"} · ${semLabel(sem.name)}`}</div>
+                    <div className="aa-course-semester-title">{`Year ${y.year || "?"} · ${semLabel(sem.name)}`}</div>
                     <table className="aa-data-table">
                       <thead>
                         <tr><th>Code</th><th>Name</th><th>College</th><th>Department</th><th>Credit Hrs</th><th>Status</th><th></th></tr>
