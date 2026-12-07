@@ -73,17 +73,33 @@ function FaultRow({ f, onChange }) {
   );
 }
 
+const toMin = (hhmm) => { const m = String(hhmm || "").match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+
+function Tile({ label, value, sub, tone }) {
+  return (
+    <div className="ph-card" style={{ flex: "1 1 180px", borderTop: `3px solid ${tone === "live" ? "var(--success, #1a7f37)" : "var(--navy, #1d4ed8)"}` }}>
+      <div className="ph-small muted">{label}</div>
+      <div style={{ fontSize: 22, fontWeight: 700, margin: "2px 0" }}>{value}</div>
+      {sub && <div className="ph-small">{sub}</div>}
+    </div>
+  );
+}
+
+// A doctor's / TA's landing screen: what is happening TODAY first (next class, rooms, live headcount), then the
+// attendance sheets of finished lectures, then the weekly timetable and Face ID (collapsed once set up).
 export default function StaffToday() {
   const [classes, setClasses] = useState(null);
   const [faults, setFaults] = useState([]);
+  const [face, setFace] = useState(null);
+  const [reports, setReports] = useState(null);
   const [err, setErr] = useState(null);
 
   const [tick, setTick] = useState(0);
   const load = useCallback(() => setTick((t) => t + 1), []);
   useEffect(() => {
     let live = true;
-    Promise.all([api.occupancyMyClasses(), api.deviceFaults()])
-      .then(([c, f]) => { if (live) { setClasses(c); setFaults(f); setErr(null); } })
+    Promise.all([api.occupancyMyClasses(), api.deviceFaults(), api.faceMe().catch(() => null), api.listAttendanceReports().catch(() => null)])
+      .then(([c, f, fm, rep]) => { if (live) { setClasses(c); setFaults(f); setFace(fm); setReports(rep); setErr(null); } })
       .catch((e) => { if (live) setErr(e.message); });
     return () => { live = false; };
   }, [tick]);
@@ -92,26 +108,63 @@ export default function StaffToday() {
     return () => clearInterval(id);
   }, []);
 
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const list = classes || [];
+  const live = list.find((c) => c.in_progress);
+  const next = list.filter((c) => !c.in_progress && (toMin(c.start) ?? -1) > nowMin).sort((a, b) => toMin(a.start) - toMin(b.start))[0];
+  const faceOk = face?.status === "ENROLLED";
+  const todayStr = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const untilNext = next ? toMin(next.start) - nowMin : null;
+  const todayReports = (reports || []).filter((r) => String(r.date || "").slice(0, 10) === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`);
+
   return (
     <div className="ph-staff">
       {err && <div className="form-error">{err}</div>}
-      {/* First-login: Face ID setup status is the first thing a new Doctor/TA sees. */}
-      <FaceIdCard />
-      <MyTimetable />
-      <AttendanceReports />
+      <h2 className="aa-title" style={{ marginBottom: 2 }}>Today</h2>
+      <p className="aa-subtitle" style={{ marginTop: 0 }}>{todayStr}</p>
+
+      {!faceOk && face && (
+        <div className="alert-banner" role="status">
+          <strong>Set up your Face ID</strong> — you need it to open your lecture rooms. It takes a minute (scroll to “Face ID” below).
+        </div>
+      )}
+
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", margin: "8px 0 14px" }}>
+        <Tile label="Classes today" value={list.length} sub={list.length ? `${list.filter((c) => !c.in_progress && (toMin(c.end) ?? 0) <= nowMin).length} finished` : "None scheduled"} />
+        {live
+          ? <Tile tone="live" label="In progress now" value={live.course_code || "Class"} sub={`${live.room || "Room"} · ends ${fmt12(live.end)}`} />
+          : <Tile label="Next class" value={next ? (next.course_code || "Class") : "—"}
+                  sub={next ? `${next.room || "Room"} · ${fmt12(next.start)}${untilNext != null ? ` (in ${untilNext >= 60 ? `${Math.floor(untilNext / 60)} h ${untilNext % 60} min` : `${untilNext} min`})` : ""}` : "Nothing more today"} />}
+        <Tile label="Attendance sheets" value={reports ? reports.length : "—"} sub={todayReports.length ? `${todayReports.length} from today` : "Ready after each lecture"} />
+      </div>
+
+      <h3 className="ph-section-title">Your classes today</h3>
+      {classes && classes.length === 0 && <p className="muted">No classes scheduled for you today.</p>}
+      <div className="ph-grid">
+        {list.map((c, i) => <ClassCard key={`${c.door_code}-${c.start}-${i}`} c={c} />)}
+      </div>
+
       {faults.length > 0 && (
-        <section className="ph-card" aria-labelledby="ph-faults-h">
+        <section className="ph-card" aria-labelledby="ph-faults-h" style={{ marginTop: 14 }}>
           <div className="ph-card-head"><h3 id="ph-faults-h">Room alerts</h3><HealthPill state="WARNING" /></div>
           <ul className="ph-fault-list">
             {faults.map((f) => <FaultRow key={f.fault_id} f={f} onChange={load} />)}
           </ul>
         </section>
       )}
-      <h3 className="ph-section-title">Today</h3>
-      {classes && classes.length === 0 && <p className="muted">No classes scheduled for you today.</p>}
-      <div className="ph-grid">
-        {(classes || []).map((c, i) => <ClassCard key={`${c.door_code}-${c.start}-${i}`} c={c} />)}
-      </div>
+
+      <div style={{ marginTop: 14 }}><AttendanceReports /></div>
+
+      <details className="ph-card" style={{ marginTop: 14 }}>
+        <summary><strong>My weekly timetable</strong></summary>
+        <div style={{ marginTop: 10 }}><MyTimetable /></div>
+      </details>
+
+      <details className="ph-card" style={{ marginTop: 14 }} open={!faceOk}>
+        <summary><strong>Face ID</strong> <span className="ph-small muted">{faceOk ? "set up" : "not set up yet"}</span></summary>
+        <div style={{ marginTop: 10 }}><FaceIdCard /></div>
+      </details>
     </div>
   );
 }

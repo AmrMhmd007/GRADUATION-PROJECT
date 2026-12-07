@@ -70,7 +70,7 @@ export default function Sidebar({ domains, activeDomain, contextualItems, isHome
                       <button type="button" className={`sb-item${isActive ? " active" : ""}`}
                         onClick={() => { if (!isActive) onSelectDomain(d); }}
                         aria-current={isActive ? "page" : undefined} title={isCollapsed ? d.label : undefined}>
-                        <Icon name={d.icon} size={16} /><span className="sb-label">{d.label}</span>
+                        <Icon name={d.icon} size={16} /><span className="sb-label">{d.label}</span>{d.badge ? <span className="sb-badge" aria-label={`${d.badge} waiting`}>{d.badge}</span> : null}
                       </button>
                       {isActive && contextualItems.length > 1 && (
                         <div className="sb-sub">

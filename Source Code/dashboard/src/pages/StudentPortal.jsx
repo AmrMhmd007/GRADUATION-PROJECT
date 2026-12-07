@@ -3,8 +3,29 @@ import { api } from "../api/client";
 import { useAuth } from "../AuthContext";
 import FaceIdCard from "../components/physical/FaceIdCard";
 
-// The only screen a student sees: set up Face ID, register for courses (an admin approves), see the weekly
-// timetable that comes from the approved courses, and their own attendance. Students never open doors.
+// The only screen a student sees, as four ordered steps: 1 Face ID, 2 register for courses (an admin approves),
+// 3 the weekly timetable that comes from the approved courses, 4 their own attendance. Students never open doors.
+// The first unfinished step is open and highlighted; finished steps collapse to a one-line summary.
+function Step({ n, title, state, summary, open, onToggle, children }) {
+  return (
+    <section className="ph-card" style={{ borderLeft: `4px solid ${state === "done" ? "var(--success, #1a7f37)" : open ? "var(--navy, #1d4ed8)" : "var(--border, #ddd)"}` }}>
+      <button type="button" onClick={onToggle} aria-expanded={open}
+              style={{ all: "unset", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, width: "100%" }}>
+        <span aria-hidden style={{ width: 28, height: 28, borderRadius: 14, display: "grid", placeItems: "center", fontWeight: 700,
+          background: state === "done" ? "var(--success, #1a7f37)" : "var(--navy, #1d4ed8)", color: "#fff", opacity: state === "todo" && !open ? 0.45 : 1 }}>
+          {state === "done" ? "✓" : n}
+        </span>
+        <span style={{ flex: 1 }}>
+          <strong style={{ fontSize: 16 }}>{title}</strong>
+          {summary && <div className="ph-small muted">{summary}</div>}
+        </span>
+        <span className="ph-small muted">{open ? "Hide" : state === "done" ? "View" : "Open"}</span>
+      </button>
+      {open && <div style={{ marginTop: 12 }}>{children}</div>}
+    </section>
+  );
+}
+
 export default function StudentPortal() {
   const { user, logout } = useAuth();
   const [courses, setCourses] = useState([]);
@@ -12,11 +33,14 @@ export default function StudentPortal() {
   const [att, setAtt] = useState({ summary: [], records: [] });
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(null);
+  const [face, setFace] = useState(null);
+  const [openStep, setOpenStep] = useState(null);
 
   const load = useCallback(async () => {
     try {
-      const [c, t, a] = await Promise.all([api.studentCourses(), api.studentTimetable(), api.studentAttendance()]);
-      setCourses(c); setTt(t); setAtt(a); setErr(null);
+      const [c, t, a, f] = await Promise.all([api.studentCourses(), api.studentTimetable(), api.studentAttendance(),
+        api.faceMe().catch(() => null)]);
+      setCourses(c); setTt(t); setAtt(a); setFace(f); setErr(null);
     } catch (e) {
       setErr(e.message);
     }
@@ -30,37 +54,56 @@ export default function StudentPortal() {
 
   const label = { pending: "Waiting for approval", approved: "Registered", rejected: "Rejected" };
 
+  const faceDone = face?.status === "ENROLLED";
+  const requested = courses.filter((c) => c.status === "pending" || c.status === "approved");
+  const approved = courses.filter((c) => c.status === "approved");
+  const coursesDone = approved.length > 0;
+  const ttDone = tt.lectures.length > 0;
+  const steps = [
+    { key: "face", done: faceDone },
+    { key: "courses", done: coursesDone },
+    { key: "timetable", done: ttDone },
+    { key: "attendance", done: att.summary.length > 0 },
+  ];
+  const current = (steps.find((x) => !x.done) || steps[3]).key;
+  const doneCount = steps.filter((x) => x.done).length;
+  const isOpen = (k) => (openStep ? openStep === k : current === k);
+  const toggle = (k) => setOpenStep(isOpen(k) ? "__none" : k);
+  const nextHint = !faceDone
+    ? "Next: set up your Face ID with the camera — it is how the door recognises you for attendance."
+    : !coursesDone
+      ? (requested.length ? "Your course requests are waiting for an administrator to approve them." : "Next: choose the courses you take this semester and press Request.")
+      : "You are all set. Show your face at the lecture-room door and your attendance is recorded.";
+
   return (
     <div className="ph-staff" style={{ maxWidth: 980, margin: "0 auto", padding: 24 }}>
       <div className="aa-section-header">
         <div>
           <h2 className="aa-title">Student portal</h2>
-          <p className="aa-subtitle">{user?.name}{user?.student_number ? ` · ${user.student_number}` : ""}</p>
+          <p className="aa-subtitle">{user?.name}{user?.student_number ? ` · ${user.student_number}` : ""}{user?.study_year ? ` · Year ${user.study_year}` : ""}</p>
         </div>
         <button className="secondary" type="button" onClick={logout}>Sign out</button>
       </div>
       {err && <div className="form-error">{err}</div>}
 
-      <FaceIdCard />
-
-      <section className="ph-card">
-        <div className="ph-card-head"><h3>My timetable{tt.group ? ` (${tt.group})` : ""}</h3></div>
-        {tt.lectures.length === 0 ? (
-          <p className="ph-small">No lectures yet. Register for your courses below; once an admin approves them, the weekly schedule appears here.</p>
-        ) : (
-          <table className="aa-data-table">
-            <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Type</th><th>Room</th><th>Lecturer</th></tr></thead>
-            <tbody>
-              {tt.lectures.map((l, i) => (
-                <tr key={i}><td>{l.day}</td><td>{l.start_time}–{l.end_time}</td><td>{l.course_code}</td><td>{l.kind}</td><td>{l.room || "—"}</td><td>{l.instructor || "—"}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+      <section className="ph-card" style={{ background: "var(--bg-surface)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <strong>Getting started: {doneCount} of 4 steps done</strong>
+        </div>
+        <div aria-hidden style={{ height: 8, borderRadius: 4, background: "var(--border, #e5e7eb)", margin: "8px 0" }}>
+          <div style={{ width: `${doneCount * 25}%`, height: "100%", borderRadius: 4, background: "var(--success, #1a7f37)", transition: "width .3s" }} />
+        </div>
+        <p className="ph-small" style={{ margin: 0 }}>{nextHint}</p>
       </section>
 
-      <section className="ph-card">
-        <div className="ph-card-head"><h3>Course registration</h3></div>
+      <Step n={1} title="Set up Face ID" state={faceDone ? "done" : "todo"} open={isOpen("face")} onToggle={() => toggle("face")}
+            summary={faceDone ? "Face ID is set up." : "Needed once, from a phone or laptop camera."}>
+        <FaceIdCard />
+      </Step>
+
+      <Step n={2} title="Register for your courses" state={coursesDone ? "done" : "todo"} open={isOpen("courses")} onToggle={() => toggle("courses")}
+            summary={coursesDone ? `${approved.length} registered${requested.length > approved.length ? `, ${requested.length - approved.length} waiting for approval` : ""}`
+              : requested.length ? `${requested.length} request(s) waiting for approval` : "Pick your courses; an administrator approves them."}>
         <p className="ph-small">Courses of your study year{user?.study_year ? ` (Year ${user.study_year})` : ""}. Request the ones you take; an admin approves them. Attendance is only recorded for approved courses.</p>
         <table className="aa-data-table">
           <thead><tr><th>Course</th><th>Classes</th><th>Status</th><th></th></tr></thead>
@@ -96,10 +139,26 @@ export default function StudentPortal() {
             {courses.length === 0 && <tr><td colSpan={4} className="muted">No courses are listed for your study year yet. Ask the administration to add them.</td></tr>}
           </tbody>
         </table>
-      </section>
+      </Step>
 
-      <section className="ph-card">
-        <div className="ph-card-head"><h3>My attendance</h3></div>
+      <Step n={3} title={`My timetable${tt.group ? ` (${tt.group})` : ""}`} state={ttDone ? "done" : "todo"} open={isOpen("timetable")} onToggle={() => toggle("timetable")}
+            summary={ttDone ? `${tt.lectures.length} weekly classes` : "Appears here after an administrator approves your courses."}>
+        {tt.lectures.length === 0 ? (
+          <p className="ph-small">No lectures yet. Register for your courses below; once an admin approves them, the weekly schedule appears here.</p>
+        ) : (
+          <table className="aa-data-table">
+            <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Type</th><th>Room</th><th>Lecturer</th></tr></thead>
+            <tbody>
+              {tt.lectures.map((l, i) => (
+                <tr key={i}><td>{l.day}</td><td>{l.start_time}–{l.end_time}</td><td>{l.course_code}</td><td>{l.kind}</td><td>{l.room || "—"}</td><td>{l.instructor || "—"}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Step>
+
+      <Step n={4} title="My attendance" state={att.summary.length > 0 ? "done" : "todo"} open={isOpen("attendance")} onToggle={() => toggle("attendance")}
+            summary={att.summary.length ? `${att.summary.length} course(s) with recorded lectures` : "Recorded automatically when you show your face at the door."}>
         {att.summary.length === 0 ? <p className="ph-small">No finished lectures yet.</p> : (
           <>
             <table className="aa-data-table">
@@ -121,7 +180,7 @@ export default function StudentPortal() {
             </table>
           </>
         )}
-      </section>
+      </Step>
     </div>
   );
 }

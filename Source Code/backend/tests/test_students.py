@@ -149,3 +149,20 @@ def test_staff_excel_import_with_department_and_ids(client, admin_token, db_sess
     assert len(j["created"]) == 1 and len(j["errors"]) == 2 and j["created"][0]["staff_id"] == "D-1"
     u = db_session.query(models.User).filter_by(email="nada@x.edu").one()
     assert (u.department_id, u.staff_id, u.academic_title, u.phone, u.must_change_password) == (d, "D-1", "Professor", "0100", True)
+
+
+def test_admin_inbox_counts(client, admin_token, db_session):
+    from app import models, security
+    f, d, _ = _org(db_session)
+    st = models.User(name="Waiting Student", email="w@x.edu", role="student", password_hash=security.hash_password("pw123456"),
+                     faculty_id=f, department_id=d, study_year=2, student_number="9001")
+    nu = models.User(name="New Doc", email="nd@x.edu", role="doctor", password_hash=security.hash_password("pw123456"),
+                     faculty_id=f, department_id=d, must_change_password=True)
+    db_session.add_all([st, nu]); db_session.flush()
+    c = models.Course(code="Z1", name="Z", department_id=d); db_session.add(c); db_session.flush()
+    db_session.add(models.StudentEnrollment(student_id=st.user_id, course_id=c.course_id, status="pending"))
+    db_session.commit()
+    j = client.get("/api/admin/inbox", headers=_hdr(admin_token)).json()
+    assert j["counts"]["enrollments"] == 1 and j["enrollments"][0]["courses"] == ["Z1"]
+    assert j["counts"]["not_activated"] >= 1 and any(x["email"] == "nd@x.edu" for x in j["not_activated"])
+    assert j["total"] == 1

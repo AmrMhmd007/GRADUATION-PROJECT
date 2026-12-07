@@ -103,7 +103,37 @@ def _people(row):
     return out
 
 
-def _canon_names(rows):
+def _name_key(en):
+    """Spelling-insensitive key: 'Asmaa El-Sherif' == 'Asmaa Sherif' == 'asmaa sherif'."""
+    t = re.sub(r"\b(el|al|abdel|abd)[- ]?", "", en.lower())
+    t = t.replace("y", "i").replace("ou", "u").replace("ee", "i")
+    return re.sub(r"[^a-z0-9]", "", t)
+
+
+def duplicate_suggestions(people):
+    """people: [{en, role, classes}] -> [{keep, merge: [names], score}] for names that are probably one person.
+    Same role, same spelling-insensitive key (auto) or a very close spelling (>= 0.9)."""
+    import difflib
+    names = sorted(people, key=lambda p: (-p["classes"], p["en"]))
+    groups, used = [], set()
+    for i, a in enumerate(names):
+        if a["en"] in used:
+            continue
+        mates = []
+        for b in names[i + 1:]:
+            if b["en"] in used or b["role"] != a["role"]:
+                continue
+            ka, kb = _name_key(a["en"]), _name_key(b["en"])
+            score = 1.0 if ka == kb else difflib.SequenceMatcher(None, ka, kb).ratio()
+            if score >= 0.9 and len(a["en"].split()) > 1 and len(b["en"].split()) > 1:
+                mates.append((b["en"], round(score, 2)))
+        if mates:
+            used.update(m for m, _ in mates)
+            groups.append({"keep": a["en"], "merge": [m for m, _ in mates], "score": min(sc for _, sc in mates)})
+    return groups
+
+
+def _canon_names(rows, merges=None):
     """key (lower English name) for every lecturer; a one-word name that is the start of exactly one longer name
     with the same title is the same person (the PDF sometimes drops a surname)."""
     names = {}
@@ -118,11 +148,17 @@ def _canon_names(rows):
             canon[n] = hits[0] if len(hits) == 1 else n
         else:
             canon[n] = n
+    for alias, target in (merges or {}).items():          # admin-approved merges: alias -> person kept
+        for k, v in list(canon.items()):
+            if v == alias or k == alias:
+                canon[k] = target
+        if target not in names and alias in names:
+            names[target] = names[alias]
     return canon, names
 
 
-def lecturers_summary(db, rows, faculty_id):
-    canon, names = _canon_names(rows)
+def lecturers_summary(db, rows, faculty_id, merges=None):
+    canon, names = _canon_names(rows, merges)
     people = {}
     for r in rows:
         for p in _people(r):
@@ -206,11 +242,12 @@ def preview(db, admin, rows, errors, faculty_id, filename=None):
     plan = {(dept_of.get(r["program"]), r["course_code"]) for r in rows}
     token = _stash(rows, errors, admin.user_id, faculty_id, filename)
     return {"token": token, "college": fac.name, "rows": len(rows), "errors": errors[:100], "programs": programs,
-            "rooms": rooms, "buildings": buildings, "lecturers": lecturers_summary(db, rows, faculty_id), "courses_total": len(plan),
+            "rooms": rooms, "buildings": buildings, "lecturers": lecturers_summary(db, rows, faculty_id),
+            "duplicates": duplicate_suggestions(lecturers_summary(db, rows, faculty_id)), "courses_total": len(plan),
             "courses_new": len([k for k in plan if k not in existing])}
 
 
-def apply(db, admin, token, departments, create_rooms, replace_import_id=None, create_staff=True):
+def apply(db, admin, token, departments, create_rooms, replace_import_id=None, create_staff=True, merges=None):
     """departments: programme -> existing department id (int) or the name of a new department (str)."""
     item = _take(token, admin.user_id)
     rows, faculty_id = item["rows"], item["faculty"]
@@ -298,7 +335,7 @@ def apply(db, admin, token, departments, create_rooms, replace_import_id=None, c
         course_cache[key] = c
         return c
 
-    canon, names = _canon_names(rows)
+    canon, names = _canon_names(rows, merges)
     staff_cache = {}
 
     def staff_for(p):

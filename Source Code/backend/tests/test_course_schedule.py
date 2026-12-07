@@ -230,3 +230,15 @@ def test_shared_course_code_listed_under_every_department(client, admin_token, d
     assert len(per_dept) >= 6 and all(len(codes) >= 3 for codes in per_dept.values())
     shared = [code for code in set().union(*per_dept.values()) if sum(code in v for v in per_dept.values()) > 1]
     assert shared, "expected at least one course shared by several departments"
+
+
+def test_duplicate_name_suggestions_and_merge():
+    from app.services import schedule_import_service as imp
+    people = [{"en": "Asmaa El-Sherif", "role": "doctor", "classes": 5}, {"en": "Asmaa Sherif", "role": "doctor", "classes": 2},
+              {"en": "Tarek Negm", "role": "doctor", "classes": 3}, {"en": "Tarek Negm", "role": "instructor", "classes": 1}]
+    d = imp.duplicate_suggestions(people[:3])
+    assert d == [{"keep": "Asmaa El-Sherif", "merge": ["Asmaa Sherif"], "score": 1.0}]
+    rows = [{"instructors": [{"en": "Asmaa Sherif", "ar": "", "title": "TA", "role": "instructor"}]},
+            {"instructors": [{"en": "Asmaa El-Sherif", "ar": "", "title": "TA", "role": "instructor"}]}]
+    canon, _ = imp._canon_names(rows, {"Asmaa Sherif": "Asmaa El-Sherif"})
+    assert set(canon.values()) == {"Asmaa El-Sherif"}

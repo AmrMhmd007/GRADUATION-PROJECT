@@ -19,6 +19,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
   const [choice, setChoice] = useState({});          // programme -> {mode:"existing"|"new", id, name}
   const [createRooms, setCreateRooms] = useState(true);
   const [createStaff, setCreateStaff] = useState(true);
+  const [mergeOn, setMergeOn] = useState({});          // "keep|alias" -> true when the admin merges them
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [result, setResult] = useState(null);
@@ -33,6 +34,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
       const [p, list] = await Promise.all([api.previewScheduleImport(file, facultyId), api.listDepartments(facultyId)]);
       setDepts(list);
       setPv(p);
+      setMergeOn(Object.fromEntries((p.duplicates || []).flatMap((d) => d.merge.map((m) => [`${d.keep}|${m}`, d.score >= 0.99]))));
       setChoice(Object.fromEntries(p.programs.map((x) => [x.program, x.department_id
         ? { mode: "existing", id: String(x.department_id), name: "" }
         : { mode: "new", id: "", name: x.new_name || x.program }])));
@@ -50,7 +52,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
     }
     setBusy(true); setErr(null);
     try {
-      setResult(await api.applyScheduleImport({ token: pv.token, departments, create_rooms: createRooms, create_staff: createStaff, replace_import_id: replaceImport?.import_id }));
+      setResult(await api.applyScheduleImport({ token: pv.token, departments, create_rooms: createRooms, create_staff: createStaff, merges: Object.fromEntries(Object.entries(mergeOn).filter(([, on]) => on).map(([k]) => { const [keep, alias] = k.split("|"); return [alias, keep]; })), replace_import_id: replaceImport?.import_id }));
       setStep("done");
       onDone?.();
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
@@ -148,6 +150,19 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
                     </tbody>
                   </table>
                 </details>
+                {(pv.duplicates || []).length > 0 && (
+                  <div className="ph-card" style={{ margin: "8px 0" }}>
+                    <strong>Same person written twice?</strong>
+                    <p className="ph-small muted" style={{ margin: "2px 0 6px" }}>Tick the pairs that are one person — they become one account with all their classes.</p>
+                    {pv.duplicates.flatMap((d) => d.merge.map((m) => (
+                      <label key={`${d.keep}|${m}`} style={{ display: "block" }}>
+                        <input type="checkbox" checked={!!mergeOn[`${d.keep}|${m}`]}
+                               onChange={(e) => setMergeOn({ ...mergeOn, [`${d.keep}|${m}`]: e.target.checked })} />
+                        {" "}Merge <strong>{m}</strong> into <strong>{d.keep}</strong>{d.score < 0.99 ? " (similar spelling — check)" : ""}
+                      </label>
+                    )))}
+                  </div>
+                )}
                 <label style={{ display: "block", margin: "8px 0" }}>
                   <input type="checkbox" checked={createStaff} onChange={(e) => setCreateStaff(e.target.checked)} />
                   {" "}Create an account for each one that doesn&apos;t exist, and give them their classes, rooms and door access

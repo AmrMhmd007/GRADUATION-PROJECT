@@ -6,6 +6,7 @@ import { api } from "../api/client";
 import DoorCard from "../components/DoorCard";
 import AlertBanner from "../components/AlertBanner";
 import EnrollmentNotice from "../components/academic/EnrollmentNotice";
+import AdminInbox from "../components/academic/AdminInbox";
 import LogsTable from "../components/LogsTable";
 import AccountMenu from "../components/AccountMenu";
 import RoomProfile from "../components/RoomProfile";
@@ -42,6 +43,7 @@ function suggestEmail(fullName) {
 }
 
 const ADMIN_TABS = [
+  { key: "inbox", label: "Inbox" },
   { key: "command", label: "Command Center" },
   { key: "critical", label: "Main Doors" },
   { key: "access", label: "Access Service" },
@@ -65,6 +67,7 @@ const ADMIN_TABS = [
 // it (admin-scope/building/audit-log management already live in AccountMenu,
 // which stays exactly as it is).
 const DOMAINS = [
+  { key: "inbox", label: "Inbox", description: "Everything waiting for you.", tabs: ["inbox"], group: "workspace", icon: "bell" },
   { key: "command", label: "Command Center", description: "Live operational overview.", tabs: ["command"], group: "workspace", icon: "grid" },
   { key: "security", label: "Security", description: "Doors, access service, and access events.", tabs: ["critical", "access", "events"], group: "workspace", icon: "shield" },
   { key: "smart", label: "Smart Building", description: "Buildings, rooms, zones, and automation.", tabs: ["smart"], group: "workspace", icon: "building" },
@@ -84,6 +87,7 @@ export default function Dashboard() {
   // value alongside every ADMIN_TABS key, not a separate state machine; see
   // the isValidTab() helper and the hash effects below.
   const [activeTab, setActiveTab] = useState("home");
+  const [inboxTotal, setInboxTotal] = useState(0);
   // Sidebar's off-canvas (narrow-width) open/closed state — desktop ignores
   // this entirely (CSS keeps .app-sidebar always visible above the drawer
   // breakpoint). Closed by default and reset to closed on every navigation
@@ -698,7 +702,7 @@ export default function Dashboard() {
     <div className={canOverride ? "dashboard shell" : "dashboard"}>
       {canOverride && (
         <Sidebar
-          domains={DOMAINS}
+          domains={DOMAINS.map((d) => (d.key === "inbox" ? { ...d, badge: inboxTotal } : d))}
           activeDomain={activeDomain}
           contextualItems={sidebarItems}
           isHome={activeTab === "home"}
@@ -995,6 +999,8 @@ export default function Dashboard() {
             )}
           </>
         )}
+
+        {canOverride && activeTab === "inbox" && <AdminInbox onChanged={setInboxTotal} />}
 
         {canOverride && activeTab === "command" && (
           <CommandCenter onOpenDoor={openRoomProfile} onInvestigateEvent={setInvestigatingEventId} />

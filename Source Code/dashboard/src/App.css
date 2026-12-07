@@ -969,3 +969,5 @@ button.danger-highrisk:disabled { background: var(--border-strong); border-color
 .aa-course-semester-title { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .7; margin-bottom: 4px; }
 
 .sb-sub-group { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; opacity: .55; padding: 10px 12px 2px; }
+
+.sb-badge { margin-left: auto; min-width: 20px; padding: 0 6px; height: 20px; line-height: 20px; border-radius: 10px; background: var(--danger, #c0392b); color: #fff; font-size: 11px; font-weight: 700; text-align: center; }

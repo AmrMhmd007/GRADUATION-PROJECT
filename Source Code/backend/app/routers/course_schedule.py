@@ -171,6 +171,7 @@ class ApplyIn(BaseModel):
     token: str
     departments: Dict[str, Union[int, str]]     # programme code -> existing department id, or a new department's name
     create_rooms: bool = True
+    merges: Dict[str, str] = {}                  # same person spelled twice: alias name -> the name to keep
     create_staff: bool = True                    # create Doctor / TA accounts for the lecturers found in the file
     replace_import_id: Optional[int] = None      # delete that earlier upload's classes first (replace the file)
 
@@ -178,7 +179,7 @@ class ApplyIn(BaseModel):
 @router.post("/api/schedule-import/apply")
 def import_apply(p: ApplyIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
     try:
-        res = imp.apply(db, admin, p.token, p.departments, p.create_rooms, p.replace_import_id, p.create_staff)
+        res = imp.apply(db, admin, p.token, p.departments, p.create_rooms, p.replace_import_id, p.create_staff, p.merges)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     audit_service.log(db, admin, "course_schedule_import", "course", resource_label="timetable file",

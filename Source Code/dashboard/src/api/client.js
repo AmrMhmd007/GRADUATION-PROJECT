@@ -213,6 +213,7 @@ export const api = {
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   },
   clearSemester: (body) => request("/api/schedule/clear", { method: "POST", body }),
+  adminInbox: () => request("/api/admin/inbox"),
   listScheduleImports: () => request("/api/schedule-imports"),
   deleteScheduleImport: (id, removeCreated, email, password) =>
     request(`/api/schedule-imports/${id}/remove`, { method: "POST", body: { remove_created: !!removeCreated, email, password } }),
