@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
+import { useToast } from "../../ui";
 import { useAuth } from "../../AuthContext";
 import ReauthFields from "./ReauthFields";
 
@@ -9,6 +10,7 @@ import ReauthFields from "./ReauthFields";
 export default function BulkDeleteStaff({ role, label, facultyId, departmentId, scopeText, onClose, onDone }) {
   const [preview, setPreview] = useState(null);
   const { user } = useAuth();
+  const toast = useToast();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
@@ -22,7 +24,7 @@ export default function BulkDeleteStaff({ role, label, facultyId, departmentId, 
 
   async function run() {
     setBusy(true); setErr(null);
-    try { setDone(await api.bulkDeleteStaff(body(false))); onDone?.(); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+    try { const r = await api.bulkDeleteStaff(body(false)); setDone(r); onDone?.(); toast.push(`${r.deleted} ${label.toLowerCase()} deleted`, "ok"); } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
 
   return (

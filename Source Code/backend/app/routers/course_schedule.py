@@ -73,6 +73,24 @@ def schedule_summary(db: Session = Depends(get_db), admin=Depends(security.requi
     return out
 
 
+@router.get("/api/course-schedule/mine")
+def my_weekly_classes(db: Session = Depends(get_db), user=Depends(security.get_current_user)):
+    """A Doctor's / TA's own weekly classes (every slot they are attached to), for the weekly grid."""
+    if user.role not in ("doctor", "instructor"):
+        raise HTTPException(status_code=403, detail="Only Doctors and TAs have a teaching timetable")
+    out = []
+    for sl in db.query(models.CourseSlot).filter(models.CourseSlot.lecturer_ids.isnot(None)).all():
+        if str(user.user_id) not in (sl.lecturer_ids or "").split(","):
+            continue
+        c = sl.course
+        out.append({"day": DAYS[sl.day_of_week], "day_of_week": sl.day_of_week, "start_time": sl.start_time.strftime("%H:%M"),
+                    "end_time": sl.end_time.strftime("%H:%M"), "course_code": c.code if c else "", "course_name": c.name if c else "",
+                    "kind": sl.kind, "room": sl.door.name if sl.door else sl.room_label, "group": sl.group_label,
+                    "year": c.level if c else None})
+    out.sort(key=lambda x: (x["day_of_week"], x["start_time"]))
+    return out
+
+
 @router.get("/api/courses/{course_id}/schedule")
 def get_schedule(course_id: int, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
     _course(db, admin, course_id)

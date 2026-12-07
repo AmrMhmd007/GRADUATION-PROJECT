@@ -788,6 +788,7 @@ export default function Dashboard() {
             domains={DOMAINS}
             onSelect={(d) => selectTab(d.tabs[0])}
             onSelectTab={selectTab}
+            onGo={(go) => { const [tab, section] = go.split(":"); selectTab(tab); if (section) goToAcademicSection(section); }}
             onInvestigateEvent={setInvestigatingEventId}
             doorCount={doors.length}
             unresolvedAlertCount={alerts.length}

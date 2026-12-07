@@ -1,6 +1,9 @@
 """Admin inbox: everything that is waiting for an administrator, in one place (read-only summary; the actions use
 the existing endpoints: bulk enrollment decision, alert resolve, password-reset review)."""
+import datetime
+
 from fastapi import APIRouter, Depends
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, security
@@ -58,3 +61,60 @@ def inbox(db: Session = Depends(get_db), admin=Depends(security.require_admin)):
         "enrollments": enrollments[:LIMIT], "waiting_students": waiting, "password_resets": resets[:LIMIT],
         "not_activated": inactive[:LIMIT],
     }
+
+
+@router.get("/api/admin/overview")
+def overview(db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Live counts for the admin's home screen and the 5-step setup checklist (scoped to the admin's colleges)."""
+    allowed = security.authorized_faculty_ids(admin, db)
+
+    def users(role):
+        q = db.query(func.count(models.User.user_id)).filter(models.User.role == role)
+        if allowed is not None:
+            q = q.filter(models.User.faculty_id.in_(allowed))
+        return q.scalar() or 0
+
+    dq = db.query(func.count(models.Department.department_id))
+    if allowed is not None:
+        dq = dq.filter(models.Department.faculty_id.in_(allowed))
+    cq = db.query(func.count(models.Course.course_id)).join(models.Department, models.Course.department_id == models.Department.department_id)
+    sq = (db.query(func.count(models.CourseSlot.slot_id)).join(models.Course, models.CourseSlot.course_id == models.Course.course_id)
+          .join(models.Department, models.Course.department_id == models.Department.department_id))
+    if allowed is not None:
+        cq, sq = cq.filter(models.Department.faculty_id.in_(allowed)), sq.filter(models.Department.faculty_id.in_(allowed))
+    colleges = db.query(func.count(models.Faculty.faculty_id))
+    if allowed is not None:
+        colleges = colleges.filter(models.Faculty.faculty_id.in_(allowed))
+    colleges, departments, courses, slots = colleges.scalar() or 0, dq.scalar() or 0, cq.scalar() or 0, sq.scalar() or 0
+    doctors, tas, students = users("doctor"), users("instructor"), users("student")
+    not_active = (db.query(func.count(models.User.user_id)).filter(models.User.must_change_password.is_(True),
+                  models.User.role.in_(["doctor", "instructor", "student"])).scalar() or 0)
+    doors = db.query(func.count(models.Door.door_id)).scalar() or 0
+    buildings = db.query(func.count(models.Building.building_id)).scalar() or 0
+
+    now = datetime.datetime.utcnow()
+    week = now - datetime.timedelta(days=7)
+    recs = dict(db.query(models.AttendanceRecord.status, func.count()).join(
+        models.LectureSession, models.AttendanceRecord.session_id == models.LectureSession.session_id)
+        .filter(models.LectureSession.starts_at >= week).group_by(models.AttendanceRecord.status).all())
+    total_rec = sum(recs.values())
+    rate = round(100 * (recs.get("present", 0) + recs.get("late", 0)) / total_rec) if total_rec else None
+    sessions_week = db.query(func.count(models.LectureSession.session_id)).filter(models.LectureSession.starts_at >= week).scalar() or 0
+    door_events = db.query(func.count(models.AccessEvent.event_id)).scalar() or 0
+
+    steps = [
+        {"key": "org", "title": "Add your college and departments", "done": colleges > 0 and departments > 0,
+         "detail": f"{colleges} college(s), {departments} department(s)", "go": "academic:colleges"},
+        {"key": "timetable", "title": "Upload the timetable (PDF or Excel)", "done": courses > 0 and slots > 0,
+         "detail": f"{courses} courses, {slots} weekly classes", "go": "academic:courses"},
+        {"key": "staff", "title": "Review the doctors and teaching assistants", "done": (doctors + tas) > 0,
+         "detail": f"{doctors} doctors, {tas} TAs", "go": "academic:doctors"},
+        {"key": "invite", "title": "Send everyone their activation details", "done": (doctors + tas + students) > 0 and not_active == 0,
+         "detail": f"{not_active} account(s) not activated yet" if not_active else "Everyone has activated", "go": "inbox"},
+        {"key": "door", "title": "Test a door with a real face", "done": door_events > 0,
+         "detail": f"{doors} door(s) registered, {door_events} access event(s)", "go": "security"},
+    ]
+    return {"colleges": colleges, "departments": departments, "courses": courses, "classes": slots, "doctors": doctors,
+            "tas": tas, "students": students, "not_activated": not_active, "doors": doors, "buildings": buildings,
+            "sessions_week": sessions_week, "attendance_rate_week": rate, "steps": steps,
+            "setup_done": all(x["done"] for x in steps)}

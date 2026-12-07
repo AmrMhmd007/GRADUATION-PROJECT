@@ -1,18 +1,21 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../AuthContext";
+import Icon from "../ui/Icon";
 import FaceIdCard from "../components/physical/FaceIdCard";
+import { useToast, LoadingSkeleton } from "../ui";
+import WeeklyGrid from "../components/WeeklyGrid";
 
 // The only screen a student sees, as four ordered steps: 1 Face ID, 2 register for courses (an admin approves),
 // 3 the weekly timetable that comes from the approved courses, 4 their own attendance. Students never open doors.
 // The first unfinished step is open and highlighted; finished steps collapse to a one-line summary.
-function Step({ n, title, state, summary, open, onToggle, children }) {
+function Step({ id, n, title, state, summary, open, onToggle, children }) {
   return (
-    <section className="ph-card" style={{ borderLeft: `4px solid ${state === "done" ? "var(--success, #1a7f37)" : open ? "var(--navy, #1d4ed8)" : "var(--border, #ddd)"}` }}>
+    <section id={id} className="ph-card" style={{ borderLeft: `4px solid ${state === "done" ? "var(--ok)" : open ? "var(--accent)" : "var(--border)"}` }}>
       <button type="button" onClick={onToggle} aria-expanded={open}
               style={{ all: "unset", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, width: "100%" }}>
         <span aria-hidden style={{ width: 28, height: 28, borderRadius: 14, display: "grid", placeItems: "center", fontWeight: 700,
-          background: state === "done" ? "var(--success, #1a7f37)" : "var(--navy, #1d4ed8)", color: "#fff", opacity: state === "todo" && !open ? 0.45 : 1 }}>
+          background: state === "done" ? "var(--ok)" : "var(--accent)", color: "#fff", opacity: state === "todo" && !open ? 0.45 : 1 }}>
           {state === "done" ? "✓" : n}
         </span>
         <span style={{ flex: 1 }}>
@@ -33,6 +36,8 @@ export default function StudentPortal() {
   const [att, setAtt] = useState({ summary: [], records: [] });
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(null);
+  const toast = useToast();
+  const [loaded, setLoaded] = useState(false);
   const [face, setFace] = useState(null);
   const [openStep, setOpenStep] = useState(null);
 
@@ -40,7 +45,7 @@ export default function StudentPortal() {
     try {
       const [c, t, a, f] = await Promise.all([api.studentCourses(), api.studentTimetable(), api.studentAttendance(),
         api.faceMe().catch(() => null)]);
-      setCourses(c); setTt(t); setAtt(a); setFace(f); setErr(null);
+      setCourses(c); setTt(t); setAtt(a); setFace(f); setErr(null); setLoaded(true);
     } catch (e) {
       setErr(e.message);
     }
@@ -49,7 +54,7 @@ export default function StudentPortal() {
 
   async function act(key, fn) {
     setBusy(key);
-    try { await fn(); await load(); } catch (e) { setErr(e.message); } finally { setBusy(null); }
+    try { await fn(); await load(); toast.push("Done", "ok", 2500); } catch (e) { setErr(e.message); toast.push(e.message, "bad"); } finally { setBusy(null); }
   }
 
   const label = { pending: "Waiting for approval", approved: "Registered", rejected: "Rejected" };
@@ -76,7 +81,7 @@ export default function StudentPortal() {
       : "You are all set. Show your face at the lecture-room door and your attendance is recorded.";
 
   return (
-    <div className="ph-staff" style={{ maxWidth: 980, margin: "0 auto", padding: 24 }}>
+    <div className="ph-staff student-portal" style={{ maxWidth: 980, margin: "0 auto", padding: 24 }}>
       <div className="aa-section-header">
         <div>
           <h2 className="aa-title">Student portal</h2>
@@ -86,12 +91,13 @@ export default function StudentPortal() {
       </div>
       {err && <div className="form-error">{err}</div>}
 
+      {!loaded && !err && <section className="ph-card"><LoadingSkeleton rows={4} height={16} /></section>}
       <section className="ph-card" style={{ background: "var(--bg-surface)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <strong>Getting started: {doneCount} of 4 steps done</strong>
         </div>
-        <div aria-hidden style={{ height: 8, borderRadius: 4, background: "var(--border, #e5e7eb)", margin: "8px 0" }}>
-          <div style={{ width: `${doneCount * 25}%`, height: "100%", borderRadius: 4, background: "var(--success, #1a7f37)", transition: "width .3s" }} />
+        <div aria-hidden style={{ height: 8, borderRadius: 4, background: "var(--border)", margin: "8px 0" }}>
+          <div style={{ width: `${doneCount * 25}%`, height: "100%", borderRadius: 4, background: "var(--ok)", transition: "width .3s" }} />
         </div>
         <p className="ph-small" style={{ margin: 0 }}>{nextHint}</p>
       </section>
@@ -111,18 +117,18 @@ export default function StudentPortal() {
             {courses.map((c, i) => (
               <Fragment key={c.course_id}>
                 {(i === 0 || courses[i - 1].semester !== c.semester) && (
-                  <tr><td colSpan={4} style={{ background: "var(--surface-2, #f3f4f6)", fontWeight: 600 }}>
+                  <tr><td colSpan={4} style={{ background: "var(--bg-surface-2)", fontWeight: 600 }}>
                     Year {user?.study_year || c.year || "?"} · {typeof c.semester === "number" || /^\d+$/.test(String(c.semester)) ? `Semester ${c.semester}` : (c.semester || "No semester")}
                   </td></tr>
                 )}
                 <tr>
-                  <td><strong>{c.code}</strong><div className="muted">{c.name}</div><div className="muted">{c.department_name}</div></td>
-                  <td>
+                  <td data-label="Course"><strong>{c.code}</strong><div className="muted">{c.name}</div><div className="muted">{c.department_name}</div></td>
+                  <td data-label="Classes">
                     {(c.classes || []).length === 0 ? <span className="muted">—</span> : c.classes.map((k, j) => (
                       <div key={j} className="ph-small">{k.day} {k.start_time}–{k.end_time} · {k.kind}{k.room ? ` · ${k.room}` : ""}{k.group ? ` · ${k.group}` : ""}</div>
                     ))}
                   </td>
-                  <td>{c.status ? label[c.status] : "—"}</td>
+                  <td data-label="Status">{c.status ? label[c.status] : "—"}</td>
                   <td>
                     {(!c.status || c.status === "rejected") && (
                       <button type="button" className="link-button" disabled={busy === c.course_id}
@@ -144,16 +150,9 @@ export default function StudentPortal() {
       <Step n={3} title={`My timetable${tt.group ? ` (${tt.group})` : ""}`} state={ttDone ? "done" : "todo"} open={isOpen("timetable")} onToggle={() => toggle("timetable")}
             summary={ttDone ? `${tt.lectures.length} weekly classes` : "Appears here after an administrator approves your courses."}>
         {tt.lectures.length === 0 ? (
-          <p className="ph-small">No lectures yet. Register for your courses below; once an admin approves them, the weekly schedule appears here.</p>
+          <p className="ph-small">No lectures yet. Register for your courses; once an administrator approves them, your weekly schedule appears here.</p>
         ) : (
-          <table className="aa-data-table">
-            <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Type</th><th>Room</th><th>Lecturer</th></tr></thead>
-            <tbody>
-              {tt.lectures.map((l, i) => (
-                <tr key={i}><td>{l.day}</td><td>{l.start_time}–{l.end_time}</td><td>{l.course_code}</td><td>{l.kind}</td><td>{l.room || "—"}</td><td>{l.instructor || "—"}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <WeeklyGrid items={tt.lectures.map((l) => ({ ...l, extra: l.instructor || "" }))} />
         )}
       </Step>
 
@@ -165,8 +164,8 @@ export default function StudentPortal() {
               <thead><tr><th>Course</th><th>Present</th><th>Late</th><th>Absent</th><th>Attended</th></tr></thead>
               <tbody>
                 {att.summary.map((s) => (
-                  <tr key={s.course}><td><strong>{s.course}</strong></td><td>{s.present}</td><td>{s.late}</td><td>{s.absent}</td>
-                    <td>{s.attended_percent == null ? "—" : `${s.attended_percent}%`}</td></tr>
+                  <tr key={s.course}><td data-label="Course"><strong>{s.course}</strong></td><td data-label="Present">{s.present}</td><td data-label="Late">{s.late}</td><td data-label="Absent">{s.absent}</td>
+                    <td data-label="Attended">{s.attended_percent == null ? "—" : `${s.attended_percent}%`}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -174,13 +173,24 @@ export default function StudentPortal() {
               <thead><tr><th>Date</th><th>Course</th><th>Status</th><th>Time</th></tr></thead>
               <tbody>
                 {att.records.map((r, i) => (
-                  <tr key={i}><td>{r.date}</td><td>{r.course}</td><td>{r.status}</td><td>{r.time || "—"}</td></tr>
+                  <tr key={i}><td data-label="Date">{r.date}</td><td data-label="Course">{r.course}</td><td data-label="Status">{r.status}</td><td data-label="Time">{r.time || "—"}</td></tr>
                 ))}
               </tbody>
             </table>
           </>
         )}
       </Step>
+
+      <nav className="bottom-nav" aria-label="Portal sections">
+        {[["face", "Face ID", "user"], ["courses", "Courses", "cap"], ["timetable", "Week", "layers"], ["attendance", "Attendance", "check"]].map(([k, label, icon]) => (
+          <button key={k} type="button" data-current={current === k} onClick={() => {
+            setOpenStep(k);
+            setTimeout(() => document.getElementById(`step-${k}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+          }}>
+            <Icon name={icon} size={20} /><span>{label}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

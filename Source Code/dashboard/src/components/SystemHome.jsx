@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { Card, MetricCard, PageHeader, StatusBadge, Button } from "../ui";
 import Icon from "../ui/Icon";
+import SetupChecklist from "./SetupChecklist";
 
 // Level 1 of the navigation hierarchy — System Home / Command Hub. The first
 // thing an admin sees after login: a real-data operational overview, plus
@@ -48,6 +49,7 @@ export default function SystemHome({
   onSelect,
   onSelectTab,
   onInvestigateEvent,
+  onGo,
   doorCount,
   unresolvedAlertCount,
   buildingCount,
@@ -125,6 +127,8 @@ export default function SystemHome({
           </>
         )}
       />
+
+      <SetupChecklist onGo={onGo || ((k) => onSelectTab(k.split(":")[0]))} />
 
       {loadErr && <div className="form-error" style={{ marginBottom: 12 }}>Some overview data couldn't be loaded: {loadErr}</div>}
 

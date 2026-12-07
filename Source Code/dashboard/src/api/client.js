@@ -125,7 +125,7 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
   }
 
   if (!resp.ok) {
-    const detail = formatErrorDetail(data) || friendlyStatusFallback(resp.status);
+    const detail = resp.status >= 500 ? friendlyStatusFallback(resp.status) : (formatErrorDetail(data) || friendlyStatusFallback(resp.status));
     throw new ApiError(resp.status, detail);
   }
   return data;
@@ -156,7 +156,7 @@ async function uploadRequest(path, file, extraFields = {}) {
     try { data = JSON.parse(text); } catch { data = text; }
   }
   if (!resp.ok) {
-    const detail = formatErrorDetail(data) || friendlyStatusFallback(resp.status);
+    const detail = resp.status >= 500 ? friendlyStatusFallback(resp.status) : (formatErrorDetail(data) || friendlyStatusFallback(resp.status));
     throw new ApiError(resp.status, detail);
   }
   return data;
@@ -213,6 +213,8 @@ export const api = {
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   },
   clearSemester: (body) => request("/api/schedule/clear", { method: "POST", body }),
+  myWeeklyClasses: () => request("/api/course-schedule/mine"),
+  adminOverview: () => request("/api/admin/overview"),
   adminInbox: () => request("/api/admin/inbox"),
   listScheduleImports: () => request("/api/schedule-imports"),
   deleteScheduleImport: (id, removeCreated, email, password) =>

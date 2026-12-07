@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import FaceIdCard from "./FaceIdCard";
 import AttendanceReports from "./AttendanceReports";
 import MyTimetable from "./MyTimetable";
+import WeeklyGrid from "../WeeklyGrid";
 import { fmt12 } from "../academic/timetableModel";
 import { HealthPill, Sparkline, SourceBadge } from "./Badges";
 import { fmtTime, parseUtc } from "./util";
@@ -77,7 +78,7 @@ const toMin = (hhmm) => { const m = String(hhmm || "").match(/(\d{1,2}):(\d{2})/
 
 function Tile({ label, value, sub, tone }) {
   return (
-    <div className="ph-card" style={{ flex: "1 1 180px", borderTop: `3px solid ${tone === "live" ? "var(--success, #1a7f37)" : "var(--navy, #1d4ed8)"}` }}>
+    <div className="ph-card" style={{ flex: "1 1 180px", borderTop: `3px solid ${tone === "live" ? "var(--ok)" : "var(--accent)"}` }}>
       <div className="ph-small muted">{label}</div>
       <div style={{ fontSize: 22, fontWeight: 700, margin: "2px 0" }}>{value}</div>
       {sub && <div className="ph-small">{sub}</div>}
@@ -92,14 +93,15 @@ export default function StaffToday() {
   const [faults, setFaults] = useState([]);
   const [face, setFace] = useState(null);
   const [reports, setReports] = useState(null);
+  const [weekly, setWeekly] = useState([]);
   const [err, setErr] = useState(null);
 
   const [tick, setTick] = useState(0);
   const load = useCallback(() => setTick((t) => t + 1), []);
   useEffect(() => {
     let live = true;
-    Promise.all([api.occupancyMyClasses(), api.deviceFaults(), api.faceMe().catch(() => null), api.listAttendanceReports().catch(() => null)])
-      .then(([c, f, fm, rep]) => { if (live) { setClasses(c); setFaults(f); setFace(fm); setReports(rep); setErr(null); } })
+    Promise.all([api.occupancyMyClasses(), api.deviceFaults(), api.faceMe().catch(() => null), api.listAttendanceReports().catch(() => null), api.myWeeklyClasses().catch(() => [])])
+      .then(([c, f, fm, rep, wk]) => { if (live) { setClasses(c); setFaults(f); setFace(fm); setReports(rep); setWeekly(wk); setErr(null); } })
       .catch((e) => { if (live) setErr(e.message); });
     return () => { live = false; };
   }, [tick]);
@@ -156,8 +158,15 @@ export default function StaffToday() {
 
       <div style={{ marginTop: 14 }}><AttendanceReports /></div>
 
+      {weekly.length > 0 && (
+        <section className="ph-card" style={{ marginTop: 14 }}>
+          <div className="ph-card-head"><h3>My week</h3></div>
+          <WeeklyGrid items={weekly.map((w) => ({ ...w, extra: w.group || "" }))} />
+        </section>
+      )}
+
       <details className="ph-card" style={{ marginTop: 14 }}>
-        <summary><strong>My weekly timetable</strong></summary>
+        <summary><strong>Room access request (timetable for the door)</strong></summary>
         <div style={{ marginTop: 10 }}><MyTimetable /></div>
       </details>
 

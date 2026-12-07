@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { api } from "../../api/client";
+import { useToast } from "../../ui";
 import { invitations } from "./BulkImportPanel";
 
 const TYPE_LABEL = { lab: "Labs", lecture: "Lecture halls", tutorial: "Tutorial rooms", online: "Other rooms" };
@@ -8,6 +9,7 @@ const TYPE_LABEL = { lab: "Labs", lecture: "Lecture halls", tutorial: "Tutorial 
 // courses, labs / lecture halls and weekly classes, shows them organised, and only saves after one confirmation.
 // Doctors / TAs are read from the PDF's Arabic text (English spelling) and can be created in the same step.
 export default function ScheduleImportModal({ colleges, onClose, onDone, replaceImport }) {
+  const toast = useToast();
   const [step, setStep] = useState("pick");          // pick | preview | done
   const [facultyId, setFacultyId] = useState(() => {
     if (replaceImport?.faculty_id) return String(replaceImport.faculty_id);
@@ -52,7 +54,9 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
     }
     setBusy(true); setErr(null);
     try {
-      setResult(await api.applyScheduleImport({ token: pv.token, departments, create_rooms: createRooms, create_staff: createStaff, merges: Object.fromEntries(Object.entries(mergeOn).filter(([, on]) => on).map(([k]) => { const [keep, alias] = k.split("|"); return [alias, keep]; })), replace_import_id: replaceImport?.import_id }));
+      const res = await api.applyScheduleImport({ token: pv.token, departments, create_rooms: createRooms, create_staff: createStaff, merges: Object.fromEntries(Object.entries(mergeOn).filter(([, on]) => on).map(([k]) => { const [keep, alias] = k.split("|"); return [alias, keep]; })), replace_import_id: replaceImport?.import_id });
+      setResult(res);
+      toast.push(`Timetable imported: ${res.slots_created} classes, ${res.courses_created} courses${res.staff_created ? `, ${res.staff_created} staff accounts` : ""}`, "ok");
       setStep("done");
       onDone?.();
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }

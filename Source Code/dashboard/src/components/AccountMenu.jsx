@@ -469,6 +469,17 @@ export default function AccountMenu() {
   function describeAuditRow(r) {
     const who = r.actor_email || "System";
     const what = r.resource_label || `${r.resource_type} #${r.resource_id ?? "?"}`;
+    const special = {
+      bulk_delete: "deleted several accounts in bulk",
+      bulk_import: "imported records from a file",
+      clear_semester: "cleared semester data",
+      reauth_failed: "failed password re-confirmation for a destructive action",
+      course_schedule_import: "imported a timetable",
+      course_schedule_import_delete: "removed an imported timetable",
+      course_schedule_add: "added a class to the timetable",
+      password_reset_request: "requested a password reset",
+    }[r.action];
+    if (special) return `${who} ${special}${r.resource_label ? ` (${r.resource_label})` : ""}${r.description ? " — " + r.description : ""}`;
     const verb = { create: "created", update: "updated", delete: "deleted", grant: "granted", revoke: "revoked",
       approve: "approved", deny: "denied", login_failed: "failed to log in as", login_success: "logged in as" }[r.action] || r.action;
     if (r.action === "login_success" || r.action === "login_failed") return `${who} ${verb}`;

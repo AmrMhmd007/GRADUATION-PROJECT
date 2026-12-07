@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
+import { useToast, LoadingSkeleton, EmptyState } from "../../ui";
 
 // Everything that is waiting for an administrator, in one place: course-registration requests (approve / reject in
 // one click), students waiting at a door for a lecturer, password-reset requests, and accounts that were created or
@@ -24,6 +25,7 @@ const ago = (iso) => {
 };
 
 export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
+  const toast = useToast();
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(null);
@@ -33,12 +35,12 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
   }, [onChanged]);
   useEffect(() => { load(); const id = setInterval(load, 20000); return () => clearInterval(id); }, [load]);
 
-  async function run(key, fn) {
+  async function run(key, fn, okMsg) {
     setBusy(key);
-    try { await fn(); await load(); } catch (e) { setErr(e.message); } finally { setBusy(null); }
+    try { await fn(); await load(); if (okMsg) toast.push(okMsg, "ok"); } catch (e) { setErr(e.message); } finally { setBusy(null); }
   }
 
-  if (!data) return <div className="aa-section"><h2 className="aa-title">Inbox</h2>{err ? <div className="form-error">{err}</div> : <p className="muted">Loading…</p>}</div>;
+  if (!data) return <div className="aa-section"><h2 className="aa-title">Inbox</h2>{err ? <div className="form-error">{err}</div> : <LoadingSkeleton rows={5} height={16} />}</div>;
   const c = data.counts;
   return (
     <div className="aa-section" style={{ maxWidth: 980 }}>
@@ -61,8 +63,8 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
                 <td>{s.courses.join(", ")}</td>
                 <td>{ago(s.requested_at)}</td>
                 <td style={{ whiteSpace: "nowrap" }}>
-                  <button type="button" disabled={busy === s.student_id} onClick={() => run(s.student_id, () => api.bulkDecideEnrollments(s.enrollment_ids, "approved"))}>Approve all</button>{" "}
-                  <button type="button" className="secondary" disabled={busy === s.student_id} onClick={() => run(s.student_id, () => api.bulkDecideEnrollments(s.enrollment_ids, "rejected"))}>Reject all</button>
+                  <button type="button" disabled={busy === s.student_id} onClick={() => run(s.student_id, () => api.bulkDecideEnrollments(s.enrollment_ids, "approved"), `Approved ${s.courses.length} course(s) for ${s.name}`)}>Approve all</button>{" "}
+                  <button type="button" className="secondary" disabled={busy === s.student_id} onClick={() => run(s.student_id, () => api.bulkDecideEnrollments(s.enrollment_ids, "rejected"), `Rejected the requests of ${s.name}`)}>Reject all</button>
                 </td>
               </tr>
             ))}
@@ -75,7 +77,7 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
           {data.waiting_students.map((w) => (
             <li key={w.alert_id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "4px 0" }}>
               <span style={{ flex: 1 }}><strong>{w.student}</strong> at {w.door} <span className="muted">· {ago(w.alert_time)}</span></span>
-              <button type="button" className="secondary" disabled={busy === `w${w.alert_id}`} onClick={() => run(`w${w.alert_id}`, () => api.resolveAlert(w.alert_id))}>Dismiss</button>
+              <button type="button" className="secondary" disabled={busy === `w${w.alert_id}`} onClick={() => run(`w${w.alert_id}`, () => api.resolveAlert(w.alert_id), "Dismissed")}>Dismiss</button>
             </li>
           ))}
         </ul>

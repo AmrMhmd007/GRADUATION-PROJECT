@@ -47,7 +47,7 @@ export default function ImportedTimetables({ refreshKey, onChanged, onReplace })
         ))}
       </ul>
       {target && (
-        <div style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 8, paddingTop: 8 }}>
+        <div style={{ borderTop: "1px solid var(--border)", marginTop: 8, paddingTop: 8 }}>
           <strong>Delete “{target.filename}” ({target.classes} classes)?</strong>
           <ReauthFields password={password} onPassword={setPassword} onEnter={() => password && del()} />
           <button type="button" disabled={busy || !password} onClick={del}>{busy ? "Deleting…" : "Delete now"}</button>{" "}

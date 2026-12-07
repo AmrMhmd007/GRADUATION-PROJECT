@@ -166,3 +166,12 @@ def test_admin_inbox_counts(client, admin_token, db_session):
     assert j["counts"]["enrollments"] == 1 and j["enrollments"][0]["courses"] == ["Z1"]
     assert j["counts"]["not_activated"] >= 1 and any(x["email"] == "nd@x.edu" for x in j["not_activated"])
     assert j["total"] == 1
+
+
+def test_admin_overview_and_setup_steps(client, admin_token, db_session):
+    j = client.get("/api/admin/overview", headers=_hdr(admin_token)).json()
+    assert {s["key"] for s in j["steps"]} == {"org", "timetable", "staff", "invite", "door"}
+    f, d, _ = _org(db_session)
+    j2 = client.get("/api/admin/overview", headers=_hdr(admin_token)).json()
+    assert j2["colleges"] >= 1 and [s for s in j2["steps"] if s["key"] == "org"][0]["done"] is True
+    assert j2["attendance_rate_week"] is None and j2["setup_done"] is False

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { api } from "../../api/client";
+import { useToast } from "../../ui";
 
 // Excel import for people: download the template, fill it in, upload it. Shows what was created (with the
 // generated passwords, once) and which rows were skipped and why.
@@ -8,6 +9,7 @@ export function invitations(list) {
 }
 
 export default function BulkImportPanel({ title, templatePath, templateName, upload, onDone, onClose }) {
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [res, setRes] = useState(null);
@@ -18,7 +20,7 @@ export default function BulkImportPanel({ title, templatePath, templateName, upl
     e.target.value = "";
     if (!file) return;
     setBusy(true); setErr(null);
-    try { setRes(await upload(file)); onDone?.(); } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
+    try { const r = await upload(file); setRes(r); onDone?.(); toast.push(`${r.created.length} account(s) created${r.errors.length ? `, ${r.errors.length} row(s) need attention` : ""}`, r.errors.length ? "warn" : "ok"); } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   }
 
   function csv() {
@@ -62,7 +64,7 @@ export default function BulkImportPanel({ title, templatePath, templateName, upl
               </>
             )}
             {[...res.errors, ...res.skipped].length > 0 && (
-              <ul style={{ color: "var(--danger, #b00020)", marginTop: 10 }}>
+              <ul style={{ color: "var(--bad)", marginTop: 10 }}>
                 {[...res.errors, ...res.skipped].map((m, i) => <li key={i}>{m}</li>)}
               </ul>
             )}

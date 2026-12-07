@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../../api/client";
+import { useToast } from "../../ui";
 import { useAuth } from "../../AuthContext";
 import ReauthFields from "./ReauthFields";
 
@@ -16,6 +17,7 @@ export default function ClearSemesterModal({ colleges, onClose, onDone }) {
   const [scope, setScope] = useState("schedule");
   const [preview, setPreview] = useState(null);
   const { user } = useAuth();
+  const toast = useToast();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
@@ -29,7 +31,7 @@ export default function ClearSemesterModal({ colleges, onClose, onDone }) {
   }
   async function run() {
     setBusy(true); setErr(null);
-    try { setDone(await api.clearSemester(body(false))); onDone?.(); }
+    try { const r = await api.clearSemester(body(false)); setDone(r); onDone?.(); toast.push("Semester data cleared", "ok"); }
     catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
   const line = (r) => [`${r.classes} classes`, scope === "courses" && `${r.courses} courses`, scope === "courses" && `${r.rooms} rooms`,

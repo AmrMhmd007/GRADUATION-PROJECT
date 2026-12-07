@@ -242,3 +242,22 @@ def test_duplicate_name_suggestions_and_merge():
             {"instructors": [{"en": "Asmaa El-Sherif", "ar": "", "title": "TA", "role": "instructor"}]}]
     canon, _ = imp._canon_names(rows, {"Asmaa Sherif": "Asmaa El-Sherif"})
     assert set(canon.values()) == {"Asmaa El-Sherif"}
+
+
+def test_doctor_sees_own_weekly_classes(client, db_session):
+    import datetime
+    from app import security
+    f = models.Faculty(name="E"); db_session.add(f); db_session.flush()
+    d = models.Department(name="D", faculty_id=f.faculty_id); db_session.add(d); db_session.flush()
+    c = models.Course(code="Q1", name="Q", department_id=d.department_id); db_session.add(c); db_session.flush()
+    doc = models.User(name="Doc", email="dq@x.edu", role="doctor", password_hash=security.hash_password("pw123456"))
+    other = models.User(name="Other", email="oq@x.edu", role="doctor", password_hash=security.hash_password("pw123456"))
+    db_session.add_all([doc, other]); db_session.flush()
+    db_session.add(models.CourseSlot(course_id=c.course_id, kind="lab", day_of_week=0, start_time=datetime.time(9), end_time=datetime.time(11),
+                                     lecturer_ids=str(doc.user_id), source="import"))
+    db_session.add(models.CourseSlot(course_id=c.course_id, kind="lecture", day_of_week=1, start_time=datetime.time(9), end_time=datetime.time(10),
+                                     lecturer_ids=str(other.user_id), source="import"))
+    db_session.commit()
+    tok = client.post("/api/auth/login", json={"email": "dq@x.edu", "password": "pw123456"}).json()["access_token"]
+    rows = client.get("/api/course-schedule/mine", headers=H(tok)).json()
+    assert [(r["course_code"], r["kind"], r["day"]) for r in rows] == [("Q1", "lab", "Monday")]
