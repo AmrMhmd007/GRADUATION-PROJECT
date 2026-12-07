@@ -56,3 +56,7 @@ Trailer and Media/**/*.webm
 Trailer and Media/**/*.psd
 Trailer and Media/**/*.aep
 Trailer and Media/**/*.db
+
+# --- Local dev TLS certs/keys (never commit) ---
+**/*.pem
+**/*-key.pem
