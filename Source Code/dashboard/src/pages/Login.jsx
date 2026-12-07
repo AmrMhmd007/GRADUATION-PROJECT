@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../AuthContext";
 import { api, ApiError } from "../api/client";
+import { useT } from "../i18n";
 
 const STORAGE_KEY = "pwReset";
 const POLL_MS = 3000;
@@ -11,6 +12,7 @@ const POLL_MS = 3000;
 // used) that just sends them back to "idle".
 export default function Login() {
   const { login, error, refreshProfile } = useAuth();
+  const { t } = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -189,13 +191,13 @@ export default function Login() {
     <div className="login-screen">
       <form className="login-card" onSubmit={stage === "idle" ? handleSubmit : (e) => e.preventDefault()}>
         <img src="/aiu-logo.png" alt="AIU — Alamein International University" className="login-logo" />
-        <h1>Smart Access Control</h1>
-        <p className="subtitle">Secure. Smart. Connected.</p>
+        <h1>{t("Smart Access Control")}</h1>
+        <p className="subtitle">{t("Secure. Smart. Connected.")}</p>
 
         {stage === "idle" && (
           <>
             <label>
-              Email
+              {t("Email")}
               <input
                 type="email"
                 value={email}
@@ -204,7 +206,7 @@ export default function Login() {
               />
             </label>
             <label>
-              Password
+              {t("Password")}
               <input
                 type="password"
                 value={password}
@@ -216,14 +218,14 @@ export default function Login() {
             {error && <div className="form-error">{error}</div>}
 
             <button type="submit" disabled={submitting}>
-              {submitting ? "Signing in..." : "Sign in"}
+              {submitting ? t("Signing in...") : t("Sign in")}
             </button>
 
             <button type="button" className="link-button" onClick={openForgot}>
-              Forgot password?
+              {t("Forgot password?")}
             </button>
             <button type="button" className="link-button" onClick={() => { setStage("activate"); setActEmail(email); setActErr(null); }}>
-              First time here? Activate your account
+              {t("First time here? Activate your account")}
             </button>
           </>
         )}
@@ -233,13 +235,13 @@ export default function Login() {
             <p className="hint" style={{ margin: "0 0 8px" }}>
               Your administrator gave you an e-mail and an activation code. Enter them, then choose your own password.
             </p>
-            <label>E-mail<input type="email" value={actEmail} onChange={(e) => setActEmail(e.target.value)} /></label>
-            <label>Activation code<input type="text" autoComplete="off" value={actCode} onChange={(e) => setActCode(e.target.value)} /></label>
-            <label>New password<input type="password" value={actPw} onChange={(e) => setActPw(e.target.value)} /></label>
-            <label>Confirm new password<input type="password" value={actPw2} onChange={(e) => setActPw2(e.target.value)} /></label>
+            <label>{t("E-mail")}<input type="email" value={actEmail} onChange={(e) => setActEmail(e.target.value)} /></label>
+            <label>{t("Activation code")}<input type="text" autoComplete="off" value={actCode} onChange={(e) => setActCode(e.target.value)} /></label>
+            <label>{t("New password")}<input type="password" value={actPw} onChange={(e) => setActPw(e.target.value)} /></label>
+            <label>{t("Confirm new password")}<input type="password" value={actPw2} onChange={(e) => setActPw2(e.target.value)} /></label>
             {actErr && <div className="form-error">{actErr}</div>}
-            <button type="button" onClick={handleActivate} disabled={activating}>{activating ? "Activating…" : "Activate and sign in"}</button>
-            <button type="button" className="link-button" onClick={() => setStage("idle")}>Back to sign in</button>
+            <button type="button" onClick={handleActivate} disabled={activating}>{activating ? t("Activating…") : t("Activate and sign in")}</button>
+            <button type="button" className="link-button" onClick={() => setStage("idle")}>{t("Back to sign in")}</button>
           </div>
         )}
 
@@ -251,14 +253,14 @@ export default function Login() {
             </p>
             <input
               type="email"
-              placeholder="Your email"
+              placeholder={t("Your email")}
               value={forgotEmail}
               onChange={(e) => setForgotEmail(e.target.value)}
             />
             {forgotErr && <div className="form-error" style={{ marginTop: "8px" }}>{forgotErr}</div>}
             <div style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
               <button type="button" onClick={handleForgotSubmit} disabled={sending} style={{ margin: 0 }}>
-                {sending ? "Sending…" : "Send request"}
+                {sending ? t("Sending…") : t("Send request")}
               </button>
               <button
                 type="button"

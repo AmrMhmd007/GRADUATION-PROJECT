@@ -6,6 +6,7 @@ import MyTimetable from "./MyTimetable";
 import WeeklyGrid from "../WeeklyGrid";
 import { fmt12 } from "../academic/timetableModel";
 import { HealthPill, Sparkline, SourceBadge } from "./Badges";
+import { useT } from "../../i18n";
 import { fmtTime, parseUtc } from "./util";
 
 function ClassCard({ c }) {
@@ -89,6 +90,7 @@ function Tile({ label, value, sub, tone }) {
 // A doctor's / TA's landing screen: what is happening TODAY first (next class, rooms, live headcount), then the
 // attendance sheets of finished lectures, then the weekly timetable and Face ID (collapsed once set up).
 export default function StaffToday() {
+  const { t, lang } = useT();
   const [classes, setClasses] = useState(null);
   const [faults, setFaults] = useState([]);
   const [face, setFace] = useState(null);
@@ -97,7 +99,7 @@ export default function StaffToday() {
   const [err, setErr] = useState(null);
 
   const [tick, setTick] = useState(0);
-  const load = useCallback(() => setTick((t) => t + 1), []);
+  const load = useCallback(() => setTick((n) => n + 1), []);
   useEffect(() => {
     let live = true;
     Promise.all([api.occupancyMyClasses(), api.deviceFaults(), api.faceMe().catch(() => null), api.listAttendanceReports().catch(() => null), api.myWeeklyClasses().catch(() => [])])
@@ -106,7 +108,7 @@ export default function StaffToday() {
     return () => { live = false; };
   }, [tick]);
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 30000);
+    const id = setInterval(() => setTick((n) => n + 1), 30000);
     return () => clearInterval(id);
   }, []);
 
@@ -116,33 +118,33 @@ export default function StaffToday() {
   const live = list.find((c) => c.in_progress);
   const next = list.filter((c) => !c.in_progress && (toMin(c.start) ?? -1) > nowMin).sort((a, b) => toMin(a.start) - toMin(b.start))[0];
   const faceOk = face?.status === "ENROLLED";
-  const todayStr = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const todayStr = now.toLocaleDateString(lang === "ar" ? "ar-EG" : undefined, { weekday: "long", day: "numeric", month: "long" });
   const untilNext = next ? toMin(next.start) - nowMin : null;
   const todayReports = (reports || []).filter((r) => String(r.date || "").slice(0, 10) === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`);
 
   return (
     <div className="ph-staff">
       {err && <div className="form-error">{err}</div>}
-      <h2 className="aa-title" style={{ marginBottom: 2 }}>Today</h2>
+      <h2 className="aa-title" style={{ marginBottom: 2 }}>{t("Today")}</h2>
       <p className="aa-subtitle" style={{ marginTop: 0 }}>{todayStr}</p>
 
       {!faceOk && face && (
         <div className="alert-banner" role="status">
-          <strong>Set up your Face ID</strong> — you need it to open your lecture rooms. It takes a minute (scroll to “Face ID” below).
+          <strong>{t("Set up your Face ID")}</strong> — {t("you need it to open your lecture rooms. It takes a minute (scroll to “Face ID” below).")}
         </div>
       )}
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", margin: "8px 0 14px" }}>
-        <Tile label="Classes today" value={list.length} sub={list.length ? `${list.filter((c) => !c.in_progress && (toMin(c.end) ?? 0) <= nowMin).length} finished` : "None scheduled"} />
+        <Tile label={t("Classes today")} value={list.length} sub={list.length ? `${list.filter((c) => !c.in_progress && (toMin(c.end) ?? 0) <= nowMin).length} ${t("finished")}` : t("None scheduled")} />
         {live
-          ? <Tile tone="live" label="In progress now" value={live.course_code || "Class"} sub={`${live.room || "Room"} · ends ${fmt12(live.end)}`} />
-          : <Tile label="Next class" value={next ? (next.course_code || "Class") : "—"}
-                  sub={next ? `${next.room || "Room"} · ${fmt12(next.start)}${untilNext != null ? ` (in ${untilNext >= 60 ? `${Math.floor(untilNext / 60)} h ${untilNext % 60} min` : `${untilNext} min`})` : ""}` : "Nothing more today"} />}
-        <Tile label="Attendance sheets" value={reports ? reports.length : "—"} sub={todayReports.length ? `${todayReports.length} from today` : "Ready after each lecture"} />
+          ? <Tile tone="live" label={t("In progress now")} value={live.course_code || "Class"} sub={`${live.room || "Room"} · ends ${fmt12(live.end)}`} />
+          : <Tile label={t("Next class")} value={next ? (next.course_code || "Class") : "—"}
+                  sub={next ? `${next.room || "Room"} · ${fmt12(next.start)}${untilNext != null ? ` (in ${untilNext >= 60 ? `${Math.floor(untilNext / 60)} h ${untilNext % 60} min` : `${untilNext} min`})` : ""}` : t("Nothing more today")} />}
+        <Tile label={t("Attendance sheets")} value={reports ? reports.length : "—"} sub={todayReports.length ? `${todayReports.length} ${t("from today")}` : t("Ready after each lecture")} />
       </div>
 
-      <h3 className="ph-section-title">Your classes today</h3>
-      {classes && classes.length === 0 && <p className="muted">No classes scheduled for you today.</p>}
+      <h3 className="ph-section-title">{t("Your classes today")}</h3>
+      {classes && classes.length === 0 && <p className="muted">{t("No classes scheduled for you today.")}</p>}
       <div className="ph-grid">
         {list.map((c, i) => <ClassCard key={`${c.door_code}-${c.start}-${i}`} c={c} />)}
       </div>
@@ -160,18 +162,18 @@ export default function StaffToday() {
 
       {weekly.length > 0 && (
         <section className="ph-card" style={{ marginTop: 14 }}>
-          <div className="ph-card-head"><h3>My week</h3></div>
+          <div className="ph-card-head"><h3>{t("My week")}</h3></div>
           <WeeklyGrid items={weekly.map((w) => ({ ...w, extra: w.group || "" }))} />
         </section>
       )}
 
       <details className="ph-card" style={{ marginTop: 14 }}>
-        <summary><strong>Room access request (timetable for the door)</strong></summary>
+        <summary><strong>{t("Room access request (timetable for the door)")}</strong></summary>
         <div style={{ marginTop: 10 }}><MyTimetable /></div>
       </details>
 
       <details className="ph-card" style={{ marginTop: 14 }} open={!faceOk}>
-        <summary><strong>Face ID</strong> <span className="ph-small muted">{faceOk ? "set up" : "not set up yet"}</span></summary>
+        <summary><strong>{t("Face ID")}</strong> <span className="ph-small muted">{faceOk ? t("set up") : t("not set up yet")}</span></summary>
         <div style={{ marginTop: 10 }}><FaceIdCard /></div>
       </details>
     </div>

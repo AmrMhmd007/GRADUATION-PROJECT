@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { api } from "../../api/client";
-import { useToast } from "../../ui";
+import { useToast, DataTable } from "../../ui";
 import { invitations } from "./BulkImportPanel";
 
 const TYPE_LABEL = { lab: "Labs", lecture: "Lecture halls", tutorial: "Tutorial rooms", online: "Other rooms" };
@@ -138,21 +138,16 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
                 <h4>Doctors and teaching assistants ({pv.lecturers.length})</h4>
                 <details className="aa-course-semester" open={pv.lecturers.length <= 8}>
                   <summary>Names are read from the Arabic text and spelled in English — please skim them</summary>
-                  <table className="aa-data-table">
-                    <thead><tr><th>Name</th><th>Title</th><th>Departments</th><th>Courses</th><th>Rooms</th><th>Classes</th></tr></thead>
-                    <tbody>
-                      {pv.lecturers.map((l) => (
-                        <tr key={l.en}>
-                          <td><strong>{l.en}</strong>{l.approx ? " ⚠" : ""}<div className="muted" dir="rtl">{l.ar}</div></td>
-                          <td>{l.title || "—"} <span className="muted">({l.role === "doctor" ? "Doctor" : "TA"})</span>{l.exists ? <div className="muted">already exists</div> : null}</td>
-                          <td>{l.programs.join(", ")}</td>
-                          <td>{l.courses.join(", ")}</td>
-                          <td>{l.rooms.join(", ") || "—"}</td>
-                          <td>{l.classes}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <DataTable searchable pageSize={15} dense rowKey={(l) => l.en}
+                    columns={[
+                      { key: "en", header: "Name", sortValue: (l) => l.en, render: (l) => <><strong>{l.en}</strong>{l.approx ? " ⚠" : ""}<div className="muted" dir="rtl">{l.ar}</div></> },
+                      { key: "title", header: "Title", sortValue: (l) => l.title || "", render: (l) => <>{l.title || "—"} <span className="muted">({l.role === "doctor" ? "Doctor" : "TA"})</span>{l.exists ? <div className="muted">already exists</div> : null}</> },
+                      { key: "programs", header: "Departments", sortValue: (l) => l.programs.join(", "), render: (l) => l.programs.join(", ") },
+                      { key: "courses", header: "Courses", sortValue: (l) => l.courses.join(", "), render: (l) => l.courses.join(", ") },
+                      { key: "rooms", header: "Rooms", sortValue: (l) => l.rooms.join(", "), render: (l) => l.rooms.join(", ") || "—" },
+                      { key: "classes", header: "Classes", sortValue: (l) => l.classes },
+                    ]}
+                    rows={pv.lecturers} />
                 </details>
                 {(pv.duplicates || []).length > 0 && (
                   <div className="ph-card" style={{ margin: "8px 0" }}>

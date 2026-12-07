@@ -1022,3 +1022,13 @@ button.danger-highrisk:disabled { background: var(--border-strong); border-color
   .bottom-nav button[data-current="true"] { color: var(--accent); background: var(--accent-soft); }
   .login-card { margin: 12px; }
 }
+
+/* Language switch + right-to-left support */
+.lang-toggle { position: fixed; top: 10px; inset-inline-end: 12px; z-index: 60; padding: 4px 10px; font-size: 12px; font-weight: 700; width: auto; margin: 0;
+  border-radius: 999px; border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--text); cursor: pointer; }
+.ui-table-search { display: block; width: 100%; max-width: 280px; margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-surface); color: inherit; }
+html[dir="rtl"] body { text-align: start; }
+html[dir="rtl"] .aa-data-table th, html[dir="rtl"] .ui-table th { text-align: right; }
+html[dir="rtl"] .login-card, html[dir="rtl"] .ph-card { text-align: right; }
+html[dir="rtl"] .ph-staff [style*="margin-left: auto"], html[dir="rtl"] .link-button[style*="margin-left"] { margin-left: 0 !important; margin-right: auto; }
+@media (max-width: 760px) { .lang-toggle { top: auto; bottom: 74px; } }

@@ -1,19 +1,28 @@
 import { useMemo, useState } from "react";
 import { EmptyState } from "./States";
 import Icon from "./Icon";
+import { useT } from "../i18n";
 
 // columns: [{ key, header, render?(row), sortValue?(row), align?, width?, sortable? }]
 // Client-side sort + optional pagination. Wide tables scroll inside their own
 // container, never the page.
-export function DataTable({ columns, rows, rowKey, onRowClick, empty, pageSize, caption, dense, initialSort }) {
+export function DataTable({ columns, rows, rowKey, onRowClick, empty, pageSize, caption, dense, initialSort, searchable, searchText }) {
+  const { t } = useT();
   const [sort, setSort] = useState(initialSort || null); // { key, dir }
   const [page, setPage] = useState(0);
+  const [q, setQ] = useState("");
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!searchable || !needle) return rows;
+    const text = searchText || ((r) => columns.map((c) => (c.sortValue ? c.sortValue(r) : r[c.key])).join(" "));
+    return rows.filter((r) => String(text(r) ?? "").toLowerCase().includes(needle));
+  }, [rows, q, searchable, searchText, columns]);
   const sorted = useMemo(() => {
-    if (!sort) return rows;
+    if (!sort) return filtered;
     const col = columns.find((c) => c.key === sort.key);
-    if (!col) return rows;
+    if (!col) return filtered;
     const val = (r) => (col.sortValue ? col.sortValue(r) : r[col.key]);
-    return [...rows].sort((a, b) => {
+    return [...filtered].sort((a, b) => {
       const x = val(a), y = val(b);
       if (x == null && y == null) return 0;
       if (x == null) return 1;           // missing values always last
@@ -21,7 +30,7 @@ export function DataTable({ columns, rows, rowKey, onRowClick, empty, pageSize, 
       const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
       return sort.dir === "asc" ? c : -c;
     });
-  }, [rows, sort, columns]);
+  }, [filtered, sort, columns]);
   const pages = pageSize ? Math.max(1, Math.ceil(sorted.length / pageSize)) : 1;
   const cur = Math.min(page, pages - 1);
   const view = pageSize ? sorted.slice(cur * pageSize, cur * pageSize + pageSize) : sorted;
@@ -34,6 +43,10 @@ export function DataTable({ columns, rows, rowKey, onRowClick, empty, pageSize, 
   if (!rows.length) return empty || <EmptyState title="No rows" />;
   return (
     <div className="ui-table-wrap">
+      {searchable && (
+        <input type="search" className="ui-table-search" placeholder={t("Search…")} aria-label="Search table" value={q}
+          onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+      )}
       <div className="ui-table-scroll">
         <table className={`ui-table ${dense ? "is-dense" : ""}`}>
           {caption && <caption className="ui-sr">{caption}</caption>}
@@ -64,12 +77,13 @@ export function DataTable({ columns, rows, rowKey, onRowClick, empty, pageSize, 
             ))}
           </tbody>
         </table>
+        {searchable && q && !sorted.length && <p className="ui-na" style={{ padding: 12 }}>{t("No matches.")}</p>}
       </div>
       {pageSize && pages > 1 && (
         <div className="ui-pager">
           <span>{cur * pageSize + 1}-{Math.min(sorted.length, cur * pageSize + pageSize)} of {sorted.length}</span>
-          <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" disabled={cur === 0} onClick={() => setPage(cur - 1)}>Previous</button>
-          <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>Next</button>
+          <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" disabled={cur === 0} onClick={() => setPage(cur - 1)}>{t("Previous")}</button>
+          <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>{t("Next")}</button>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DataTable } from "../../ui/DataTable";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
@@ -205,33 +206,23 @@ export default function StudentsManagement({ colleges, departments, onChanged })
       ) : rows.length === 0 ? (
         <p className="muted">No students match your search/filter.</p>
       ) : (
-        <table className="aa-data-table">
-          <thead>
-            <tr><th>Student</th><th>ID</th><th>College</th><th>Department</th><th>Year</th><th>Group</th><th>Status</th><th></th></tr>
-          </thead>
-          <tbody>
-            {rows.map((s) => (
-              <tr key={s.user_id}>
-                <td><strong>{s.name}</strong><div className="muted">{s.email}</div></td>
-                <td>{s.student_number || "—"}</td>
-                <td>{s.faculty_name || "—"}</td>
-                <td>{s.department_name || "—"}</td>
-                <td>{s.study_year ? `Year ${s.study_year}` : "—"}</td>
-                <td>{s.student_group || "—"}</td>
-                <td><StatusBadge tone={s.status === "inactive" ? "bad" : "ok"}>{s.status === "inactive" ? "Inactive" : "Active"}</StatusBadge></td>
-                <td>
-                  <span className="aa-card-footer-actions">
-                    <button type="button" className="link-button" onClick={() => startEdit(s)}>Edit</button>
-                    <button type="button" className="link-button" onClick={() => toggleStatus(s)}>
-                      {s.status === "active" ? "Deactivate" : "Activate"}
-                    </button>
-                    <button type="button" className="link-button aa-danger-text" onClick={() => setConfirmDelete(s)}>Delete</button>
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable pageSize={25} rowKey={(s) => s.user_id}
+          columns={[
+            { key: "name", header: "Student", sortValue: (s) => s.name, render: (s) => <><strong>{s.name}</strong><div className="muted">{s.email}</div></> },
+            { key: "student_number", header: "ID", render: (s) => s.student_number || "—" },
+            { key: "faculty_name", header: "College", render: (s) => s.faculty_name || "—" },
+            { key: "department_name", header: "Department", render: (s) => s.department_name || "—" },
+            { key: "study_year", header: "Year", sortValue: (s) => s.study_year ?? null, render: (s) => (s.study_year ? `Year ${s.study_year}` : "—") },
+            { key: "student_group", header: "Group", render: (s) => s.student_group || "—" },
+            { key: "status", header: "Status", render: (s) => <StatusBadge tone={s.status === "inactive" ? "bad" : "ok"}>{s.status === "inactive" ? "Inactive" : "Active"}</StatusBadge> },
+            { key: "act", header: "", sortable: false, render: (s) => (
+              <span className="aa-card-footer-actions">
+                <button type="button" className="link-button" onClick={() => startEdit(s)}>Edit</button>
+                <button type="button" className="link-button" onClick={() => toggleStatus(s)}>{s.status === "active" ? "Deactivate" : "Activate"}</button>
+                <button type="button" className="link-button aa-danger-text" onClick={() => setConfirmDelete(s)}>Delete</button>
+              </span>) },
+          ]}
+          rows={rows} />
       )}
 
       {confirmDelete && (

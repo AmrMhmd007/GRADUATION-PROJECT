@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../AuthContext";
+import { useT } from "../i18n";
 import FaceIdCard from "../components/physical/FaceIdCard";
 
 // Shown once, right after a new person has chosen their own password: a short 3-step welcome that ends with Face ID
@@ -12,38 +13,39 @@ export const needsOnboarding = (user) => {
 
 export default function Onboarding({ onDone }) {
   const { user } = useAuth();
+  const { t } = useT();
   const [step, setStep] = useState(0);
   const isStudent = user?.role === "student";
   const steps = isStudent
     ? [
-        { title: `Welcome, ${user?.name?.split(" ")[0] || "student"}`, body: ["This is your student portal. It takes three short steps to get ready:", "1. Set up Face ID — the door recognises you and records your attendance.", "2. Choose your courses — an administrator approves them.", "3. See your weekly timetable and your attendance."], },
-        { title: "Set up your Face ID", face: true, body: ["Do this once, in good light, with your face centred. Use your phone for the best result.", "Your face is never used to open doors for students — it only records that you attended."] },
-        { title: "You are ready", body: ["Next, open “Register for your courses” and press Request on the courses you take.", "When an administrator approves them, your timetable appears automatically."] },
+        { title: t("Welcome, {name}", { name: user?.name?.split(" ")[0] || t("student") }), body: [t("This is your student portal. It takes three short steps to get ready:"), t("1. Set up Face ID — the door recognises you and records your attendance."), t("2. Choose your courses — an administrator approves them."), t("3. See your weekly timetable and your attendance.")], },
+        { title: t("Set up your Face ID"), face: true, body: [t("Do this once, in good light, with your face centred. Use your phone for the best result."), t("Your face is never used to open doors for students — it only records that you attended.")] },
+        { title: t("You are ready"), body: [t("Next, open “Register for your courses” and press Request on the courses you take."), t("When an administrator approves them, your timetable appears automatically.")] },
       ]
     : [
-        { title: `Welcome, ${user?.name?.split(" ")[0] || "doctor"}`, body: ["This is your teaching workspace:", "• Today — your classes, rooms and the live headcount.", "• Attendance — a sheet is created automatically after every lecture.", "• Your week — your timetable at a glance."] },
-        { title: "Set up your Face ID", face: true, body: ["Your face opens your lecture rooms during your timetable hours, and the door stays open until the lecture ends.", "Do this once, in good light, with your face centred."] },
-        { title: "You are ready", body: ["Open Today to see your next class.", "After each lecture, download the attendance sheet from Today → Attendance reports."] },
+        { title: t("Welcome, {name}", { name: user?.name?.split(" ")[0] || t("doctor") }), body: [t("This is your teaching workspace:"), t("• Today — your classes, rooms and the live headcount."), t("• Attendance — a sheet is created automatically after every lecture."), t("• Your week — your timetable at a glance.")] },
+        { title: t("Set up your Face ID"), face: true, body: [t("Your face opens your lecture rooms during your timetable hours, and the door stays open until the lecture ends."), t("Do this once, in good light, with your face centred.")] },
+        { title: t("You are ready"), body: [t("Open Today to see your next class."), t("After each lecture, download the attendance sheet from Today → Attendance reports.")] },
       ];
   const s = steps[step];
   const finish = () => { try { localStorage.setItem(KEY(user.user_id), "1"); } catch { /* ignore */ } onDone(); };
 
   return (
     <div className="login-screen">
-      <div className="login-card" role="dialog" aria-modal="true" aria-label="Welcome" style={{ maxWidth: 560, width: "100%" }}>
+      <div className="login-card" role="dialog" aria-modal="true" aria-label={t("Welcome")} style={{ maxWidth: 560, width: "100%" }}>
         <img src="/aiu-logo.png" alt="AIU — Alamein International University" className="login-logo" />
         <div aria-hidden style={{ display: "flex", gap: 6, margin: "4px 0 12px" }}>
           {steps.map((_, i) => <span key={i} style={{ flex: 1, height: 5, borderRadius: 3, background: i <= step ? "var(--accent)" : "var(--border)" }} />)}
         </div>
         <h1 style={{ fontSize: 22 }}>{s.title}</h1>
-        {s.body.map((t, i) => <p key={i} className="hint" style={{ margin: "6px 0", fontSize: 14 }}>{t}</p>)}
+        {s.body.map((line, i) => <p key={i} className="hint" style={{ margin: "6px 0", fontSize: 14 }}>{line}</p>)}
         {s.face && <div style={{ margin: "10px 0" }}><FaceIdCard /></div>}
         <div style={{ display: "flex", gap: 8, marginTop: 14, alignItems: "center" }}>
-          {step > 0 && <button type="button" className="secondary" style={{ width: "auto", margin: 0 }} onClick={() => setStep(step - 1)}>Back</button>}
+          {step > 0 && <button type="button" className="secondary" style={{ width: "auto", margin: 0 }} onClick={() => setStep(step - 1)}>{t("Back")}</button>}
           <button type="button" style={{ margin: 0 }} onClick={() => (step === steps.length - 1 ? finish() : setStep(step + 1))}>
-            {step === steps.length - 1 ? "Get started" : "Next"}
+            {step === steps.length - 1 ? t("Get started") : t("Next")}
           </button>
-          {step < steps.length - 1 && <button type="button" className="link-button" style={{ marginLeft: "auto" }} onClick={finish}>Skip for now</button>}
+          {step < steps.length - 1 && <button type="button" className="link-button" style={{ marginLeft: "auto" }} onClick={finish}>{t("Skip for now")}</button>}
         </div>
       </div>
     </div>
