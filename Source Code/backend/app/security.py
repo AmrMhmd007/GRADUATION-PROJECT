@@ -41,7 +41,7 @@ def decode_token(token: str) -> dict:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
 
 
-def get_current_user(
+def get_current_user_any(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> models.User:
@@ -50,9 +50,20 @@ def get_current_user(
     user = db.query(models.User).filter(models.User.email == email).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    return user
+
+
+def get_current_user(user: models.User = Depends(get_current_user_any)) -> models.User:
+    """Every staff/admin endpoint uses this: a student session is refused here by default, so a student token
+    can only reach the few routes that explicitly use get_current_user_any (their own portal + Face ID)."""
     if user.role == "student":
-        # Students exist for Face ID / attendance only; no dashboard session.
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Student accounts cannot use the dashboard")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Students can only use the student portal")
+    return user
+
+
+def require_student(user: models.User = Depends(get_current_user_any)) -> models.User:
+    if user.role != "student":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Student role required")
     return user
 
 

@@ -285,6 +285,32 @@ export const api = {
   createStudent: (fields) => request("/api/students", { method: "POST", body: fields }),
   updateStudent: (userId, fields) => request(`/api/students/${userId}`, { method: "PUT", body: fields }),
   deleteStudent: (userId) => request(`/api/students/${userId}`, { method: "DELETE" }),
+  // Student portal, registration approval, attendance reports
+  studentCourses: () => request("/api/student/courses"),
+  studentRequestCourse: (courseId) => request("/api/student/enrollments", { method: "POST", body: { course_id: courseId } }),
+  studentCancelEnrollment: (id) => request(`/api/student/enrollments/${id}`, { method: "DELETE" }),
+  studentTimetable: () => request("/api/student/timetable"),
+  studentAttendance: () => request("/api/student/attendance"),
+  listEnrollmentRequests: (status = "pending") => request(`/api/student-enrollments?status=${status}`),
+  decideEnrollment: (id, decision) =>
+    request(`/api/student-enrollments/${id}/decision`, { method: "POST", body: { decision } }),
+  listAttendanceReports: () => request("/api/attendance/reports"),
+  downloadAttendanceReport: async (reportId, fallbackName) => {
+    const token = getToken();
+    const resp = await safeFetch(`${BASE_URL}/api/attendance/reports/${reportId}/download`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (resp.status !== 200) throw new Error("Could not download the report");
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fallbackName || `attendance-${reportId}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
   listDepartments: (facultyId) => request(`/api/departments${facultyId ? `?faculty_id=${facultyId}` : ""}`),
   getDepartment: (departmentId) => request(`/api/departments/${departmentId}`),
   createDepartment: (facultyId, fields) =>

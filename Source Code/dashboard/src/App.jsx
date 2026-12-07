@@ -1,6 +1,7 @@
 import { AuthProvider, useAuth } from "./AuthContext";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
+import StudentPortal from "./pages/StudentPortal";
 import ForcePasswordChange from "./pages/ForcePasswordChange";
 import "./App.css";
 
@@ -10,6 +11,7 @@ function Gate() {
   // Set when an admin approves a password-reset request for this account —
   // blocks the dashboard until they replace the admin-issued temp password.
   if (user.must_change_password) return <ForcePasswordChange />;
+  if (user.role === "student") return <StudentPortal />;
   return <Dashboard />;
 }
 

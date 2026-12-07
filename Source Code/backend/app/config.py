@@ -34,6 +34,7 @@ class Settings:
     FACE_MATCH_THRESHOLD: float = float(os.getenv("FACE_MATCH_THRESHOLD", "0.80"))   # cosine similarity
     FACE_AMBIGUITY_MARGIN: float = float(os.getenv("FACE_AMBIGUITY_MARGIN", "0.05"))
     FACE_MIN_QUALITY: float = float(os.getenv("FACE_MIN_QUALITY", "0.5"))                     # enrollment photo
+    ATTENDANCE_LATE_MINUTES: int = int(os.getenv("ATTENDANCE_LATE_MINUTES", "15"))   # arrival after this = "late"
     FACE_DOOR_MIN_QUALITY: float = float(os.getenv("FACE_DOOR_MIN_QUALITY", "0.35"))           # at the door: tolerant of lighting/angle
     FACE_REQUIRE_LIVENESS: bool = os.getenv("FACE_REQUIRE_LIVENESS", "true").lower() == "true"
     # Shared secret a door/enrollment Pi sends as X-Node-Key over HTTP. Empty

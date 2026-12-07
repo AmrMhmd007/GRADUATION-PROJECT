@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import FaceIdCard from "./FaceIdCard";
+import AttendanceReports from "./AttendanceReports";
 import MyTimetable from "./MyTimetable";
 import { fmt12 } from "../academic/timetableModel";
 import { HealthPill, Sparkline, SourceBadge } from "./Badges";
@@ -97,6 +98,7 @@ export default function StaffToday() {
       {/* First-login: Face ID setup status is the first thing a new Doctor/TA sees. */}
       <FaceIdCard />
       <MyTimetable />
+      <AttendanceReports />
       {faults.length > 0 && (
         <section className="ph-card" aria-labelledby="ph-faults-h">
           <div className="ph-card-head"><h3 id="ph-faults-h">Room alerts</h3><HealthPill state="WARNING" /></div>

@@ -61,7 +61,7 @@ def list_users(db: Session = Depends(get_db), admin=Depends(security.require_adm
 # path-param route.
 
 @router.get("/me", response_model=schemas.UserOut)
-def get_me(user=Depends(security.get_current_user), db: Session = Depends(get_db)):
+def get_me(user=Depends(security.get_current_user_any), db: Session = Depends(get_db)):
     data = schemas.UserOut.model_validate(user).model_dump()
     # Phase 12: lets the AdminScope/OperationalScope management UI show
     # itself only to an unrestricted admin, matching exactly what
@@ -101,7 +101,7 @@ def update_my_profile(payload: schemas.ProfileUpdate, db: Session = Depends(get_
 
 @router.patch("/me/password", status_code=204)
 def change_my_password(payload: schemas.PasswordChange, db: Session = Depends(get_db),
-                        user=Depends(security.get_current_user)):
+                        user=Depends(security.get_current_user_any)):
     if not security.verify_password(payload.current_password, user.password_hash):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
     if len(payload.new_password) < 6:

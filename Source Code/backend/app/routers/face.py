@@ -87,7 +87,7 @@ def require_node_key(x_node_key: Optional[str] = Header(default=None)):
 
 
 @router.get("/capabilities")
-def capabilities(_user=Depends(security.get_current_user)):
+def capabilities(_user=Depends(security.get_current_user_any)):
     provider = settings.FACE_EMBEDDING_PROVIDER
     real = face_embedding.real_enrollment_available()
     if provider == "none":
@@ -113,12 +113,12 @@ def capabilities(_user=Depends(security.get_current_user)):
 
 
 @router.get("/me", response_model=FaceStatusOut)
-def my_status(user=Depends(security.get_current_user), db: Session = Depends(get_db)):
+def my_status(user=Depends(security.get_current_user_any), db: Session = Depends(get_db)):
     return _status(db, user.user_id)
 
 
 @router.post("/me/enroll", response_model=FaceStatusOut, status_code=201)
-def enroll_me(payload: EnrollIn, user=Depends(security.get_current_user), db: Session = Depends(get_db)):
+def enroll_me(payload: EnrollIn, user=Depends(security.get_current_user_any), db: Session = Depends(get_db)):
     if payload.source not in ("REAL", "SIMULATED"):
         raise HTTPException(status_code=400, detail="source must be REAL or SIMULATED")
     if payload.source != "SIMULATED":
@@ -138,7 +138,7 @@ def enroll_me(payload: EnrollIn, user=Depends(security.get_current_user), db: Se
 @router.post("/me/enroll-image", response_model=FaceStatusOut, status_code=201)
 async def enroll_me_image(request: Request, file: UploadFile = File(...), consent: bool = Form(False),
                           consent_version: str = Form(""),
-                          user=Depends(security.get_current_user), db: Session = Depends(get_db)):
+                          user=Depends(security.get_current_user_any), db: Session = Depends(get_db)):
     """REAL enrollment. The identity is ALWAYS the authenticated session user; no user id is accepted.
     The image is validated and turned into an embedding in memory, then discarded."""
     if not face_embedding.real_enrollment_available():
@@ -174,7 +174,7 @@ async def enroll_me_image(request: Request, file: UploadFile = File(...), consen
 
 
 @router.post("/me/revoke", response_model=FaceStatusOut)
-def revoke_me(payload: RevokeIn, user=Depends(security.get_current_user), db: Session = Depends(get_db)):
+def revoke_me(payload: RevokeIn, user=Depends(security.get_current_user_any), db: Session = Depends(get_db)):
     if not face_service.revoke(db, user, actor=user, reason=payload.reason or "self-revoked"):
         raise HTTPException(status_code=404, detail="No active Face ID")
     db.commit()

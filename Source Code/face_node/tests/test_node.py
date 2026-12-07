@@ -160,6 +160,7 @@ class FakeCam:
 class FakeLock:
     def __init__(self, result=True): self.calls, self.result = [], result
     def unlock(self, s): self.calls.append(s); return self.result
+    def open_for(self, s): self.holds = getattr(self, 'holds', []) + [s]; return self.result
 
 
 class FakeClient:
@@ -296,3 +297,20 @@ def test_node_sends_no_claim_when_cache_is_empty_or_unsure(face_frame, tmp_path)
     n.store = TemplateStore(str(tmp_path / "t.enc"), "k" * 40)
     n.attempt()
     assert client.verifies[0].get("claimed_user_id") is None
+
+
+def test_lecture_grant_holds_door_open_without_blocking(face_frame):
+    client = FakeClient({**GRANT, "hold_seconds": 3000})
+    n, lock = make(face_frame, client)
+    out = n.attempt()
+    assert out.result == "granted" and out.unlocked is True
+    assert lock.holds == [3000.0] and lock.calls == []
+    assert client.acks == [(41, True)]
+
+
+def test_student_attendance_never_unlocks_or_acks(face_frame):
+    client = FakeClient({"decision": "ATTENDANCE", "reason": "Attendance present for DSP", "event_id": 7})
+    n, lock = make(face_frame, client)
+    out = n.attempt()
+    assert out.result == "attendance" and out.unlocked is False
+    assert lock.calls == [] and getattr(lock, "holds", []) == [] and client.acks == []

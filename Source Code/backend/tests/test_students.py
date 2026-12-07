@@ -17,7 +17,7 @@ def _org(db):
 
 def _body(f, d, **kw):
     b = dict(name="Sara Ali", email="sara@student.edu", student_number="2026001",
-             faculty_id=f, department_id=d, study_year=3)
+             faculty_id=f, department_id=d, study_year=3, password="initial-pass-1")
     b.update(kw)
     return b
 
@@ -57,16 +57,20 @@ def test_department_must_belong_to_college(client, admin_token, db_session):
     assert r.status_code == 400
 
 
-def test_student_cannot_login_or_use_token(client, admin_token, db_session):
+def test_student_can_login_but_only_reach_portal(client, admin_token, db_session):
     f, d, _ = _org(db_session)
     client.post("/api/students", json=_body(f, d), headers=_hdr(admin_token))
-    assert client.post("/api/auth/login", json={"email": "sara@student.edu", "password": "x"}).status_code in (401, 403)
-    s = db_session.query(models.User).filter_by(role="student").first()
-    s.password_hash = security.hash_password("known-pass-1"); db_session.commit()
-    r = client.post("/api/auth/login", json={"email": "sara@student.edu", "password": "known-pass-1"})
-    assert r.status_code == 403
-    tok = security.create_access_token(subject="sara@student.edu", role="student")
-    assert client.get("/api/doors", headers=_hdr(tok)).status_code == 403
+    r = client.post("/api/auth/login", json={"email": "sara@student.edu", "password": "initial-pass-1"})
+    assert r.status_code == 200
+    h = _hdr(r.json()["access_token"])
+    assert client.get("/api/users/me", headers=h).status_code == 200
+    assert client.get("/api/face/me", headers=h).status_code == 200
+    assert client.get("/api/student/timetable", headers=h).status_code == 200
+    assert client.get("/api/users/me", headers=h).json()["must_change_password"] is True
+    assert client.patch("/api/users/me/password", headers=h,
+                        json={"current_password": "initial-pass-1", "new_password": "My-new-pass-22"}).status_code == 204
+    for path in ("/api/doors", "/api/students", "/api/staff", "/api/alerts", "/api/users", "/api/attendance/reports"):
+        assert client.get(path, headers=h).status_code == 403, path
 
 
 def test_admin_only_and_not_in_staff_list(client, admin_token, instructor_token, db_session):

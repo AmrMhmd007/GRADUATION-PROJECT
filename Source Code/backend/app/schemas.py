@@ -1223,6 +1223,7 @@ class StudentCreate(BaseModel):
     faculty_id: int
     department_id: int
     study_year: int
+    password: str          # initial password; the student must change it at first sign-in
 
 
 class StudentUpdate(BaseModel):

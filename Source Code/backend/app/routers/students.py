@@ -1,13 +1,12 @@
 """Students (Academic Administration).
 
 A student is a `User` with role='student' so that Face ID enrollment, door
-decisions and timetable logic work unchanged. Students never get a dashboard
-session: the login endpoint and get_current_user reject role 'student', and the
-stored password hash is a random unusable value.
+decisions and timetable logic work unchanged. Students sign in to their own portal only
+(every other route refuses a student session, see security.get_current_user); the admin sets an initial
+password that the student must change at first sign-in.
 
 Scope: every endpoint is admin-only and honours college/department admin scope.
 """
-import secrets
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -74,12 +73,14 @@ def create_student(payload: schemas.StudentCreate, db: Session = Depends(get_db)
     _year(payload.study_year)
     if not payload.name.strip() or not payload.student_number.strip():
         raise HTTPException(status_code=400, detail="name and student_number are required")
+    if len(payload.password) < 8:
+        raise HTTPException(status_code=400, detail="Initial password must be at least 8 characters")
     if db.query(models.User).filter(models.User.email == payload.email).first():
         raise HTTPException(status_code=409, detail=f"A user with email '{payload.email}' already exists")
     if db.query(models.User).filter(models.User.student_number == payload.student_number).first():
         raise HTTPException(status_code=409, detail=f"Student number '{payload.student_number}' is already in use")
     s = models.User(name=payload.name.strip(), email=payload.email, role="student",
-                    password_hash=security.hash_password(secrets.token_urlsafe(32)),  # unusable: no dashboard login
+                    password_hash=security.hash_password(payload.password), must_change_password=True,
                     faculty_id=payload.faculty_id, department_id=payload.department_id,
                     student_number=payload.student_number.strip(), study_year=payload.study_year)
     db.add(s)

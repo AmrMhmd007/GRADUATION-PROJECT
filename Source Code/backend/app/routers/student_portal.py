@@ -1,0 +1,205 @@
+"""Student portal (the student's own view), course-enrollment approval (admin) and attendance reports (staff).
+
+Students can only reach /api/student/* plus their own Face ID setup (/api/face/me/*): every other route
+refuses a student session (security.get_current_user). A student never opens a door; they are recorded as
+attending lectures that the assigned Doctor/TA opened (see services/attendance_service.py)."""
+import datetime
+from typing import List, Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from .. import models, security
+from ..database import get_db
+from ..services import attendance_service as att
+from ..services import audit_service
+
+router = APIRouter(tags=["students"])
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+class EnrollRequest(BaseModel):
+    course_id: int
+
+
+class Decision(BaseModel):
+    decision: Literal["approve", "reject"]
+
+
+def _course_row(c):
+    return {"course_id": c.course_id, "code": c.code, "name": c.name, "department_name": c.department_name}
+
+
+# ------------------------------------------------------------------ student side
+@router.get("/api/student/courses")
+def available_courses(student=Depends(security.require_student), db: Session = Depends(get_db)):
+    """Courses the student can register for (their college's courses) with their current request status."""
+    q = db.query(models.Course).join(models.Department, models.Course.department_id == models.Department.department_id)
+    if student.faculty_id:
+        q = q.filter(models.Department.faculty_id == student.faculty_id)
+    mine = {e.course_id: e for e in db.query(models.StudentEnrollment).filter_by(student_id=student.user_id)}
+    return [{**_course_row(c), "status": mine[c.course_id].status if c.course_id in mine else None,
+             "enrollment_id": mine[c.course_id].enrollment_id if c.course_id in mine else None}
+            for c in q.filter(models.Course.status == "active").order_by(models.Course.code).all()]
+
+
+@router.post("/api/student/enrollments", status_code=201)
+def request_enrollment(payload: EnrollRequest, student=Depends(security.require_student), db: Session = Depends(get_db)):
+    course = db.get(models.Course, payload.course_id)
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+    if student.faculty_id and course.faculty_id != student.faculty_id:
+        raise HTTPException(status_code=403, detail="That course belongs to another college")
+    e = db.query(models.StudentEnrollment).filter_by(student_id=student.user_id, course_id=course.course_id).first()
+    if e and e.status in ("pending", "approved"):
+        raise HTTPException(status_code=409, detail=f"Already {e.status}")
+    if e:                      # a rejected request can be asked again
+        e.status, e.requested_at, e.decided_at, e.decided_by_id = "pending", datetime.datetime.utcnow(), None, None
+    else:
+        e = models.StudentEnrollment(student_id=student.user_id, course_id=course.course_id)
+        db.add(e)
+    db.commit()
+    audit_service.log(db, student, "enrollment_request", "student_enrollment", resource_id=e.enrollment_id,
+                      resource_label=f"{student.name} -> {course.code}")
+    return {"enrollment_id": e.enrollment_id, "status": e.status}
+
+
+@router.delete("/api/student/enrollments/{enrollment_id}", status_code=204)
+def cancel_enrollment(enrollment_id: int, student=Depends(security.require_student), db: Session = Depends(get_db)):
+    e = db.get(models.StudentEnrollment, enrollment_id)
+    if not e or e.student_id != student.user_id:
+        raise HTTPException(status_code=404, detail="Not found")
+    db.delete(e)
+    db.commit()
+
+
+@router.get("/api/student/timetable")
+def my_timetable(student=Depends(security.require_student), db: Session = Depends(get_db)):
+    enr = db.query(models.StudentEnrollment).filter_by(student_id=student.user_id).all()
+    approved = [e.course_id for e in enr if e.status == "approved"]
+    lectures = []
+    if approved:
+        for w in (db.query(models.AccessWindow)
+                  .filter(models.AccessWindow.recurring.is_(True), models.AccessWindow.reason == att.TIMETABLE_TAG,
+                          models.AccessWindow.course_id.in_(approved))
+                  .order_by(models.AccessWindow.day_of_week, models.AccessWindow.start_time).all()):
+            lectures.append({"course_id": w.course_id, "course_code": w.course_code, "room": w.door_name,
+                             "day_of_week": w.day_of_week, "day": DAYS[w.day_of_week],
+                             "start_time": w.start_time.strftime("%H:%M"), "end_time": w.end_time.strftime("%H:%M"),
+                             "instructor": w.user.name if w.user else None})
+    return {"lectures": lectures,
+            "enrollments": [{"enrollment_id": e.enrollment_id, "status": e.status, **_course_row(e.course)} for e in enr]}
+
+
+@router.get("/api/student/attendance")
+def my_attendance(student=Depends(security.require_student), db: Session = Depends(get_db)):
+    rows = (db.query(models.AttendanceRecord, models.LectureSession)
+            .join(models.LectureSession, models.LectureSession.session_id == models.AttendanceRecord.session_id)
+            .filter(models.AttendanceRecord.student_id == student.user_id, models.LectureSession.status == "closed")
+            .order_by(models.LectureSession.starts_at.desc()).all())
+    from ..services.access_authorization_service import campus_local
+    per = {}
+    out = []
+    for r, s in rows:
+        code = s.course.code if s.course else "-"
+        c = per.setdefault(code, {"course": code, "present": 0, "late": 0, "absent": 0})
+        c[r.status] += 1
+        out.append({"course": code, "date": campus_local(s.starts_at).strftime("%Y-%m-%d"),
+                    "status": r.status, "time": campus_local(r.recorded_at).strftime("%H:%M") if r.recorded_at else None})
+    for c in per.values():
+        total = c["present"] + c["late"] + c["absent"]
+        c["attended_percent"] = round(100 * (c["present"] + c["late"]) / total) if total else None
+    return {"summary": list(per.values()), "records": out[:200]}
+
+
+# ------------------------------------------------------------------ admin: approve registrations
+def _enr_out(e):
+    s = e.student
+    return {"enrollment_id": e.enrollment_id, "status": e.status, "requested_at": e.requested_at,
+            "student_id": s.user_id, "student_name": s.name, "student_number": s.student_number,
+            "study_year": s.study_year, "department_name": s.department_name, **_course_row(e.course)}
+
+
+@router.get("/api/student-enrollments")
+def list_enrollments(status: Optional[str] = "pending", db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    q = db.query(models.StudentEnrollment)
+    if status:
+        q = q.filter(models.StudentEnrollment.status == status)
+    out = []
+    for e in q.order_by(models.StudentEnrollment.requested_at).limit(500).all():
+        if security.is_staff_authorized(e.student, admin, db):
+            out.append(_enr_out(e))
+    return out
+
+
+@router.post("/api/student-enrollments/{enrollment_id}/decision")
+def decide_enrollment(enrollment_id: int, payload: Decision, db: Session = Depends(get_db),
+                      admin=Depends(security.require_admin)):
+    e = db.get(models.StudentEnrollment, enrollment_id)
+    if not e:
+        raise HTTPException(status_code=404, detail="Not found")
+    security.require_staff_access(e.student, admin, db)
+    e.status = "approved" if payload.decision == "approve" else "rejected"
+    e.decided_at, e.decided_by_id = datetime.datetime.utcnow(), admin.user_id
+    db.commit()
+    audit_service.log(db, admin, "enrollment_" + e.status, "student_enrollment", resource_id=e.enrollment_id,
+                      resource_label=f"{e.student.name} -> {e.course.code}")
+    return _enr_out(e)
+
+
+@router.post("/api/students/{user_id}/enrollments", status_code=201)
+def admin_enroll(user_id: int, payload: EnrollRequest, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    s = db.get(models.User, user_id)
+    if not s or s.role != "student":
+        raise HTTPException(status_code=404, detail="Student not found")
+    security.require_staff_access(s, admin, db)
+    if not db.get(models.Course, payload.course_id):
+        raise HTTPException(status_code=404, detail="Course not found")
+    e = db.query(models.StudentEnrollment).filter_by(student_id=user_id, course_id=payload.course_id).first()
+    if e is None:
+        e = models.StudentEnrollment(student_id=user_id, course_id=payload.course_id)
+        db.add(e)
+    e.status, e.decided_at, e.decided_by_id = "approved", datetime.datetime.utcnow(), admin.user_id
+    db.commit()
+    return _enr_out(e)
+
+
+# ------------------------------------------------------------------ staff: attendance reports (Excel)
+def _report_visible(db, user, r) -> bool:
+    if user.role == "admin":
+        return security.is_staff_authorized(r.session.opener, user, db)
+    if r.opener_id == user.user_id:
+        return True
+    return db.query(models.CourseAssignment).filter_by(course_id=r.course_id, user_id=user.user_id).first() is not None
+
+
+@router.get("/api/attendance/reports")
+def list_reports(db: Session = Depends(get_db), user=Depends(security.get_current_user)):
+    from ..services.access_authorization_service import campus_local
+    out = []
+    for r in db.query(models.AttendanceReport).order_by(models.AttendanceReport.created_at.desc()).limit(300).all():
+        if _report_visible(db, user, r):
+            s = r.session
+            out.append({"report_id": r.report_id, "course": r.course.code if r.course else None,
+                        "course_name": r.course.name if r.course else None,
+                        "room": s.door.name if s.door else None,
+                        "date": campus_local(s.starts_at).strftime("%Y-%m-%d"),
+                        "time": f"{campus_local(s.starts_at).strftime('%H:%M')}-{campus_local(s.ends_at).strftime('%H:%M')}",
+                        "present": r.present_count, "late": r.late_count, "absent": r.absent_count,
+                        "created_at": r.created_at})
+    return out
+
+
+@router.get("/api/attendance/reports/{report_id}/download")
+def download_report(report_id: int, db: Session = Depends(get_db), user=Depends(security.get_current_user)):
+    r = db.get(models.AttendanceReport, report_id)
+    if not r or not _report_visible(db, user, r):
+        raise HTTPException(status_code=404, detail="Report not found")
+    path = att.REPORT_DIR / r.file_path
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Report file is missing")
+    name = f"attendance-{r.course.code if r.course else r.session_id}-{r.session.starts_at:%Y%m%d}.xlsx"
+    return FileResponse(path, filename=name,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

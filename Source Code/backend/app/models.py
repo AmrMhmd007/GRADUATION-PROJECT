@@ -1687,3 +1687,83 @@ class TimetableRequest(Base):
     decision_note = Column(String(300), nullable=True)
 
     user = relationship("User", foreign_keys=[user_id])
+
+
+class StudentEnrollment(Base):
+    """A student's registration in a course (like registering on the SIS). The student requests it from their
+    portal; it only counts (timetable + attendance) once an admin approves it."""
+    __tablename__ = "student_enrollments"
+
+    enrollment_id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("users.user_id"), nullable=False, index=True)
+    course_id = Column(Integer, ForeignKey("courses.course_id"), nullable=False, index=True)
+    status = Column(String(12), nullable=False, default="pending")   # pending | approved | rejected
+    requested_at = Column(DateTime, default=datetime.datetime.utcnow)
+    decided_at = Column(DateTime, nullable=True)
+    decided_by_id = Column(Integer, ForeignKey("users.user_id"), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("student_id", "course_id", name="uq_student_course"),
+        CheckConstraint("status IN ('pending','approved','rejected')", name="ck_enrollment_status"),
+    )
+
+    student = relationship("User", foreign_keys=[student_id])
+    course = relationship("Course")
+
+
+class LectureSession(Base):
+    """One occurrence of a lecture. Created when the assigned Doctor/TA is verified at the door inside their
+    timetable window for a course; the door is held open until `ends_at`. Students are only recorded while a
+    session is open, and are never able to open the door themselves."""
+    __tablename__ = "lecture_sessions"
+
+    session_id = Column(Integer, primary_key=True, index=True)
+    door_id = Column(Integer, ForeignKey("doors.door_id"), nullable=False, index=True)
+    course_id = Column(Integer, ForeignKey("courses.course_id"), nullable=True, index=True)
+    opener_id = Column(Integer, ForeignKey("users.user_id"), nullable=False)
+    starts_at = Column(DateTime, nullable=False)    # scheduled start (UTC)
+    ends_at = Column(DateTime, nullable=False)      # scheduled end (UTC)
+    opened_at = Column(DateTime, default=datetime.datetime.utcnow)
+    status = Column(String(10), nullable=False, default="open")   # open | closed
+
+    __table_args__ = (CheckConstraint("status IN ('open','closed')", name="ck_lecture_session_status"),)
+
+    door = relationship("Door")
+    course = relationship("Course")
+    opener = relationship("User", foreign_keys=[opener_id])
+
+
+class AttendanceRecord(Base):
+    __tablename__ = "attendance_records"
+
+    record_id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("lecture_sessions.session_id"), nullable=False, index=True)
+    student_id = Column(Integer, ForeignKey("users.user_id"), nullable=False, index=True)
+    status = Column(String(10), nullable=False)      # present | late | absent
+    recorded_at = Column(DateTime, nullable=True)    # when the face was verified (NULL for absent)
+
+    __table_args__ = (
+        UniqueConstraint("session_id", "student_id", name="uq_attendance_session_student"),
+        CheckConstraint("status IN ('present','late','absent')", name="ck_attendance_status"),
+    )
+
+    session = relationship("LectureSession")
+    student = relationship("User", foreign_keys=[student_id])
+
+
+class AttendanceReport(Base):
+    """The Excel sheet generated when a lecture ends, delivered to the responsible Doctor/TA's dashboard."""
+    __tablename__ = "attendance_reports"
+
+    report_id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("lecture_sessions.session_id"), nullable=False, unique=True)
+    course_id = Column(Integer, ForeignKey("courses.course_id"), nullable=True, index=True)
+    opener_id = Column(Integer, ForeignKey("users.user_id"), nullable=False, index=True)
+    file_path = Column(String(255), nullable=False)   # relative to the media dir
+    present_count = Column(Integer, nullable=False, default=0)
+    late_count = Column(Integer, nullable=False, default=0)
+    absent_count = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    session = relationship("LectureSession")
+    course = relationship("Course")

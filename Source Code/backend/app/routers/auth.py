@@ -28,9 +28,6 @@ def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
         )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password")
 
-    if user.role == "student":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Student accounts cannot sign in to the dashboard")
-
     rate_limit.record_success(payload.email)
     audit_service.log(db, actor=user, action="login_success", resource_type="auth", resource_id=user.user_id)
     token = security.create_access_token(subject=user.email, role=user.role)
@@ -38,7 +35,7 @@ def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/refresh", response_model=schemas.TokenResponse)
-def refresh(current_user: models.User = Depends(security.get_current_user)):
+def refresh(current_user: models.User = Depends(security.get_current_user_any)):
     # Reissues a token for an already-valid session. A production version
     # would also check a refresh-token / revocation list.
     token = security.create_access_token(subject=current_user.email, role=current_user.role)

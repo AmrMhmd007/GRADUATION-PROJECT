@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
+import EnrollmentRequests from "./EnrollmentRequests";
 
 const YEARS = [1, 2, 3, 4, 5, 6, 7];
-const EMPTY = { name: "", email: "", student_number: "", faculty_id: "", department_id: "", study_year: "" };
+const EMPTY = { name: "", email: "", student_number: "", password: "", faculty_id: "", department_id: "", study_year: "" };
 
 // Students: a Face ID identity (no dashboard login) grouped by college,
 // department and study year (batch). Same admin-scope rules as staff.
@@ -72,12 +73,14 @@ export default function StudentsManagement({ colleges, departments, onChanged })
     e.preventDefault();
     setFormErr(null);
     if (!form.name.trim() || !form.email.trim() || !form.student_number.trim()) {
-      setFormErr("Name, email and student number are required."); return;
+      setFormErr("Name, email and student ID are required."); return;
     }
     if (!form.faculty_id || !form.department_id || !form.study_year) {
       setFormErr("Choose college, department and study year."); return;
     }
+    if (!editingId && form.password.length < 8) { setFormErr("Initial password must be at least 8 characters."); return; }
     const body = {
+      ...(editingId ? {} : { password: form.password }),
       name: form.name.trim(), email: form.email.trim(), student_number: form.student_number.trim(),
       faculty_id: Number(form.faculty_id), department_id: Number(form.department_id),
       study_year: Number(form.study_year),
@@ -128,8 +131,8 @@ export default function StudentsManagement({ colleges, departments, onChanged })
         <div>
           <h2 className="aa-title">Students</h2>
           <p className="aa-subtitle">
-            Students by college, department and study year. They get a Face ID identity for the door,
-            not a dashboard login.
+            Students by college, department and study year. They set up their own Face ID and register for
+            courses from the student portal; you approve the registrations.
           </p>
         </div>
         <button className="secondary" type="button" onClick={() => (showAdd ? setShowAdd(false) : startAdd())}>
@@ -137,12 +140,18 @@ export default function StudentsManagement({ colleges, departments, onChanged })
         </button>
       </div>
 
+      <EnrollmentRequests />
+
       {showAdd && (
         <form className="aa-inline-form aa-inline-form-wide" onSubmit={submit} style={{ flexWrap: "wrap" }}>
           <input placeholder="Full name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input placeholder="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <input placeholder="Student number" value={form.student_number} style={{ maxWidth: 160 }}
+          <input placeholder="Student ID" value={form.student_number} style={{ maxWidth: 160 }}
                  onChange={(e) => setForm({ ...form, student_number: e.target.value })} />
+          {!editingId && (
+            <input placeholder="Initial password (min 8)" type="text" autoComplete="off" value={form.password} style={{ maxWidth: 200 }}
+                   onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          )}
           <select value={form.faculty_id} onChange={(e) => setForm({ ...form, faculty_id: e.target.value, department_id: "" })}>
             <option value="">— College —</option>
             {colleges.map((c) => <option key={c.faculty_id} value={c.faculty_id}>{c.name}</option>)}
@@ -161,7 +170,7 @@ export default function StudentsManagement({ colleges, departments, onChanged })
       )}
 
       <div className="aa-toolbar">
-        <input className="aa-search" placeholder="Search by name, student number or email…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="aa-search" placeholder="Search by name, student ID or email…" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select value={collegeFilter} onChange={(e) => { setCollegeFilter(e.target.value); setDeptFilter(""); }}>
           <option value="">All colleges</option>
           {colleges.map((c) => <option key={c.faculty_id} value={c.faculty_id}>{c.name}</option>)}
@@ -185,7 +194,7 @@ export default function StudentsManagement({ colleges, departments, onChanged })
       ) : (
         <table className="aa-data-table">
           <thead>
-            <tr><th>Student</th><th>Number</th><th>College</th><th>Department</th><th>Year</th><th>Status</th><th></th></tr>
+            <tr><th>Student</th><th>ID</th><th>College</th><th>Department</th><th>Year</th><th>Status</th><th></th></tr>
           </thead>
           <tbody>
             {rows.map((s) => (

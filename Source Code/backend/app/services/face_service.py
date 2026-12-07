@@ -277,6 +277,15 @@ def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_
     if user.status != "active":
         return deny("Account is not active", user=user, extra={"match_score": round(score, 4)})
 
+    if user.role == "student":
+        # Students never open the door: they are recorded as attending a lecture the assigned staff member opened.
+        from . import attendance_service
+        ev_base = {"face": {**base, "quality": quality, "liveness_passed": liveness_passed,
+                            "match_score": round(score, 4), "identity_resolved": True}}
+        return attendance_service.student_decision(
+            db, door, user, now, ev_base,
+            lambda result, reason, evidence: _record(db, door, result=result, user=user, evidence=evidence, reason=reason))
+
     evaluation = authz.evaluate_door_authorization(db, user, door, now=now)
     evidence = authz.build_authorization_evidence(evaluation, source=EVIDENCE_SOURCE_FACE)
     evidence["face"] = {**base, "quality": quality, "liveness_passed": liveness_passed,
@@ -295,9 +304,17 @@ def decide(db, door: models.Door, *, embedding, quality: float | None, liveness_
 
     e = _record(db, door, result="granted", user=user, evidence=evidence,
                 reason="Face verified + authorized + valid schedule/window")
+    out = {"decision": "GRANT", "reason": "Face verified and authorized", "event_id": e.event_id,
+           "user_id": user.user_id}
+    # Assigned lecturer inside a course timetable window: start the lecture and keep the door open until it ends.
+    if user.role in ("doctor", "instructor"):
+        from . import attendance_service
+        w = attendance_service.active_lecture_window(db, user, door, now)
+        if w is not None:
+            session, hold = attendance_service.open_session(db, door, user, w, now)
+            out.update({"hold_seconds": hold, "session_id": session.session_id})
     db.commit()
-    return {"decision": "GRANT", "reason": "Face verified and authorized", "event_id": e.event_id,
-            "user_id": user.user_id}
+    return out
 
 
 def confirm_physical(db, door: models.Door, event_id: int, unlocked: bool) -> bool:

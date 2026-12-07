@@ -123,12 +123,21 @@ class FaceDoorNode:
             best = None  # drop the embedding reference promptly; it is never written anywhere
 
         decision = reply["decision"]
+        if decision == "ATTENDANCE":
+            # A student was recognised for a lecture that is already open: attendance recorded, nothing to unlock.
+            return Outcome("attendance", reply.get("reason", ""))
         if decision != "GRANT":
             if not liveness_passed and decision == "DENY":
                 return Outcome("liveness_failed", reply.get("reason", ""))
             return Outcome("denied" if decision == "DENY" else "unavailable", reply.get("reason", ""))
 
-        unlocked = self.lock.unlock(cfg.unlock_seconds)
+        hold = reply.get("hold_seconds")
+        if hold and hold > 0:
+            # The lecturer started a lecture: keep the door open until it ends (capped), without blocking recognition.
+            unlocked = self.lock.open_for(min(float(hold), MAX_HOLD_SECONDS))
+            self._note("granted", f"Lecture started: door held open for {int(min(hold, MAX_HOLD_SECONDS)) // 60} min")
+        else:
+            unlocked = self.lock.unlock(cfg.unlock_seconds)
         acked = self.client.ack(reply["event_id"], unlocked)
         if not acked:
             log.warning("ack for event %s could not be delivered", reply["event_id"])
