@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from openpyxl import load_workbook
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, schemas, security
@@ -138,7 +139,7 @@ async def upload_my_photo(file: UploadFile = File(...), db: Session = Depends(ge
 def create_user(payload: schemas.UserCreate, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
     if payload.role not in ("admin", "instructor", "doctor"):
         raise HTTPException(status_code=400, detail="role must be 'admin', 'instructor', or 'doctor'")
-    existing = db.query(models.User).filter(models.User.email == payload.email).first()
+    existing = db.query(models.User).filter(func.lower(models.User.email) == str(payload.email).lower()).first()
     if existing:
         raise HTTPException(status_code=409, detail=f"A user with email '{payload.email}' already exists")
     if payload.faculty_id is not None:

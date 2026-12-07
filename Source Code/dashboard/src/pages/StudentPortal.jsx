@@ -11,6 +11,7 @@ import WeeklyGrid from "../components/WeeklyGrid";
 // 3 the weekly timetable that comes from the approved courses, 4 their own attendance. Students never open doors.
 // The first unfinished step is open and highlighted; finished steps collapse to a one-line summary.
 function Step({ id, n, title, state, summary, open, onToggle, children }) {
+  const { t } = useT();
   return (
     <section id={id} className="ph-card" style={{ borderLeft: `4px solid ${state === "done" ? "var(--ok)" : open ? "var(--accent)" : "var(--border)"}` }}>
       <button type="button" onClick={onToggle} aria-expanded={open}
