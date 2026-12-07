@@ -7,9 +7,9 @@ import json
 import os
 import tempfile
 
-import numpy as np
 import pytest
 
+np = pytest.importorskip("numpy")
 pytest.importorskip("dlib")
 pytest.importorskip("face_recognition_models")
 skdata = pytest.importorskip("skimage.data")
