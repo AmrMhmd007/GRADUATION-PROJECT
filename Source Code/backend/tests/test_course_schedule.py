@@ -63,7 +63,7 @@ def test_excel_preview_apply_and_idempotent(client, admin_token, instructor_toke
     body = {"token": j["token"], "departments": {"ELE": dept.department_id, "MEC": "Mechanical Engineering"}}
     r = client.post("/api/schedule-import/apply", json=body, headers=H(admin_token))
     assert r.status_code == 200, r.text
-    assert {k: v for k, v in r.json().items() if k != "import_id"} == {
+    assert {k: v for k, v in r.json().items() if k not in ("import_id", "staff_accounts", "staff_created", "staff_matched", "access_windows")} == {
         "departments_created": 1, "courses_created": 2, "rooms_created": 3, "slots_created": 3, "slots_skipped": 0}
     assert db_session.query(models.Door).filter_by(code="B11-1065").first().name == "Lab B11-1065"
     assert db_session.query(models.Course).filter_by(code="ECE301").first().semester == "3"      # term number as written
@@ -92,7 +92,7 @@ def test_registrar_pdf_parses(client, admin_token, db_session):
     assert len(rows) > 100 and {"ELE", "Fresh", "MEC"} <= {r["program"] for r in rows}
     first = [r for r in rows if r["program"] == "Fresh" and r["group"] == "G1" and r["course_code"] == "PHY111"][0]
     assert (first["kind"], first["day_of_week"], first["start_time"], first["end_time"]) == ("lecture", 6, "09:00", "10:45")
-    assert first["rooms"] == ["B11-1065"] and first["section_id"] == "3056" and first["instructors"] == []
+    assert first["rooms"] == ["B11-1065"] and first["section_id"] == "3056" and isinstance(first["instructors"], list)
 
 
 def test_delete_and_replace_an_upload(client, admin_token, db_session):
@@ -156,3 +156,30 @@ def test_clear_semester_scopes(client, admin_token, db_session):
     assert [c.code for c in db_session.query(models.Course).all()] == ["CIV1"]
     r = client.post("/api/schedule/clear", json={**body, "scope": "enrollments"}, headers=h).json()
     assert r["registrations"] == 1 and db_session.query(models.StudentEnrollment).count() == 0
+
+
+def test_pdf_lecturers_become_staff_with_windows(client, admin_token, db_session):
+    """The registrar PDF's Arabic names are read, spelled in English, created as staff and given their classes."""
+    import os, pytest
+    if not os.path.exists(PDF):
+        pytest.skip("sample timetable PDF not available")
+    f = models.Faculty(name="Engineering Science"); db_session.add(f); db_session.flush()
+    db_session.commit()
+    files = {"file": ("t.pdf", open(PDF, "rb").read(), "application/pdf")}
+    pv = client.post(f"/api/schedule-import/preview?faculty_id={f.faculty_id}", files=files, headers=H(admin_token)).json()
+    names = {x["en"] for x in pv["lecturers"]}
+    assert len(names) > 20 and all(x["en"] and x["ar"] for x in pv["lecturers"])
+    assert all(any("a" <= ch.lower() <= "z" for ch in x["en"]) for x in pv["lecturers"])
+    deps = {p["program"]: (p["department_id"] or p["new_name"]) for p in pv["programs"]}
+    res = client.post("/api/schedule-import/apply", json={"token": pv["token"], "departments": deps}, headers=H(admin_token)).json()
+    assert res["staff_created"] == len(pv["lecturers"]) and res["access_windows"] > 50
+    assert all(len(a["password"]) >= 8 for a in res["staff_accounts"])
+    staff = db_session.query(models.User).filter(models.User.role.in_(["doctor", "instructor"])).all()
+    new = [u for u in staff if u.email in {a["email"] for a in res["staff_accounts"]}]
+    assert len(new) == res["staff_created"] and all(u.must_change_password and u.department_id for u in new)
+    slot = db_session.query(models.CourseSlot).filter(models.CourseSlot.lecturer_ids.isnot(None)).first()
+    assert slot.instructor_label and slot.lecturer_ids
+    # removing the upload removes the lecturers' access windows too
+    imp_id = res["import_id"]
+    assert client.delete(f"/api/schedule-imports/{imp_id}", headers=H(admin_token)).status_code == 200
+    assert db_session.query(models.AccessWindow).filter_by(reason="Timetable").count() == 0

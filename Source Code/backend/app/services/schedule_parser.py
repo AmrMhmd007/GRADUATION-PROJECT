@@ -75,10 +75,27 @@ def _instructor_labels(frags):
     return people
 
 
+def _staff_from_cell(chars, decoder):
+    """Arabic lecturer names in one timetable cell -> [{ar, en, title, role, approx}] (English spelling)."""
+    if decoder is None:
+        return []
+    try:
+        from . import arabic_text, name_translate
+        people = []
+        for p in arabic_text.split_people(arabic_text.cell_lines(chars, decoder)):
+            en, exact = name_translate.to_english(p["ar"])
+            people.append({"ar": p["ar"], "en": en, "title": p["title"], "role": p["role"], "approx": not exact})
+        return people
+    except Exception:
+        return []
+
+
 def parse_pdf(data: bytes) -> list:
     import pdfplumber
     import pypdf
+    from . import arabic_text
     reader = pypdf.PdfReader(io.BytesIO(data))
+    font_cache = {}
     rows = []
     with pdfplumber.open(io.BytesIO(data)) as plumb:
         pages = plumb.pages[:MAX_PAGES]
@@ -129,6 +146,7 @@ def parse_pdf(data: bytes) -> list:
             fill_rects = [r for r in page.rects if (r["x1"] - r["x0"]) >= 3 and (r["bottom"] - r["top"]) > 30
                           and r["top"] > head_top + 8 and r["x0"] > grid_left - 1]
             cells = []
+            decoder = arabic_text.decoder_for_page(reader, idx, font_cache)
             for t0, t1, d in days:
                 mid = (t0 + t1) / 2
                 cand = {(r["x0"] + r["x1"]) / 2 for r in rule_rects if r["top"] - 2 <= mid <= r["bottom"] + 2}
@@ -153,10 +171,10 @@ def parse_pdf(data: bytes) -> list:
                         for blo, bhi in zip(bounds, bounds[1:]):
                             part = [(x, top, t) for x, top, t in cell if blo - 1 <= x < bhi]
                             if part:
-                                cells.append((d, blo, bhi, part))
+                                cells.append((d, blo, bhi, part, t0, t1))
                     else:
-                        cells.append((d, lo, hi, cell))
-            for d, lo, hi, cell in cells:
+                        cells.append((d, lo, hi, cell, t0, t1))
+            for d, lo, hi, cell, row_top, row_bottom in cells:
                 c0 = max(0, int(round((lo - grid_left) / colw)))
                 c1 = min(len(ranges) - 1, max(c0, int(round((hi - grid_left) / colw)) - 1))
                 cell.sort(key=lambda p: (round(p[1] / 4), p[0]))
@@ -177,11 +195,13 @@ def parse_pdf(data: bytes) -> list:
                         course = (course[0], f"{course[1]} {t}".strip())      # long names wrap onto more lines
                 if not course or not kind:
                     continue
+                staff = _staff_from_cell([c for c in page.chars if lo - 1 <= c["x0"] < hi
+                                          and row_top <= c["top"] <= row_bottom], decoder)
                 rows.append({"program": program, "term": term, "level": level, "group": group,
                              "course_code": course[0], "course_name": course[1], "kind": kind, "capacity": cap,
                              "day_of_week": d, "start_time": ranges[c0][0].strftime("%H:%M"),
                              "end_time": ranges[c1][1].strftime("%H:%M"), "rooms": rooms, "section_id": section,
-                             "instructors": []})          # PDF names are lossy: not read
+                             "instructors": staff})
     return rows
 
 

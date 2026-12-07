@@ -2,14 +2,20 @@
 
 What is taken from the file: programmes (-> departments of ONE college), courses (code, name, study year, term),
 rooms (labs / lecture halls / tutorial rooms) and the weekly class slots students' timetables are built from.
-Lecturer names are NOT read from the PDF (its Arabic text is unreliable); lecturers are attached afterwards from a
-course's schedule. Re-importing the same file adds nothing twice."""
+Lecturers: the PDF's Arabic names are rebuilt from its embedded font (arabic_text) and spelled in English
+(name_translate). Applying the import can create a Doctor / Teaching Assistant account for each one (random password,
+must change at first sign-in) and gives each their classes, rooms and door access windows. Re-importing the same file
+adds nothing twice."""
 import datetime
 import json
+import random
 import re
 import secrets
+import string
 import threading
 import time
+
+from sqlalchemy import func
 
 from .. import models, security
 
@@ -67,6 +73,82 @@ def room_types(rows):
     return {room: sorted(k, key=lambda x: _KIND_ORDER[x])[0] for room, k in kinds.items()}
 
 
+_ACADEMIC_TITLE = {"Prof.": "Professor", "Assoc. Prof.": "Associate Professor", "Dr.": None, "Lecturer": "Lecturer",
+                   "Asst. Lecturer": "Teaching Assistant"}
+
+
+def _people(row):
+    """A row's lecturers as dicts (PDF rows carry dicts; Excel rows carry names / e-mails)."""
+    out = []
+    for p in row.get("instructors") or []:
+        if isinstance(p, dict):
+            out.append(p)
+        elif str(p).strip():
+            txt = str(p).strip()
+            out.append({"en": txt if "@" not in txt else txt.split("@")[0], "ar": "", "title": "", "role": "doctor",
+                        "email": txt.lower() if "@" in txt else None, "approx": False})
+    return out
+
+
+def _canon_names(rows):
+    """key (lower English name) for every lecturer; a one-word name that is the start of exactly one longer name
+    with the same title is the same person (the PDF sometimes drops a surname)."""
+    names = {}
+    for r in rows:
+        for p in _people(r):
+            names.setdefault(p["en"].strip(), p)
+    full = [n for n in names if len(n.split()) > 1]
+    canon = {}
+    for n in names:
+        if len(n.split()) == 1:
+            hits = [f for f in full if f.split()[0] == n and (names[f]["title"] == names[n]["title"] or not names[n]["title"])]
+            canon[n] = hits[0] if len(hits) == 1 else n
+        else:
+            canon[n] = n
+    return canon, names
+
+
+def lecturers_summary(db, rows, faculty_id):
+    canon, names = _canon_names(rows)
+    people = {}
+    for r in rows:
+        for p in _people(r):
+            key = canon[p["en"].strip()]
+            e = people.setdefault(key, {"en": key, "ar": names[key]["ar"], "title": names[key]["title"], "role": names[key]["role"],
+                                        "approx": names[key].get("approx", False), "programs": set(), "courses": set(),
+                                        "rooms": set(), "classes": 0})
+            e["programs"].add(r["program"])
+            e["courses"].add(r["course_code"])
+            e["rooms"].update(r["rooms"])
+            e["classes"] += 1
+    existing = {u.name.lower(): u for u in db.query(models.User).filter(models.User.role.in_(["doctor", "instructor"]),
+                                                                       models.User.faculty_id == faculty_id)}
+    out = []
+    for key, e in sorted(people.items(), key=lambda kv: kv[0]):
+        out.append({**e, "programs": sorted(e["programs"]), "courses": sorted(e["courses"]), "rooms": sorted(e["rooms"]),
+                    "exists": key.lower() in existing})
+    return out
+
+
+def _slug(name):
+    return re.sub(r"[^a-z0-9]+", ".", name.lower().replace("el-", "el")).strip(".")
+
+
+def _make_staff(db, admin, faculty_id, dept_id, p, name, password_len=10):
+    base = _slug(name) or "staff"
+    email, n = f"{base}@aiu.edu.eg", 1
+    while db.query(models.User).filter(models.User.email == email).first():
+        n += 1
+        email = f"{base}{n}@aiu.edu.eg"
+    pw = "".join(random.choice(string.ascii_letters + string.digits) for _ in range(password_len))
+    u = models.User(name=name[:120], email=email, role=p.get("role") if p.get("role") in ("doctor", "instructor") else "doctor",
+                    password_hash=security.hash_password(pw), must_change_password=True, faculty_id=faculty_id,
+                    department_id=dept_id, academic_title=_ACADEMIC_TITLE.get(p.get("title") or ""))
+    db.add(u)
+    db.flush()
+    return u, pw
+
+
 def preview(db, admin, rows, errors, faculty_id, filename=None):
     fac = db.get(models.Faculty, faculty_id)
     if not fac:
@@ -99,11 +181,11 @@ def preview(db, admin, rows, errors, faculty_id, filename=None):
     existing = {c[0] for c in db.query(models.Course.code).all()}
     token = _stash(rows, errors, admin.user_id, faculty_id, filename)
     return {"token": token, "college": fac.name, "rows": len(rows), "errors": errors[:100], "programs": programs,
-            "rooms": rooms, "courses_total": len({r["course_code"] for r in rows}),
+            "rooms": rooms, "lecturers": lecturers_summary(db, rows, faculty_id), "courses_total": len({r["course_code"] for r in rows}),
             "courses_new": len({r["course_code"] for r in rows} - existing)}
 
 
-def apply(db, admin, token, departments, create_rooms, replace_import_id=None):
+def apply(db, admin, token, departments, create_rooms, replace_import_id=None, create_staff=True):
     """departments: programme -> existing department id (int) or the name of a new department (str)."""
     item = _take(token, admin.user_id)
     rows, faculty_id = item["rows"], item["faculty"]
@@ -111,7 +193,9 @@ def apply(db, admin, token, departments, create_rooms, replace_import_id=None):
     if missing:
         raise ValueError("Choose or name a department for: " + ", ".join(missing))
     security.require_faculty_access(faculty_id, admin, db)
-    out = {"departments_created": 0, "courses_created": 0, "rooms_created": 0, "slots_created": 0, "slots_skipped": 0}
+    out = {"departments_created": 0, "courses_created": 0, "rooms_created": 0, "slots_created": 0, "slots_skipped": 0,
+           "staff_created": 0, "staff_matched": 0, "access_windows": 0}
+    staff_accounts = []
     if replace_import_id:
         old = db.get(models.ScheduleImport, replace_import_id)
         if not old:
@@ -179,6 +263,33 @@ def apply(db, admin, token, departments, create_rooms, replace_import_id=None):
         course_cache[code] = c
         return c
 
+    canon, names = _canon_names(rows)
+    staff_cache = {}
+
+    def staff_for(p):
+        key = canon.get(p["en"].strip(), p["en"].strip())
+        if key in staff_cache:
+            return staff_cache[key]
+        u = None
+        if p.get("email"):
+            u = db.query(models.User).filter(models.User.email == p["email"], models.User.role.in_(["doctor", "instructor"])).first()
+        if u is None:
+            u = (db.query(models.User).filter(func.lower(models.User.name) == key.lower(),
+                                              models.User.role.in_(["doctor", "instructor"]),
+                                              models.User.faculty_id == faculty_id).first())
+        if u is not None:
+            out["staff_matched"] += 1
+        elif create_staff and not p.get("email"):
+            base = names.get(key, p)
+            progs = [rr["program"] for rr in rows if any(canon.get(q["en"].strip()) == key for q in _people(rr))]
+            top = max(set(progs), key=progs.count) if progs else None
+            u, pw = _make_staff(db, admin, faculty_id, dept_for[top].department_id if top in dept_for else None, base, key)
+            out["staff_created"] += 1
+            staff_accounts.append({"name": u.name, "email": u.email, "password": pw, "role": u.role,
+                                   "title": base.get("title") or ""})
+        staff_cache[key] = u
+        return u
+
     for r in rows:
         course = course_for(r)
         start = datetime.time.fromisoformat(r["start_time"])
@@ -190,17 +301,30 @@ def apply(db, admin, token, departments, create_rooms, replace_import_id=None):
         if dup:
             out["slots_skipped"] += 1
             continue
+        lecturers = [u for u in (staff_for(p) for p in _people(r)) if u is not None]
+        labels = ", ".join((f"{p['title']} " if p.get("title") else "") + canon.get(p["en"].strip(), p["en"].strip())
+                           for p in _people(r))[:160]
         db.add(models.CourseSlot(
             course_id=course.course_id, kind=r["kind"], day_of_week=r["day_of_week"], start_time=start, end_time=end,
             door_id=doors[0].door_id if doors else None, room_label=" | ".join(r["rooms"])[:80] or None,
             section_id=r["section_id"] or None, group_label=r["group"] or None, program=r["program"] or None,
-            term=r["term"], capacity=r["capacity"], source="import", import_id=record.import_id))
+            term=r["term"], capacity=r["capacity"], source="import", import_id=record.import_id,
+            instructor_label=labels or None, lecturer_ids=",".join(str(u.user_id) for u in lecturers) or None))
         out["slots_created"] += 1
+        if doors:                                 # the lecturer may open the room (and holds it) during the class
+            for u in lecturers:
+                if not (db.query(models.AccessWindow).filter_by(door_id=doors[0].door_id, user_id=u.user_id, day_of_week=r["day_of_week"],
+                                                                start_time=start, end_time=end, reason=TAG).first()):
+                    db.add(models.AccessWindow(door_id=doors[0].door_id, user_id=u.user_id, course_id=course.course_id,
+                                               recurring=True, day_of_week=r["day_of_week"], start_time=start, end_time=end,
+                                               reason=TAG, created_by_id=admin.user_id))
+                    out["access_windows"] += 1
     record.slots_created = out["slots_created"]
     record.created_courses = json.dumps(new_courses)
     record.created_doors = json.dumps(new_doors)
     record.created_departments = json.dumps(new_depts)
     out["import_id"] = record.import_id
+    out["staff_accounts"] = staff_accounts
     db.commit()
     with _LOCK:
         _CACHE.pop(token, None)
@@ -226,6 +350,10 @@ def delete_import(db, admin, import_id, remove_created=False):
         raise ValueError("Upload not found")
     security.require_faculty_access(rec.faculty_id, admin, db)
     out = {"slots_deleted": 0, "courses_deleted": 0, "rooms_deleted": 0, "departments_deleted": 0, "kept": 0}
+    for sl in db.query(models.CourseSlot).filter(models.CourseSlot.import_id == import_id).all():
+        for uid in [int(x) for x in (sl.lecturer_ids or "").split(",") if x]:
+            db.query(models.AccessWindow).filter_by(user_id=uid, course_id=sl.course_id, day_of_week=sl.day_of_week,
+                                                    start_time=sl.start_time, end_time=sl.end_time, reason=TAG).delete()
     out["slots_deleted"] = db.query(models.CourseSlot).filter(models.CourseSlot.import_id == import_id).delete()
     db.flush()
     if remove_created:

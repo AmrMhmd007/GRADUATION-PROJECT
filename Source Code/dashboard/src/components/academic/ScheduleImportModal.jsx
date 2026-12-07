@@ -17,6 +17,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
   const [pv, setPv] = useState(null);
   const [choice, setChoice] = useState({});          // programme -> {mode:"existing"|"new", id, name}
   const [createRooms, setCreateRooms] = useState(true);
+  const [createStaff, setCreateStaff] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [result, setResult] = useState(null);
@@ -48,7 +49,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
     }
     setBusy(true); setErr(null);
     try {
-      setResult(await api.applyScheduleImport({ token: pv.token, departments, create_rooms: createRooms, replace_import_id: replaceImport?.import_id }));
+      setResult(await api.applyScheduleImport({ token: pv.token, departments, create_rooms: createRooms, create_staff: createStaff, replace_import_id: replaceImport?.import_id }));
       setStep("done");
       onDone?.();
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
@@ -125,6 +126,34 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
               );
             })}
 
+            {(pv.lecturers || []).length > 0 && (
+              <>
+                <h4>Doctors and teaching assistants ({pv.lecturers.length})</h4>
+                <details className="aa-course-semester" open={pv.lecturers.length <= 8}>
+                  <summary>Names are read from the Arabic text and spelled in English — please skim them</summary>
+                  <table className="aa-data-table">
+                    <thead><tr><th>Name</th><th>Title</th><th>Departments</th><th>Courses</th><th>Rooms</th><th>Classes</th></tr></thead>
+                    <tbody>
+                      {pv.lecturers.map((l) => (
+                        <tr key={l.en}>
+                          <td><strong>{l.en}</strong>{l.approx ? " ⚠" : ""}<div className="muted" dir="rtl">{l.ar}</div></td>
+                          <td>{l.title || "—"}{l.exists ? <div className="muted">already exists</div> : null}</td>
+                          <td>{l.programs.join(", ")}</td>
+                          <td>{l.courses.join(", ")}</td>
+                          <td>{l.rooms.join(", ") || "—"}</td>
+                          <td>{l.classes}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+                <label style={{ display: "block", margin: "8px 0" }}>
+                  <input type="checkbox" checked={createStaff} onChange={(e) => setCreateStaff(e.target.checked)} />
+                  {" "}Create an account for each one that doesn&apos;t exist, and give them their classes, rooms and door access
+                </label>
+              </>
+            )}
+
             <h4>Labs and halls</h4>
             {["lab", "lecture", "tutorial", "online"].filter((t) => roomsByType[t]).map((t) => (
               <p key={t}><strong>{TYPE_LABEL[t]} ({roomsByType[t].length}):</strong>{" "}
@@ -148,6 +177,25 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
               {result.departments_created} departments, {result.courses_created} courses and {result.rooms_created} rooms
               created · <strong>{result.slots_created}</strong> classes added ({result.slots_skipped} already existed).
             </p>
+            {(result.staff_created > 0 || result.staff_matched > 0) && (
+              <p>{result.staff_created} doctor / TA accounts created, {result.staff_matched} matched to existing ones ·{" "}
+                {result.access_windows} door access windows set.</p>
+            )}
+            {(result.staff_accounts || []).length > 0 && (
+              <>
+                <p className="muted">Save these sign-in details now — passwords are not shown again. Everyone must change their password at first sign-in, and you can change e-mails later.</p>
+                <table className="aa-data-table">
+                  <thead><tr><th>Name</th><th>E-mail</th><th>Password</th><th>Role</th></tr></thead>
+                  <tbody>{result.staff_accounts.map((a) => <tr key={a.email}><td>{a.name}</td><td>{a.email}</td><td>{a.password}</td><td>{a.role === "doctor" ? "Doctor" : "Teaching assistant"}</td></tr>)}</tbody>
+                </table>
+                <button type="button" className="secondary" style={{ marginTop: 8 }} onClick={() => {
+                  const lines = ["name,email,password,role", ...result.staff_accounts.map((a) => [a.name, a.email, a.password, a.role].map((v) => `"${v}"`).join(","))];
+                  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+                  const el = document.createElement("a"); el.href = url; el.download = "new-staff-accounts.csv";
+                  document.body.appendChild(el); el.click(); el.remove(); URL.revokeObjectURL(url);
+                }}>Download as CSV</button>
+              </>
+            )}
             <div className="aa-confirm-actions"><button type="button" onClick={onClose}>Done</button></div>
           </>
         )}
