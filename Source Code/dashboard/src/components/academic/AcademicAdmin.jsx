@@ -10,6 +10,7 @@ import StaffManagement from "./StaffManagement";
 import TimetableRequestsPanel from "./TimetableRequestsPanel";
 import CoursesManagement from "./CoursesManagement";
 import DepartmentsManagement from "./DepartmentsManagement";
+import StudentsManagement from "./StudentsManagement";
 
 // Exported so Dashboard.jsx's Sidebar can list these same six destinations
 // as its Academic Administration contextual modules — one source of truth
@@ -21,6 +22,7 @@ export const NAV_SECTIONS = [
   { key: "doctors", label: "Doctors / Instructors" },
   { key: "tas", label: "Teaching Assistants" },
   { key: "courses", label: "Courses" },
+  { key: "students", label: "Students" },
 ];
 const SECTION_KEYS = NAV_SECTIONS.map((s) => s.key);
 
@@ -215,6 +217,10 @@ export default function AcademicAdmin({ suggestEmail, navState, navRevision, onN
           colleges={colleges} onChanged={loadAll} onOpenCollegeContext={openCollegeContext}
           initialCourseId={openCourseId} onAssignmentsOpen={setOpenCourseId}
         />
+      )}
+
+      {section === "students" && (
+        <StudentsManagement colleges={colleges} departments={departments} onChanged={loadAll} />
       )}
 
       {section === "colleges" && !selectedCollege && (

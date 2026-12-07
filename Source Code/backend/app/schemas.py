@@ -43,6 +43,8 @@ class UserOut(BaseModel):
     specialization: Optional[str] = None
     phone: Optional[str] = None
     status: str = "active"
+    student_number: Optional[str] = None
+    study_year: Optional[int] = None
     # Phase 12: only ever populated on GET /api/users/me (see routers/users.py
     # get_me) — tells the frontend whether this admin is unrestricted (can
     # manage AdminScope/OperationalScope grants) or scope-limited (cannot;
@@ -132,6 +134,7 @@ class FacultyOut(BaseModel):
     departments_count: int = 0
     doctors_count: int = 0
     tas_count: int = 0
+    students_count: int = 0
     courses_count: int = 0
 
 
@@ -1210,3 +1213,37 @@ class SearchResponse(BaseModel):
     query: str
     results: List[SearchResultOut] = []
     query_too_short: bool = False
+
+
+# ---------- Students ----------
+class StudentCreate(BaseModel):
+    name: str
+    email: EmailStr
+    student_number: str
+    faculty_id: int
+    department_id: int
+    study_year: int
+
+
+class StudentUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    student_number: Optional[str] = None
+    faculty_id: Optional[int] = None
+    department_id: Optional[int] = None
+    study_year: Optional[int] = None
+    status: Optional[str] = None
+
+
+class StudentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    user_id: int
+    name: str
+    email: EmailStr
+    student_number: Optional[str] = None
+    faculty_id: Optional[int] = None
+    faculty_name: Optional[str] = None
+    department_id: Optional[int] = None
+    department_name: Optional[str] = None
+    study_year: Optional[int] = None
+    status: str = "active"

@@ -292,7 +292,7 @@ class User(Base):
     user_id = Column(Integer, primary_key=True, index=True)
     name = Column(String(120), nullable=False)
     email = Column(String(160), unique=True, nullable=False, index=True)
-    role = Column(String(20), nullable=False)  # 'admin' | 'instructor' | 'doctor'
+    role = Column(String(20), nullable=False)  # 'admin' | 'instructor' | 'doctor' | 'student'
     password_hash = Column(String(200), nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     # Which faculty a TA/doctor belongs to. Nullable so admin accounts (and
@@ -339,9 +339,15 @@ class User(Base):
     specialization = Column(String(160), nullable=True)
     phone = Column(String(30), nullable=True)
     status = Column(String(20), nullable=False, default="active")
+    # Student-only fields (role == 'student'). Students are Users so they reuse
+    # Face ID enrollment and door/timetable logic; they can NOT log in to the
+    # dashboard (blocked in auth.login and security.get_current_user).
+    student_number = Column(String(40), unique=True, nullable=True)
+    study_year = Column(Integer, nullable=True)   # 1..7 (batch / year of study)
 
     __table_args__ = (
-        CheckConstraint("role IN ('admin','instructor','doctor')", name="ck_user_role"),
+        CheckConstraint("role IN ('admin','instructor','doctor','student')", name="ck_user_role"),
+        CheckConstraint("study_year IS NULL OR (study_year BETWEEN 1 AND 7)", name="ck_user_study_year"),
         CheckConstraint(
             "academic_title IS NULL OR academic_title IN "
             "('Professor','Associate Professor','Assistant Professor','Lecturer','Instructor','Teaching Assistant')",

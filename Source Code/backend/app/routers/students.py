@@ -1,0 +1,138 @@
+"""Students (Academic Administration).
+
+A student is a `User` with role='student' so that Face ID enrollment, door
+decisions and timetable logic work unchanged. Students never get a dashboard
+session: the login endpoint and get_current_user reject role 'student', and the
+stored password hash is a random unusable value.
+
+Scope: every endpoint is admin-only and honours college/department admin scope.
+"""
+import secrets
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy.orm import Session
+
+from .. import models, schemas, security
+from ..database import get_db
+from ..services import audit_service
+
+router = APIRouter(prefix="/api/students", tags=["students"])
+
+
+def _validate_org(db, admin, faculty_id, department_id):
+    if not db.get(models.Faculty, faculty_id):
+        raise HTTPException(status_code=404, detail="College not found")
+    security.require_faculty_access(faculty_id, admin, db)
+    dept = db.get(models.Department, department_id)
+    if not dept:
+        raise HTTPException(status_code=404, detail="Department not found")
+    if dept.faculty_id != faculty_id:
+        raise HTTPException(status_code=400, detail="Department doesn't belong to that college")
+    security.require_department_access(dept, admin, db)
+
+
+def _year(v):
+    if v is not None and not (1 <= v <= 7):
+        raise HTTPException(status_code=400, detail="study_year must be between 1 and 7")
+
+
+def _get(db, admin, user_id):
+    s = db.get(models.User, user_id)
+    if not s or s.role != "student":
+        raise HTTPException(status_code=404, detail="Student not found")
+    security.require_staff_access(s, admin, db)
+    return s
+
+
+@router.get("", response_model=List[schemas.StudentOut])
+def list_students(faculty_id: Optional[int] = None, department_id: Optional[int] = None,
+                  study_year: Optional[int] = None, q: Optional[str] = None,
+                  db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    query = db.query(models.User).filter(models.User.role == "student")
+    allowed = security.authorized_faculty_ids(admin, db)
+    if allowed is not None:
+        query = query.filter(models.User.faculty_id.in_(allowed))
+    if faculty_id is not None:
+        security.require_faculty_access(faculty_id, admin, db)
+        query = query.filter(models.User.faculty_id == faculty_id)
+    if department_id is not None:
+        query = query.filter(models.User.department_id == department_id)
+    if study_year is not None:
+        query = query.filter(models.User.study_year == study_year)
+    if q:
+        like = f"%{q.strip()}%"
+        query = query.filter(models.User.name.ilike(like) | models.User.student_number.ilike(like)
+                             | models.User.email.ilike(like))
+    return query.order_by(models.User.name).limit(1000).all()
+
+
+@router.post("", response_model=schemas.StudentOut, status_code=201)
+def create_student(payload: schemas.StudentCreate, db: Session = Depends(get_db),
+                   admin=Depends(security.require_admin)):
+    _validate_org(db, admin, payload.faculty_id, payload.department_id)
+    _year(payload.study_year)
+    if not payload.name.strip() or not payload.student_number.strip():
+        raise HTTPException(status_code=400, detail="name and student_number are required")
+    if db.query(models.User).filter(models.User.email == payload.email).first():
+        raise HTTPException(status_code=409, detail=f"A user with email '{payload.email}' already exists")
+    if db.query(models.User).filter(models.User.student_number == payload.student_number).first():
+        raise HTTPException(status_code=409, detail=f"Student number '{payload.student_number}' is already in use")
+    s = models.User(name=payload.name.strip(), email=payload.email, role="student",
+                    password_hash=security.hash_password(secrets.token_urlsafe(32)),  # unusable: no dashboard login
+                    faculty_id=payload.faculty_id, department_id=payload.department_id,
+                    student_number=payload.student_number.strip(), study_year=payload.study_year)
+    db.add(s)
+    db.commit()
+    db.refresh(s)
+    audit_service.log(db, actor=admin, action="create", resource_type="student", resource_id=s.user_id,
+                      resource_label=f"{s.name} ({s.student_number})", description=f"year={s.study_year}")
+    return s
+
+
+@router.put("/{user_id}", response_model=schemas.StudentOut)
+def update_student(user_id: int, payload: schemas.StudentUpdate, db: Session = Depends(get_db),
+                   admin=Depends(security.require_admin)):
+    s = _get(db, admin, user_id)
+    data = payload.model_dump(exclude_unset=True)
+    fac = data.get("faculty_id", s.faculty_id)
+    dep = data.get("department_id", s.department_id)
+    if "faculty_id" in data or "department_id" in data:
+        _validate_org(db, admin, fac, dep)
+    if "study_year" in data:
+        _year(data["study_year"])
+    if "status" in data and data["status"] not in ("active", "inactive"):
+        raise HTTPException(status_code=400, detail="status must be 'active' or 'inactive'")
+    if "email" in data and data["email"] != s.email and \
+            db.query(models.User).filter(models.User.email == data["email"]).first():
+        raise HTTPException(status_code=409, detail="Email already in use")
+    if "student_number" in data and data["student_number"] != s.student_number and \
+            db.query(models.User).filter(models.User.student_number == data["student_number"]).first():
+        raise HTTPException(status_code=409, detail="Student number already in use")
+    for k, v in data.items():
+        setattr(s, k, v)
+    db.commit()
+    db.refresh(s)
+    audit_service.log(db, actor=admin, action="update", resource_type="student", resource_id=s.user_id,
+                      resource_label=s.name, description=",".join(sorted(data)))
+    return s
+
+
+@router.delete("/{user_id}", status_code=204)
+def delete_student(user_id: int, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    s = _get(db, admin, user_id)
+    label = f"{s.name} ({s.student_number})"
+    uid = s.user_id
+    # Face templates and the person's own rows go with the account; history rows
+    # (access events, alerts, RFID credentials) are kept but detached.
+    db.query(models.FaceCredential).filter(models.FaceCredential.user_id == uid).delete()
+    db.query(models.AccessWindow).filter(models.AccessWindow.user_id == uid).delete()
+    db.query(models.CourseAssignment).filter(models.CourseAssignment.user_id == uid).delete()
+    db.query(models.Credential).filter(models.Credential.user_id == uid).update({"user_id": None})
+    db.query(models.AccessEvent).filter(models.AccessEvent.user_id == uid).update({"user_id": None})
+    db.query(models.Alert).filter(models.Alert.requested_by == uid).update({"requested_by": None})
+    db.delete(s)
+    db.commit()
+    audit_service.log(db, actor=admin, action="delete", resource_type="student", resource_id=user_id,
+                      resource_label=label)
+    return Response(status_code=204)

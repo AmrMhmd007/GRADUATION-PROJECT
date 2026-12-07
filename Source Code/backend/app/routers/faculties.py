@@ -22,6 +22,9 @@ def _with_counts(db: Session, faculty: models.Faculty) -> schemas.FacultyOut:
     out.tas_count = db.query(models.User).filter(
         models.User.faculty_id == faculty.faculty_id, models.User.role == "instructor"
     ).count()
+    out.students_count = db.query(models.User).filter(
+        models.User.faculty_id == faculty.faculty_id, models.User.role == "student"
+    ).count()
     out.courses_count = (
         db.query(models.Course)
         .join(models.Department, models.Course.department_id == models.Department.department_id)

@@ -272,6 +272,19 @@ export const api = {
     }),
 
   // Organizational hierarchy: College(Faculty) -> Department -> Staff -> Course
+  // Students (Academic Administration)
+  listStudents: ({ facultyId, departmentId, studyYear, q } = {}) => {
+    const p = new URLSearchParams();
+    if (facultyId) p.set("faculty_id", facultyId);
+    if (departmentId) p.set("department_id", departmentId);
+    if (studyYear) p.set("study_year", studyYear);
+    if (q) p.set("q", q);
+    const qs = p.toString();
+    return request(`/api/students${qs ? `?${qs}` : ""}`);
+  },
+  createStudent: (fields) => request("/api/students", { method: "POST", body: fields }),
+  updateStudent: (userId, fields) => request(`/api/students/${userId}`, { method: "PUT", body: fields }),
+  deleteStudent: (userId) => request(`/api/students/${userId}`, { method: "DELETE" }),
   listDepartments: (facultyId) => request(`/api/departments${facultyId ? `?faculty_id=${facultyId}` : ""}`),
   getDepartment: (departmentId) => request(`/api/departments/${departmentId}`),
   createDepartment: (facultyId, fields) =>

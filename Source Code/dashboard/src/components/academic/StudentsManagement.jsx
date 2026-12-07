@@ -1,0 +1,226 @@
+import { useEffect, useState } from "react";
+import { StatusBadge } from "../../ui/StatusBadge";
+import { api } from "../../api/client";
+import ConfirmDialog from "./ConfirmDialog";
+
+const YEARS = [1, 2, 3, 4, 5, 6, 7];
+const EMPTY = { name: "", email: "", student_number: "", faculty_id: "", department_id: "", study_year: "" };
+
+// Students: a Face ID identity (no dashboard login) grouped by college,
+// department and study year (batch). Same admin-scope rules as staff.
+export default function StudentsManagement({ colleges, departments, onChanged }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState(null);
+
+  const [collegeFilter, setCollegeFilter] = useState("");
+  const [deptFilter, setDeptFilter] = useState("");
+  const [yearFilter, setYearFilter] = useState("");
+  const [search, setSearch] = useState("");
+
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const [formErr, setFormErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    setErr(null);
+    try {
+      setRows(await api.listStudents({
+        facultyId: collegeFilter || undefined, departmentId: deptFilter || undefined,
+        studyYear: yearFilter || undefined, q: search.trim() || undefined,
+      }));
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const t = setTimeout(load, search ? 250 : 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collegeFilter, deptFilter, yearFilter, search]);
+
+  const deptsFor = (facultyId) => departments.filter((d) => String(d.faculty_id) === String(facultyId));
+
+  function startAdd() {
+    setEditingId(null);
+    setForm({ ...EMPTY, faculty_id: collegeFilter, department_id: deptFilter, study_year: yearFilter });
+    setFormErr(null);
+    setShowAdd(true);
+  }
+
+  function startEdit(s) {
+    setEditingId(s.user_id);
+    setForm({
+      name: s.name, email: s.email, student_number: s.student_number || "",
+      faculty_id: String(s.faculty_id || ""), department_id: String(s.department_id || ""),
+      study_year: String(s.study_year || ""),
+    });
+    setFormErr(null);
+    setShowAdd(true);
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    setFormErr(null);
+    if (!form.name.trim() || !form.email.trim() || !form.student_number.trim()) {
+      setFormErr("Name, email and student number are required."); return;
+    }
+    if (!form.faculty_id || !form.department_id || !form.study_year) {
+      setFormErr("Choose college, department and study year."); return;
+    }
+    const body = {
+      name: form.name.trim(), email: form.email.trim(), student_number: form.student_number.trim(),
+      faculty_id: Number(form.faculty_id), department_id: Number(form.department_id),
+      study_year: Number(form.study_year),
+    };
+    setBusy(true);
+    try {
+      if (editingId) await api.updateStudent(editingId, body);
+      else await api.createStudent(body);
+      setShowAdd(false);
+      setEditingId(null);
+      setForm(EMPTY);
+      await load();
+      onChanged?.();
+    } catch (e2) {
+      setFormErr(e2.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleStatus(s) {
+    try {
+      await api.updateStudent(s.user_id, { status: s.status === "active" ? "inactive" : "active" });
+      await load();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
+  async function handleDelete(s) {
+    setDeleteBusy(true);
+    try {
+      await api.deleteStudent(s.user_id);
+      setConfirmDelete(null);
+      await load();
+      onChanged?.();
+    } catch (e) {
+      setErr(e.message);
+      setConfirmDelete(null);
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="aa-section-header">
+        <div>
+          <h2 className="aa-title">Students</h2>
+          <p className="aa-subtitle">
+            Students by college, department and study year. They get a Face ID identity for the door,
+            not a dashboard login.
+          </p>
+        </div>
+        <button className="secondary" type="button" onClick={() => (showAdd ? setShowAdd(false) : startAdd())}>
+          {showAdd ? "Cancel" : "+ Add Student"}
+        </button>
+      </div>
+
+      {showAdd && (
+        <form className="aa-inline-form aa-inline-form-wide" onSubmit={submit} style={{ flexWrap: "wrap" }}>
+          <input placeholder="Full name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input placeholder="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <input placeholder="Student number" value={form.student_number} style={{ maxWidth: 160 }}
+                 onChange={(e) => setForm({ ...form, student_number: e.target.value })} />
+          <select value={form.faculty_id} onChange={(e) => setForm({ ...form, faculty_id: e.target.value, department_id: "" })}>
+            <option value="">— College —</option>
+            {colleges.map((c) => <option key={c.faculty_id} value={c.faculty_id}>{c.name}</option>)}
+          </select>
+          <select value={form.department_id} disabled={!form.faculty_id} onChange={(e) => setForm({ ...form, department_id: e.target.value })}>
+            <option value="">— Department —</option>
+            {deptsFor(form.faculty_id).map((d) => <option key={d.department_id} value={d.department_id}>{d.name}</option>)}
+          </select>
+          <select value={form.study_year} onChange={(e) => setForm({ ...form, study_year: e.target.value })}>
+            <option value="">— Year —</option>
+            {YEARS.map((y) => <option key={y} value={y}>Year {y}</option>)}
+          </select>
+          <button type="submit" disabled={busy}>{busy ? "Saving…" : editingId ? "Save changes" : "Add student"}</button>
+          {formErr && <div className="form-error" style={{ width: "100%" }}>{formErr}</div>}
+        </form>
+      )}
+
+      <div className="aa-toolbar">
+        <input className="aa-search" placeholder="Search by name, student number or email…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select value={collegeFilter} onChange={(e) => { setCollegeFilter(e.target.value); setDeptFilter(""); }}>
+          <option value="">All colleges</option>
+          {colleges.map((c) => <option key={c.faculty_id} value={c.faculty_id}>{c.name}</option>)}
+        </select>
+        <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} disabled={!collegeFilter}>
+          <option value="">All departments</option>
+          {deptsFor(collegeFilter).map((d) => <option key={d.department_id} value={d.department_id}>{d.name}</option>)}
+        </select>
+        <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}>
+          <option value="">All years</option>
+          {YEARS.map((y) => <option key={y} value={y}>Year {y}</option>)}
+        </select>
+      </div>
+
+      {err && <div className="form-error">{err}</div>}
+
+      {loading ? (
+        <p className="muted">Loading&hellip;</p>
+      ) : rows.length === 0 ? (
+        <p className="muted">No students match your search/filter.</p>
+      ) : (
+        <table className="aa-data-table">
+          <thead>
+            <tr><th>Student</th><th>Number</th><th>College</th><th>Department</th><th>Year</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.user_id}>
+                <td><strong>{s.name}</strong><div className="muted">{s.email}</div></td>
+                <td>{s.student_number || "—"}</td>
+                <td>{s.faculty_name || "—"}</td>
+                <td>{s.department_name || "—"}</td>
+                <td>{s.study_year ? `Year ${s.study_year}` : "—"}</td>
+                <td><StatusBadge tone={s.status === "inactive" ? "bad" : "ok"}>{s.status === "inactive" ? "Inactive" : "Active"}</StatusBadge></td>
+                <td>
+                  <span className="aa-card-footer-actions">
+                    <button type="button" className="link-button" onClick={() => startEdit(s)}>Edit</button>
+                    <button type="button" className="link-button" onClick={() => toggleStatus(s)}>
+                      {s.status === "active" ? "Deactivate" : "Activate"}
+                    </button>
+                    <button type="button" className="link-button aa-danger-text" onClick={() => setConfirmDelete(s)}>Delete</button>
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Delete ${confirmDelete.name}?`}
+          message="This removes the student and their Face ID data. Past door events are kept but no longer linked to them."
+          confirmLabel="Delete"
+          busy={deleteBusy}
+          onConfirm={() => handleDelete(confirmDelete)}
+          onCancel={() => setConfirmDelete(null)}
+        />
+      )}
+    </div>
+  );
+}

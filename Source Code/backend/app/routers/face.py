@@ -185,7 +185,7 @@ def revoke_me(payload: RevokeIn, user=Depends(security.get_current_user), db: Se
 def list_staff(db: Session = Depends(get_db), admin=Depends(security.require_admin)):
     """Enrollment STATUS only for staff the admin is scoped to - no templates,
     no quality vectors beyond the summary score."""
-    staff = db.query(models.User).filter(models.User.role.in_(["doctor", "instructor"])).order_by(models.User.name).all()
+    staff = db.query(models.User).filter(models.User.role.in_(["doctor", "instructor", "student"])).order_by(models.User.name).all()
     rows = []
     for u in staff:
         if not security.is_staff_authorized(u, admin, db):

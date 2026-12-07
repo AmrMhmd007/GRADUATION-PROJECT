@@ -33,6 +33,7 @@ function ScopeIcon({ type }) {
       );
     case "doctors":
     case "tas":
+    case "students":
       return (
         <svg {...common}>
           <circle cx="12" cy="8.5" r="3.2" />
@@ -57,6 +58,7 @@ export default function AcademicOverview({ colleges, onNavigate }) {
     doctors: colleges.reduce((s, c) => s + (c.doctors_count || 0), 0),
     tas: colleges.reduce((s, c) => s + (c.tas_count || 0), 0),
     courses: colleges.reduce((s, c) => s + (c.courses_count || 0), 0),
+    students: colleges.reduce((s, c) => s + (c.students_count || 0), 0),
   };
 
   const cards = [
@@ -65,6 +67,7 @@ export default function AcademicOverview({ colleges, onNavigate }) {
     { key: "doctors", label: "Doctors/Instructors", value: totals.doctors, section: "doctors" },
     { key: "tas", label: "Teaching Assistants", value: totals.tas, section: "tas" },
     { key: "courses", label: "Courses", value: totals.courses, section: "courses" },
+    { key: "students", label: "Students", value: totals.students, section: "students" },
   ];
 
   return (
@@ -92,6 +95,7 @@ export default function AcademicOverview({ colleges, onNavigate }) {
           { section: "doctors", title: "Doctors / Instructors", desc: "Add, edit, assign, reassign, or remove doctors from the academic org." },
           { section: "tas", title: "Teaching Assistants", desc: "Add, edit, assign, reassign, or remove TAs from the academic org." },
           { section: "courses", title: "Courses", desc: "Add, edit, and manage courses and their staff assignments." },
+          { section: "students", title: "Students", desc: "Add students by college, department and study year. They get a Face ID identity, not a dashboard login." },
         ].map((s) => (
           <button key={s.section} type="button" className="aa-scope-card aa-scope-card-block aa-scope-card-nav" onClick={() => onNavigate(s.section)}>
             <div className="aa-scope-card-clickzone" style={{ width: "100%" }}>

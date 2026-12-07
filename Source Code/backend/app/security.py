@@ -50,6 +50,9 @@ def get_current_user(
     user = db.query(models.User).filter(models.User.email == email).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if user.role == "student":
+        # Students exist for Face ID / attendance only; no dashboard session.
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Student accounts cannot use the dashboard")
     return user
 
 
