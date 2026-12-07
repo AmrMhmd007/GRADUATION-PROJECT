@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
+import { useAuth } from "../../AuthContext";
+import ReauthFields from "./ReauthFields";
 
 // "Delete all" for Doctors or TAs (optionally only the college / department currently filtered). Shows how many
 // people will go, keeps anyone who must stay attributable (e.g. authorized an emergency override), and needs the
 // word DELETE typed to confirm.
 export default function BulkDeleteStaff({ role, label, facultyId, departmentId, scopeText, onClose, onDone }) {
   const [preview, setPreview] = useState(null);
-  const [confirm, setConfirm] = useState("");
+  const { user } = useAuth();
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [done, setDone] = useState(null);
-  const body = (dry) => ({ role, faculty_id: facultyId ? Number(facultyId) : null, department_id: departmentId ? Number(departmentId) : null, confirm, dry_run: dry });
+  const body = (dry) => ({ role, faculty_id: facultyId ? Number(facultyId) : null, department_id: departmentId ? Number(departmentId) : null, email: user?.email || "", password: dry ? "" : password, dry_run: dry });
 
   useEffect(() => {
     api.bulkDeleteStaff(body(true)).then(setPreview).catch((e) => setErr(e.message));
@@ -39,9 +42,8 @@ export default function BulkDeleteStaff({ role, label, facultyId, departmentId, 
             <p>This will permanently delete <strong>{preview.would_delete}</strong> {label.toLowerCase()} {scopeText}, with their
               class assignments and door access. Students, courses, rooms and past access history stay.</p>
             {preview.skipped.length > 0 && <p className="muted">{preview.skipped.length} outside your scope will be kept.</p>}
-            <p>Type <strong>DELETE</strong> to confirm:</p>
-            <input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE" />{" "}
-            <button type="button" disabled={busy || confirm !== "DELETE" || preview.would_delete === 0} onClick={run}>
+            <ReauthFields password={password} onPassword={setPassword} onEnter={() => password && run()} />
+            <button type="button" disabled={busy || !password || preview.would_delete === 0} onClick={run}>
               {busy ? "Deleting…" : `Delete ${preview.would_delete}`}
             </button>
           </>

@@ -529,7 +529,8 @@ class BulkDeleteIn(BaseModel):
     role: str = Field(pattern="^(doctor|instructor)$")
     faculty_id: Optional[int] = None
     department_id: Optional[int] = None
-    confirm: str = ""
+    email: str = ""              # the signed-in admin's own credentials, required to really delete
+    password: str = ""
     dry_run: bool = False
 
 
@@ -537,7 +538,7 @@ class BulkDeleteIn(BaseModel):
 def bulk_delete_staff(p: BulkDeleteIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
     """Deletes every Doctor (or every TA), optionally limited to one college / department, using the same rules as
     deleting one person (someone who authorized an emergency override is kept). dry_run only counts.
-    Requires confirm == "DELETE"."""
+    Needs the signed-in admin's e-mail + password again (security.require_reauth)."""
     q = db.query(models.User).filter(models.User.role == p.role)
     if p.faculty_id:
         q = q.filter(models.User.faculty_id == p.faculty_id)
@@ -553,8 +554,7 @@ def bulk_delete_staff(p: BulkDeleteIn, db: Session = Depends(get_db), admin=Depe
             skipped.append({"name": u.name, "reason": str(e.detail)})
     if p.dry_run:
         return {"would_delete": len(allowed), "skipped": skipped, "dry_run": True}
-    if p.confirm != "DELETE":
-        raise HTTPException(status_code=400, detail='Type DELETE to confirm')
+    security.require_reauth(db, admin, p.email, p.password)
     deleted = 0
     for u in allowed:
         try:

@@ -214,8 +214,8 @@ export const api = {
   },
   clearSemester: (body) => request("/api/schedule/clear", { method: "POST", body }),
   listScheduleImports: () => request("/api/schedule-imports"),
-  deleteScheduleImport: (id, removeCreated) =>
-    request(`/api/schedule-imports/${id}?remove_created=${removeCreated ? "true" : "false"}`, { method: "DELETE" }),
+  deleteScheduleImport: (id, removeCreated, email, password) =>
+    request(`/api/schedule-imports/${id}/remove`, { method: "POST", body: { remove_created: !!removeCreated, email, password } }),
   deleteUser: (userId) => request(`/api/users/${userId}`, { method: "DELETE" }),
 
   listDoors: () => request("/api/doors"),

@@ -199,13 +199,19 @@ def list_imports(db: Session = Depends(get_db), admin=Depends(security.require_a
     return out
 
 
-@router.delete("/api/schedule-imports/{import_id}")
-def delete_import(import_id: int, remove_created: bool = False, db: Session = Depends(get_db),
-                  admin=Depends(security.require_admin)):
-    """Deletes an uploaded timetable. remove_created=true also deletes the courses, rooms and departments it created
-    when nothing else uses them."""
+class RemoveImportIn(BaseModel):
+    remove_created: bool = False
+    email: str = ""
+    password: str = ""
+
+
+@router.post("/api/schedule-imports/{import_id}/remove")
+def delete_import(import_id: int, p: RemoveImportIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Deletes an uploaded timetable (needs the admin's e-mail + password again). remove_created=true also deletes the
+    courses, rooms and departments it created when nothing else uses them."""
+    security.require_reauth(db, admin, p.email, p.password)
     try:
-        res = imp.delete_import(db, admin, import_id, remove_created)
+        res = imp.delete_import(db, admin, import_id, p.remove_created)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     audit_service.log(db, admin, "course_schedule_import_delete", "course", resource_id=import_id,
@@ -217,7 +223,8 @@ def delete_import(import_id: int, remove_created: bool = False, db: Session = De
 class ClearRequest(BaseModel):
     faculty_id: int
     scope: str = Field(pattern="^(schedule|courses|enrollments)$")
-    confirm_name: str
+    email: str = ""              # the signed-in admin's own credentials, required to really clear
+    password: str = ""
     dry_run: bool = False
 
 
@@ -230,8 +237,8 @@ def clear_semester(payload: ClearRequest, db: Session = Depends(get_db), admin=D
     if not fac:
         raise HTTPException(status_code=404, detail="College not found")
     security.require_faculty_access(fac.faculty_id, admin, db)
-    if payload.confirm_name.strip().lower() != fac.name.strip().lower():
-        raise HTTPException(status_code=400, detail="Type the college name exactly to confirm")
+    if not payload.dry_run:
+        security.require_reauth(db, admin, payload.email, payload.password)
     course_ids = [c for (c,) in db.query(models.Course.course_id).join(models.Department,
                   models.Course.department_id == models.Department.department_id)
                   .filter(models.Department.faculty_id == fac.faculty_id).all()]
@@ -252,16 +259,21 @@ def clear_semester(payload: ClearRequest, db: Session = Depends(get_db), admin=D
                 enr.delete(synchronize_session=False)
             db.flush()
     if payload.scope == "courses":
+        # Things that only exist because of the timetable don't make a course "in use": its classes, the
+        # lecturers' assignments and door windows. Registrations, attendance and anything else still block it.
+        ignore = {"courses", "course_slots", "access_windows", "course_assignments"}
+        if not payload.dry_run and course_ids:
+            db.query(models.CourseAssignment).filter(models.CourseAssignment.course_id.in_(course_ids)).delete(
+                synchronize_session=False)
+            db.flush()
         created_doors = set()
         for rec in db.query(models.ScheduleImport).filter_by(faculty_id=fac.faculty_id).all():
             created_doors.update(json.loads(rec.created_doors or "[]"))
         for cid in course_ids:
             c = db.get(models.Course, cid)
-            if imp._referenced(db, "course_id", cid, {"courses"}) or imp._referenced(db, "course_ref_id", cid, set()):
-                if payload.dry_run and not imp._referenced(db, "course_id", cid, {"courses", "course_slots", "access_windows"}):
-                    out["courses"] += 1
-                else:
-                    out["kept"] += 1
+            in_use = imp._referenced(db, "course_id", cid, ignore) or imp._referenced(db, "course_ref_id", cid, set())
+            if in_use:
+                out["kept"] += 1
             else:
                 out["courses"] += 1
                 if not payload.dry_run:
@@ -271,14 +283,12 @@ def clear_semester(payload: ClearRequest, db: Session = Depends(get_db), admin=D
             d = db.get(models.Door, did)
             if d is None:
                 continue
-            if imp._referenced(db, "door_id", did, {"doors"}) and not payload.dry_run:
+            if imp._referenced(db, "door_id", did, {"doors", "course_slots"}):
                 out["kept"] += 1
-            elif not payload.dry_run or not imp._referenced(db, "door_id", did, {"doors", "course_slots"}):
+            else:
                 out["rooms"] += 1
                 if not payload.dry_run:
                     db.delete(d)
-            else:
-                out["kept"] += 1
         if not payload.dry_run:
             db.query(models.ScheduleImport).filter_by(faculty_id=fac.faculty_id).delete()
     elif payload.scope == "schedule" and not payload.dry_run:

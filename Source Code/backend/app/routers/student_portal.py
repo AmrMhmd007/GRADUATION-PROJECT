@@ -68,9 +68,14 @@ def available_courses(student=Depends(security.require_student), db: Session = D
         q = q.filter(models.Department.faculty_id == student.faculty_id)
     mine = {e.course_id: e for e in db.query(models.StudentEnrollment).filter_by(student_id=student.user_id)}
     out = []
-    for c in q.filter(models.Course.status == "active").order_by(models.Course.semester, models.Course.code).all():
-        if course_year(c) != student.study_year:
-            continue
+    rows = [c for c in q.filter(models.Course.status == "active").order_by(models.Course.semester, models.Course.code).all()
+            if course_year(c) == student.study_year]
+    # each department has its own study plan: show the student's own department's courses of their year
+    # (a department with no plan for that year -> the whole college's courses of that year, as before)
+    own = [c for c in rows if c.department_id == student.department_id]
+    if own:
+        rows = own
+    for c in rows:
         e = mine.get(c.course_id)
         out.append({**_course_row(c), "year": student.study_year, "semester": semester_number(c) or c.semester,
                     "same_department": c.department_id == student.department_id,

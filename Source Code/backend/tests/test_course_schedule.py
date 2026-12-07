@@ -7,6 +7,8 @@ from app import models, security
 from app.services import schedule_parser as parser
 
 H = lambda t: {"Authorization": f"Bearer {t}"}
+ADMIN_EMAIL, ADMIN_PW = "admin@example.edu", "admin123"
+CRED = {"email": ADMIN_EMAIL, "password": ADMIN_PW}
 PDF = "/sessions/great-sleepy-rubin/mnt/uploads/Engineering Sched Fall 2026 - 4.pdf"
 
 
@@ -121,16 +123,16 @@ def test_delete_and_replace_an_upload(client, admin_token, db_session):
     assert kinds == ["lab"] and len(client.get("/api/schedule-imports", headers=H(admin_token)).json()) == 1
     # delete only the classes: the course/room stay
     new_id = r.json()["import_id"]
-    d = client.delete(f"/api/schedule-imports/{new_id}", headers=H(admin_token)).json()
+    d = client.post(f"/api/schedule-imports/{new_id}/remove", json=CRED, headers=H(admin_token)).json()
     assert d["slots_deleted"] == 1 and d["courses_deleted"] == 0
     assert db_session.query(models.Course).filter_by(code="NEW101").count() == 1
     # delete with created items: they were created by the FIRST upload, which is already gone -> upload a third time
     b = up([["ELE", 1, 1, "G1", "NEW202", "Other", "Lecture", "Sun", "09:00", "10:45", "B99-2", "3", ""]])
-    d2 = client.delete(f"/api/schedule-imports/{b['import_id']}?remove_created=true", headers=H(admin_token)).json()
+    d2 = client.post(f"/api/schedule-imports/{b['import_id']}/remove", json={**CRED, "remove_created": True}, headers=H(admin_token)).json()
     assert d2["courses_deleted"] == 1 and d2["rooms_deleted"] == 1
     assert db_session.query(models.Course).filter_by(code="NEW202").count() == 0
     assert db_session.query(models.Door).filter_by(code="B99-2").count() == 0
-    assert client.delete("/api/schedule-imports/9999", headers=H(admin_token)).status_code == 404
+    assert client.post("/api/schedule-imports/9999/remove", json=CRED, headers=H(admin_token)).status_code == 404
 
 
 def test_clear_semester_scopes(client, admin_token, db_session):
@@ -149,9 +151,9 @@ def test_clear_semester_scopes(client, admin_token, db_session):
     db_session.add(u); db_session.flush()
     db_session.add(models.StudentEnrollment(student_id=u.user_id, course_id=c1.course_id, status="approved"))
     db_session.commit()
-    body = {"faculty_id": f.faculty_id, "scope": "schedule", "confirm_name": "Engineering"}
-    assert client.post("/api/schedule/clear", json={**body, "confirm_name": "nope"}, headers=h).status_code == 400
-    r = client.post("/api/schedule/clear", json={**body, "dry_run": True}, headers=h).json()
+    body = {"faculty_id": f.faculty_id, "scope": "schedule", "email": ADMIN_EMAIL, "password": ADMIN_PW}
+    assert client.post("/api/schedule/clear", json={**body, "password": "wrong-password"}, headers=h).status_code == 403
+    r = client.post("/api/schedule/clear", json={**body, "password": "", "email": "", "dry_run": True}, headers=h).json()
     assert r["classes"] == 2 and db_session.query(models.CourseSlot).count() == 2
     assert client.post("/api/schedule/clear", json=body, headers=h).json()["classes"] == 2
     assert db_session.query(models.CourseSlot).count() == 0 and db_session.query(models.Course).count() == 2
@@ -186,6 +188,45 @@ def test_pdf_lecturers_become_staff_with_windows(client, admin_token, db_session
     assert slot.instructor_label and slot.lecturer_ids
     # removing the upload removes the lecturers' access windows too
     imp_id = res["import_id"]
-    assert client.delete(f"/api/schedule-imports/{imp_id}", headers=H(admin_token)).status_code == 200
+    assert client.post(f"/api/schedule-imports/{imp_id}/remove", json=CRED, headers=H(admin_token)).status_code == 200
     assert db_session.query(models.AccessWindow).filter_by(reason="Timetable").count() == 0
     assert db_session.query(models.CourseAssignment).count() == 0
+
+
+def test_destructive_actions_need_the_admins_credentials(client, admin_token, db_session):
+    h = H(admin_token)
+    f = models.Faculty(name="Engineering"); db_session.add(f); db_session.commit()
+    body = {"faculty_id": f.faculty_id, "scope": "schedule"}
+    from app import security
+    for bad in ({}, {"email": ADMIN_EMAIL, "password": "nope"}, {"email": "other@x.edu", "password": ADMIN_PW}):
+        security._REAUTH_FAILS.clear()
+        assert client.post("/api/schedule/clear", json={**body, **bad}, headers=h).status_code == 403
+        assert client.post("/api/schedule-imports/1/remove", json=bad, headers=h).status_code == 403
+        assert client.post("/api/users/bulk-delete", json={"role": "doctor", **bad}, headers=h).status_code == 403
+    assert client.post("/api/schedule/clear", json={**body, **CRED}, headers=h).status_code == 200
+    assert db_session.query(models.AuditLog).filter_by(action="reauth_failed").count() >= 3
+    # repeated wrong guesses lock the confirmation for a while
+    security._REAUTH_FAILS.clear()
+    for _ in range(5):
+        client.post("/api/schedule/clear", json={**body, "email": ADMIN_EMAIL, "password": "x"}, headers=h)
+    assert client.post("/api/schedule/clear", json={**body, **CRED}, headers=h).status_code == 429
+    security._REAUTH_FAILS.clear()
+
+
+def test_shared_course_code_listed_under_every_department(client, admin_token, db_session):
+    """MAT312 is in the ELE and MEC study plans: both departments must list it (own row each)."""
+    import os, pytest
+    if not os.path.exists(PDF):
+        pytest.skip("sample timetable PDF not available")
+    f = models.Faculty(name="Engineering Science"); db_session.add(f); db_session.commit()
+    files = {"file": ("t.pdf", open(PDF, "rb").read(), "application/pdf")}
+    pv = client.post(f"/api/schedule-import/preview?faculty_id={f.faculty_id}", files=files, headers=H(admin_token)).json()
+    deps = {p["program"]: (p["department_id"] or p["new_name"]) for p in pv["programs"]}
+    client.post("/api/schedule-import/apply", json={"token": pv["token"], "departments": deps, "create_staff": False},
+                headers=H(admin_token))
+    per_dept = {}
+    for c in db_session.query(models.Course).filter(models.Course.level == "2").all():
+        per_dept.setdefault(c.department_id, set()).add(c.code)
+    assert len(per_dept) >= 6 and all(len(codes) >= 3 for codes in per_dept.values())
+    shared = [code for code in set().union(*per_dept.values()) if sum(code in v for v in per_dept.values()) > 1]
+    assert shared, "expected at least one course shared by several departments"

@@ -201,11 +201,13 @@ def preview(db, admin, rows, errors, faculty_id, filename=None):
         if rm["floor"]:
             b["floors"].add(rm["floor"])
     buildings = [{**b, "floors": sorted(b["floors"])} for b in sorted(buildings.values(), key=lambda b: b["building"])]
-    existing = {c[0] for c in db.query(models.Course.code).all()}
+    existing = {(c.department_id, c.code) for c in db.query(models.Course).all()}
+    dept_of = {p["program"]: p["department_id"] for p in programs}
+    plan = {(dept_of.get(r["program"]), r["course_code"]) for r in rows}
     token = _stash(rows, errors, admin.user_id, faculty_id, filename)
     return {"token": token, "college": fac.name, "rows": len(rows), "errors": errors[:100], "programs": programs,
-            "rooms": rooms, "buildings": buildings, "lecturers": lecturers_summary(db, rows, faculty_id), "courses_total": len({r["course_code"] for r in rows}),
-            "courses_new": len({r["course_code"] for r in rows} - existing)}
+            "rooms": rooms, "buildings": buildings, "lecturers": lecturers_summary(db, rows, faculty_id), "courses_total": len(plan),
+            "courses_new": len([k for k in plan if k not in existing])}
 
 
 def apply(db, admin, token, departments, create_rooms, replace_import_id=None, create_staff=True):
@@ -273,24 +275,27 @@ def apply(db, admin, token, departments, create_rooms, replace_import_id=None, c
         return d
 
     def course_for(r):
-        code = r["course_code"]
-        if code in course_cache:
-            return course_cache[code]
-        c = db.query(models.Course).filter(models.Course.code == code).first()
+        # A course belongs to the department (programme) whose study plan it is in: a shared code such as MAT312 is
+        # its own row in every department that takes it, so each department lists its full year / semester plan.
+        dept = dept_for[r["program"]]
+        key = (dept.department_id, r["course_code"])
+        if key in course_cache:
+            return course_cache[key]
+        c = (db.query(models.Course).filter(models.Course.code == r["course_code"],
+                                            models.Course.department_id == dept.department_id).first())
         if c is not None:
-            # keep the study year / semester in step with the registrar's file
-            if r["level"]:
+            if r["level"]:                  # keep the study year / semester in step with the registrar's file
                 c.level = str(r["level"])
             if r["term"]:
                 c.semester = str(r["term"])
-        if c is None:
-            c = models.Course(department_id=dept_for[r["program"]].department_id, code=code, name=r["course_name"][:160],
+        else:
+            c = models.Course(department_id=dept.department_id, code=r["course_code"], name=r["course_name"][:160],
                               level=str(r["level"]) if r["level"] else None, semester=_semester(r["term"]))
             db.add(c)
             db.flush()
             new_courses.append(c.course_id)
             out["courses_created"] += 1
-        course_cache[code] = c
+        course_cache[key] = c
         return c
 
     canon, names = _canon_names(rows)

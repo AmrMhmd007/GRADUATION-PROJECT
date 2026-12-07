@@ -101,3 +101,11 @@ def db_session():
         yield db
     finally:
         db.close()
+
+
+@pytest.fixture(autouse=True)
+def _reset_reauth_throttle():
+    from app import security
+    security._REAUTH_FAILS.clear()
+    yield
+    security._REAUTH_FAILS.clear()

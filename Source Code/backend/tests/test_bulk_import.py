@@ -293,12 +293,12 @@ def test_bulk_delete_staff(client, admin_token, db_session):
         db_session.add(models.User(name=f"Doc {i}", email=f"d{i}@x.edu", role="doctor", password_hash=security.hash_password("pw123456")))
     db_session.add(models.User(name="TA", email="ta@x.edu", role="instructor", password_hash=security.hash_password("pw123456")))
     db_session.commit()
-    body = {"role": "doctor", "confirm": "DELETE"}
+    body = {"role": "doctor", "email": "admin@example.edu", "password": "admin123"}
     n = db_session.query(models.User).filter_by(role="doctor").count()
     r = client.post("/api/users/bulk-delete", json={**body, "dry_run": True}, headers=h).json()
     assert r["would_delete"] == n
-    assert client.post("/api/users/bulk-delete", json={"role": "doctor", "confirm": "no"}, headers=h).status_code == 400
+    assert client.post("/api/users/bulk-delete", json={"role": "doctor", "email": "admin@example.edu", "password": "bad"}, headers=h).status_code == 403
     r = client.post("/api/users/bulk-delete", json=body, headers=h).json()
     assert r["deleted"] == n and db_session.query(models.User).filter_by(role="doctor").count() == 0
     assert db_session.query(models.User).filter_by(role="instructor").count() >= 1
-    assert client.post("/api/users/bulk-delete", json={"role": "student", "confirm": "DELETE"}, headers=h).status_code == 422
+    assert client.post("/api/users/bulk-delete", json={"role": "student", "email": "admin@example.edu", "password": "admin123"}, headers=h).status_code == 422

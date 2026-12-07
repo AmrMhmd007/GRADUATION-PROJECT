@@ -232,3 +232,33 @@ def require_room_control(door: models.Door, user: models.User, db: Session) -> N
             return
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You aren't assigned to this room")
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed to control this room")
+
+
+# ------------------------------------------------------------------ re-authentication for destructive actions
+_REAUTH_FAILS: dict = {}
+REAUTH_MAX_FAILS = 5
+REAUTH_WINDOW_SECONDS = 300
+
+
+def require_reauth(db, actor, email: str, password: str) -> None:
+    """Bulk / irreversible actions must be confirmed with the signed-in account's own e-mail + password (typing a word
+    proves nothing). Wrong credentials -> 403 and an audit entry; too many wrong tries -> 429 for a few minutes."""
+    import time
+    from fastapi import HTTPException
+    now = time.time()
+    fails = [t for t in _REAUTH_FAILS.get(actor.user_id, []) if t > now - REAUTH_WINDOW_SECONDS]
+    if len(fails) >= REAUTH_MAX_FAILS:
+        raise HTTPException(status_code=429, detail="Too many wrong attempts. Wait a few minutes and try again.")
+    ok = bool(email) and bool(password) and email.strip().lower() == (actor.email or "").lower() \
+        and verify_password(password, actor.password_hash)
+    if not ok:
+        fails.append(now)
+        _REAUTH_FAILS[actor.user_id] = fails
+        try:
+            from .services import audit_service
+            audit_service.log(db, actor, "reauth_failed", "security", resource_label="destructive action",
+                              description="wrong e-mail/password when confirming a destructive action")
+        except Exception:
+            pass
+        raise HTTPException(status_code=403, detail="Wrong e-mail or password. Nothing was deleted.")
+    _REAUTH_FAILS.pop(actor.user_id, None)
