@@ -1,22 +1,42 @@
 #!/bin/bash
-# Starts backend (port 8000) + dashboard (port 5173) together. Ctrl+C stops both.  Usage:  ./start.sh
+# Starts EVERYTHING together: backend (8000) + dashboard (5173) + Cloudflare https tunnel (for the phone camera / Face ID).
+# Ctrl+C stops all.   Usage:  ./start.sh          (with tunnel, if cloudflared is installed)
+#                             ./start.sh --no-tunnel
 cd "$(dirname "$0")"
 ROOT="$PWD"
 [ -d backend/.venv ] || { echo "First run ./setup.sh"; exit 1; }
 
-# free the ports if an old run is still alive
 for P in 8000 5173; do PID=$(lsof -ti tcp:$P 2>/dev/null || true); [ -n "$PID" ] && kill $PID 2>/dev/null; done
+pkill -f "cloudflared tunnel --url" 2>/dev/null
 sleep 1
 
 IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "<your-mac-ip>")
-echo "----------------------------------------------"
-echo " Laptop : http://localhost:5173"
-echo " Phone  : http://$IP:5173   (same Wi-Fi)"
-echo "----------------------------------------------"
 
 ( cd "$ROOT/backend" && source .venv/bin/activate && exec uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 ) &
 BACK=$!
 ( cd "$ROOT/dashboard" && exec npm run dev ) &
 FRONT=$!
-trap 'kill $BACK $FRONT 2>/dev/null; exit 0' INT TERM
+PIDS="$BACK $FRONT"
+
+TUNLOG=""
+if [ "$1" != "--no-tunnel" ]; then
+  if command -v cloudflared >/dev/null 2>&1; then
+    TUNLOG=$(mktemp)
+    cloudflared tunnel --url http://localhost:5173 >"$TUNLOG" 2>&1 &
+    PIDS="$PIDS $!"
+  else
+    echo "(cloudflared not installed: phone camera/Face ID needs https. Install once:  brew install cloudflared)"
+  fi
+fi
+trap 'kill $PIDS 2>/dev/null; [ -n "$TUNLOG" ] && rm -f "$TUNLOG"; exit 0' INT TERM
+
+sleep 6
+echo "=============================================="
+echo " Laptop        : http://localhost:5173"
+echo " Phone (Wi-Fi) : http://$IP:5173   (no camera)"
+if [ -n "$TUNLOG" ]; then
+  for i in $(seq 1 20); do URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$TUNLOG" | head -1); [ -n "$URL" ] && break; sleep 1; done
+  [ -n "$URL" ] && echo " Phone (https) : $URL   <- use this for Face ID" || echo " Tunnel        : not ready, see: cat $TUNLOG"
+fi
+echo "=============================================="
 wait
