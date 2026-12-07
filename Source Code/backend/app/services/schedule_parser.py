@@ -157,7 +157,7 @@ def parse_pdf(data: bytes) -> list:
                              "course_code": course[0], "course_name": course[1], "kind": kind, "capacity": cap,
                              "day_of_week": d, "start_time": ranges[c0][0].strftime("%H:%M"),
                              "end_time": ranges[c1][1].strftime("%H:%M"), "rooms": rooms, "section_id": section,
-                             "instructors": _instructor_labels(ar)})
+                             "instructors": []})          # PDF names are lossy: not read
     return rows
 
 

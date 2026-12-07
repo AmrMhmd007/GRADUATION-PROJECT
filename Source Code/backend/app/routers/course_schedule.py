@@ -5,7 +5,7 @@ door/attendance logic already use), tagged with the course. Admins add slots one
 sheet with every schedule at once. Students' timetables and attendance are derived from these slots."""
 import datetime
 import io
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
@@ -129,8 +129,10 @@ def template(admin=Depends(security.require_admin)):
 
 
 @router.post("/api/schedule-import/preview")
-async def import_preview(file: UploadFile = File(...), db: Session = Depends(get_db), admin=Depends(security.require_admin)):
-    """Reads a registrar timetable PDF or an Excel sheet and shows what would be created. Nothing is written yet."""
+async def import_preview(faculty_id: int, file: UploadFile = File(...), db: Session = Depends(get_db),
+                         admin=Depends(security.require_admin)):
+    """Reads a registrar timetable PDF or an Excel sheet and shows what would be created in ONE college.
+    Nothing is written yet."""
     data = await file.read()
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=400, detail="File is larger than 25 MB")
@@ -147,20 +149,22 @@ async def import_preview(file: UploadFile = File(...), db: Session = Depends(get
         raise HTTPException(status_code=400, detail="Could not read this file.")
     if not rows:
         raise HTTPException(status_code=400, detail="No classes were found in this file.")
-    return imp.preview(db, admin, rows, errors, file.filename)
+    try:
+        return imp.preview(db, admin, rows, errors, faculty_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 
 class ApplyIn(BaseModel):
     token: str
-    departments: Dict[str, int]                 # programme code -> department id
-    lecturers: Dict[str, int] = {}              # lecturer label -> staff user id
+    departments: Dict[str, Union[int, str]]     # programme code -> existing department id, or a new department's name
     create_rooms: bool = True
 
 
 @router.post("/api/schedule-import/apply")
 def import_apply(p: ApplyIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
     try:
-        res = imp.apply(db, admin, p.token, p.departments, p.lecturers, p.create_rooms)
+        res = imp.apply(db, admin, p.token, p.departments, p.create_rooms)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     audit_service.log(db, admin, "course_schedule_import", "course", resource_label="timetable file",

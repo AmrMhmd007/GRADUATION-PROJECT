@@ -317,7 +317,7 @@ export const api = {
   courseSchedule: (courseId) => request(`/api/courses/${courseId}/schedule`),
   addCourseSlot: (courseId, body) => request(`/api/courses/${courseId}/schedule`, { method: "POST", body }),
   deleteCourseSlot: (windowId) => request(`/api/course-schedule/${windowId}`, { method: "DELETE" }),
-  previewScheduleImport: (file) => uploadRequest("/api/schedule-import/preview", file),
+  previewScheduleImport: (file, facultyId) => uploadRequest(`/api/schedule-import/preview?faculty_id=${facultyId}`, file),
   applyScheduleImport: (body) => request("/api/schedule-import/apply", { method: "POST", body }),
   downloadScheduleTemplate: async () => {
     const token = getToken();

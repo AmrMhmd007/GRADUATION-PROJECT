@@ -383,7 +383,7 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
       )}
 
       {showImport && (
-        <ScheduleImportModal colleges={colleges} staff={allStaff} onClose={() => setShowImport(false)} onDone={() => { load(); onChanged?.(); }} />
+        <ScheduleImportModal colleges={colleges} onClose={() => setShowImport(false)} onDone={() => { load(); onChanged?.(); }} />
       )}
 
       {scheduleCourse && (
