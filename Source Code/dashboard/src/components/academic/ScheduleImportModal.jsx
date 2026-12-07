@@ -154,6 +154,23 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
               </>
             )}
 
+            {(pv.buildings || []).length > 0 && (
+              <>
+                <h4>Buildings ({pv.buildings.length})</h4>
+                <table className="aa-data-table">
+                  <thead><tr><th>Building</th><th>Floors</th><th>Labs</th><th>Lecture halls</th><th>Tutorial rooms</th><th>Total rooms</th></tr></thead>
+                  <tbody>
+                    {pv.buildings.map((b) => (
+                      <tr key={b.building}>
+                        <td><strong>{b.building}</strong>{b.exists ? "" : " (new)"}</td>
+                        <td>{b.floors.join(", ") || "—"}</td><td>{b.lab}</td><td>{b.lecture}</td><td>{b.tutorial}</td><td>{b.rooms}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+
             <h4>Labs and halls</h4>
             {["lab", "lecture", "tutorial", "online"].filter((t) => roomsByType[t]).map((t) => (
               <p key={t}><strong>{TYPE_LABEL[t]} ({roomsByType[t].length}):</strong>{" "}
@@ -174,7 +191,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
         {step === "done" && result && (
           <>
             <p>
-              {result.departments_created} departments, {result.courses_created} courses and {result.rooms_created} rooms
+              {result.departments_created} departments, {result.courses_created} courses, {result.buildings_created || 0} buildings and {result.rooms_created} rooms
               created · <strong>{result.slots_created}</strong> classes added ({result.slots_skipped} already existed).
             </p>
             {(result.staff_created > 0 || result.staff_matched > 0) && (

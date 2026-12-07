@@ -186,7 +186,7 @@ def parse_pdf(data: bytes) -> list:
                         course = (m.group(1).replace(" ", ""), m.group(2).strip())
                     elif kind is None and (m := _TYPE.match(t)) and "(" in t:
                         kind, cap = _KINDS[m.group(1).lower()], int(m.group(2)) if m.group(2) else None
-                        rooms = [x2.strip() for x2 in re.split(r"[|,/]", m.group(3)) if x2.strip()]
+                        rooms = [x2.strip() for x2 in re.split(r"[|,/]", m.group(3)) if re.fullmatch(r"[A-Za-z0-9]{1,6}-[A-Za-z0-9]{2,8}", x2.strip())]
                     elif _SECTION.match(t):
                         section = t
                     elif _AR.search(t):

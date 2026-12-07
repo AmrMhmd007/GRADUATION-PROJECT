@@ -63,9 +63,13 @@ def test_excel_preview_apply_and_idempotent(client, admin_token, instructor_toke
     body = {"token": j["token"], "departments": {"ELE": dept.department_id, "MEC": "Mechanical Engineering"}}
     r = client.post("/api/schedule-import/apply", json=body, headers=H(admin_token))
     assert r.status_code == 200, r.text
-    assert {k: v for k, v in r.json().items() if k not in ("import_id", "staff_accounts", "staff_created", "staff_matched", "access_windows")} == {
+    assert {k: v for k, v in r.json().items() if k not in ("import_id", "staff_accounts", "staff_created", "staff_matched", "access_windows", "buildings_created")} == {
         "departments_created": 1, "courses_created": 2, "rooms_created": 3, "slots_created": 3, "slots_skipped": 0}
     assert db_session.query(models.Door).filter_by(code="B11-1065").first().name == "Lab B11-1065"
+    d = db_session.query(models.Door).filter_by(code="B11-1065").first()
+    assert (d.building, d.floor) == ("B11", "1")
+    assert {b.name for b in db_session.query(models.Building).all()} >= {"B11", "B08"}
+    assert {b["building"]: b["rooms"] for b in j["buildings"]}["B11"] >= 1
     assert db_session.query(models.Course).filter_by(code="ECE301").first().semester == "3"      # term number as written
     assert db_session.query(models.Course).filter_by(code="ECE301").first().level == "2"
     summ = client.get("/api/course-schedule/summary", headers=H(admin_token)).json()

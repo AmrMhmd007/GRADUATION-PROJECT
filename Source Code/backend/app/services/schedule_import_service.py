@@ -64,6 +64,16 @@ def _semester(term):
     return str(term) if term else None
 
 
+def _building_of(room):
+    return room.split("-")[0].strip()
+
+
+def _floor_of(room):
+    """B11-1008 -> '1' (first digit of the room number); B08-2100 -> '2'; no number -> None."""
+    m = re.search(r"-(\d)\d{2,3}\b", room)
+    return m.group(1) if m else None
+
+
 def room_types(rows):
     """room label -> 'lab' | 'lecture' | 'tutorial' | 'online' (the most specific use wins: a lab is a lab)."""
     kinds = {}
@@ -176,12 +186,22 @@ def preview(db, admin, rows, errors, faculty_id, filename=None):
     for r in rows:
         for room in r["rooms"]:
             usage[room] = usage.get(room, 0) + 1
-    rooms = [{"room": room, "type": t, "building": room.split("-")[0], "classes": usage[room],
+    rooms = [{"room": room, "type": t, "building": _building_of(room), "floor": _floor_of(room), "classes": usage[room],
               "exists": _door(db, room) is not None} for room, t in sorted(types.items())]
+    known = {b.name for b in db.query(models.Building).all()}
+    buildings = {}
+    for rm in rooms:
+        b = buildings.setdefault(rm["building"], {"building": rm["building"], "rooms": 0, "lab": 0, "lecture": 0,
+                                                  "tutorial": 0, "online": 0, "floors": set(), "exists": rm["building"] in known})
+        b["rooms"] += 1
+        b[rm["type"]] += 1
+        if rm["floor"]:
+            b["floors"].add(rm["floor"])
+    buildings = [{**b, "floors": sorted(b["floors"])} for b in sorted(buildings.values(), key=lambda b: b["building"])]
     existing = {c[0] for c in db.query(models.Course.code).all()}
     token = _stash(rows, errors, admin.user_id, faculty_id, filename)
     return {"token": token, "college": fac.name, "rows": len(rows), "errors": errors[:100], "programs": programs,
-            "rooms": rooms, "lecturers": lecturers_summary(db, rows, faculty_id), "courses_total": len({r["course_code"] for r in rows}),
+            "rooms": rooms, "buildings": buildings, "lecturers": lecturers_summary(db, rows, faculty_id), "courses_total": len({r["course_code"] for r in rows}),
             "courses_new": len({r["course_code"] for r in rows} - existing)}
 
 
@@ -194,7 +214,7 @@ def apply(db, admin, token, departments, create_rooms, replace_import_id=None, c
         raise ValueError("Choose or name a department for: " + ", ".join(missing))
     security.require_faculty_access(faculty_id, admin, db)
     out = {"departments_created": 0, "courses_created": 0, "rooms_created": 0, "slots_created": 0, "slots_skipped": 0,
-           "staff_created": 0, "staff_matched": 0, "access_windows": 0}
+           "staff_created": 0, "staff_matched": 0, "access_windows": 0, "buildings_created": 0}
     staff_accounts = []
     if replace_import_id:
         old = db.get(models.ScheduleImport, replace_import_id)
@@ -227,14 +247,21 @@ def apply(db, admin, token, departments, create_rooms, replace_import_id=None, c
 
     types = room_types(rows)
     door_cache, course_cache = {}, {}
+    building_seen = set()
 
     def door_for(label):
         if label in door_cache:
             return door_cache[label]
         d = _door(db, label)
         if d is None and create_rooms and 0 < len(label) <= 20:
+            bname = _building_of(label)[:80] or "Campus"
+            if bname not in building_seen:
+                building_seen.add(bname)
+                if db.query(models.Building).filter(models.Building.name == bname).first() is None:
+                    db.add(models.Building(name=bname))
+                    out["buildings_created"] += 1
             d = models.Door(code=label, name=f"{_ROOM_LABEL[types.get(label, 'online')]} {label}"[:80],
-                            building=label.split("-")[0][:80] or "Campus", fail_mode="secure", online=False, locked=True)
+                            building=bname, floor=_floor_of(label), fail_mode="secure", online=False, locked=True)
             db.add(d)
             db.flush()
             new_doors.append(d.door_id)
