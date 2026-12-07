@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { useToast, LoadingSkeleton, DataTable } from "../../ui";
 import { useT } from "../../i18n";
+import { invitations } from "./BulkImportPanel";
 
 // Everything that is waiting for an administrator, in one place: course-registration requests (approve / reject in
 // one click), students waiting at a door for a lecturer, password-reset requests, and accounts that were created or
@@ -32,6 +33,7 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(null);
+  const [codes, setCodes] = useState(null);
 
   const load = useCallback(async () => {
     try { const d = await api.adminInbox(); setData(d); setErr(null); onChanged?.(d.total); } catch (e) { setErr(e.message); }
@@ -41,6 +43,17 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
   async function run(key, fn, okMsg) {
     setBusy(key);
     try { await fn(); await load(); if (okMsg) toast.push(okMsg, "ok"); } catch (e) { setErr(e.message); } finally { setBusy(null); }
+  }
+
+  async function issue(ids) {
+    setBusy("codes");
+    try { const r = await api.issueActivationCodes(ids); setCodes(r.issued); await load(); } catch (e) { setErr(e.message); } finally { setBusy(null); }
+  }
+  function codesCsv() {
+    const lines = ["name,email,role,activation_code", ...codes.map((c) => [c.name, c.email, c.role, c.code].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))];
+    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    const a = document.createElement("a"); a.href = url; a.download = "activation-codes.csv";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   }
 
   if (!data) return <div className="aa-section"><h2 className="aa-title">{t("Inbox")}</h2>{err ? <div className="form-error">{err}</div> : <LoadingSkeleton rows={5} height={16} />}</div>;
@@ -93,10 +106,32 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
             { key: "email", header: t("E-mail") },
             { key: "role", header: t("Role"), sortValue: (u) => u.role, render: (u) => (u.role === "student" ? t("Student") : u.role === "doctor" ? t("Doctor") : t("TA")) },
             { key: "created_at", header: t("Created"), sortValue: (u) => u.created_at || "", render: (u) => ago(u.created_at) },
+            { key: "act", header: "", sortable: false, render: (u) => <button type="button" className="link-button" disabled={busy === "codes"} onClick={() => issue([u.user_id])}>New activation code</button> },
           ]}
           rows={data.not_activated} />
+        <div style={{ marginTop: 8 }}>
+          <button type="button" disabled={busy === "codes"} onClick={() => issue(null)}>Generate codes for all {c.not_activated} account(s)</button>
+          <span className="ph-small muted"> {" "}Replaces any older code. Shown once — copy or download it right away.</span>
+        </div>
         {c.not_activated > data.not_activated.length && <p className="ph-small muted">Showing the newest {data.not_activated.length} of {c.not_activated}.</p>}
       </Section>
+      {codes && (
+        <div role="dialog" aria-modal="true" aria-label="Activation codes" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 80 }}>
+          <div className="ph-card" style={{ maxWidth: 560, width: "94%", maxHeight: "86vh", overflow: "auto", background: "var(--bg-surface)" }}>
+            <h3>{codes.length} activation code(s)</h3>
+            <p className="ph-small muted">Each person opens the app → “First time here? Activate your account” → enters their e-mail and this code, then chooses their own password. These codes are shown only now.</p>
+            {codes.length === 0 ? <p>No matching not-activated accounts.</p> : (
+              <table className="aa-data-table"><thead><tr><th>Name</th><th>E-mail</th><th>Code</th></tr></thead>
+                <tbody>{codes.map((c) => <tr key={c.user_id}><td>{c.name}</td><td>{c.email}</td><td><code>{c.code}</code></td></tr>)}</tbody></table>
+            )}
+            <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+              {codes.length > 0 && <button type="button" onClick={() => { navigator.clipboard?.writeText(invitations(codes.map((c) => ({ name: c.name, email: c.email, password: c.code })))); toast.push("Invitation messages copied", "ok"); }}>Copy invitation messages</button>}
+              {codes.length > 0 && <button type="button" className="secondary" onClick={codesCsv}>Download CSV</button>}
+              <button type="button" className="secondary" onClick={() => setCodes(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

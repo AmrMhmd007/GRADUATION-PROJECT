@@ -218,6 +218,7 @@ export const api = {
   listAdmins: () => request("/api/admins"),
   createAdmin: (body) => request("/api/admins", { method: "POST", body }),
   removeAdmin: (id, email, password) => request(`/api/admins/${id}/remove`, { method: "POST", body: { email, password } }),
+  issueActivationCodes: (user_ids) => request("/api/admin/activation-codes", { method: "POST", body: { user_ids: user_ids || null } }),
   adminInbox: () => request("/api/admin/inbox"),
   listScheduleImports: () => request("/api/schedule-imports"),
   deleteScheduleImport: (id, removeCreated, email, password) =>

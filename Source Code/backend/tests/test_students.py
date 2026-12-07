@@ -175,3 +175,17 @@ def test_admin_overview_and_setup_steps(client, admin_token, db_session):
     j2 = client.get("/api/admin/overview", headers=_hdr(admin_token)).json()
     assert j2["colleges"] >= 1 and [s for s in j2["steps"] if s["key"] == "org"][0]["done"] is True
     assert j2["attendance_rate_week"] is None and j2["setup_done"] is False
+
+
+def test_issue_activation_codes_then_activate(client, admin_token, db_session):
+    f, d, _ = _org(db_session)
+    r = client.post("/api/students", json=_body(f, d), headers=_hdr(admin_token))
+    assert r.status_code == 201
+    out = client.post("/api/admin/activation-codes", json={}, headers=_hdr(admin_token)).json()["issued"]
+    assert len(out) == 1 and len(out[0]["code"]) == 8
+    ok = client.post("/api/auth/login", json={"email": out[0]["email"], "password": out[0]["code"]})
+    assert ok.status_code == 200
+    # a second issue invalidates the first code
+    out2 = client.post("/api/admin/activation-codes", json={"user_ids": [out[0]["user_id"]]}, headers=_hdr(admin_token)).json()["issued"]
+    assert client.post("/api/auth/login", json={"email": out[0]["email"], "password": out[0]["code"]}).status_code in (400, 401, 403)
+    assert client.post("/api/auth/login", json={"email": out[0]["email"], "password": out2[0]["code"]}).status_code == 200

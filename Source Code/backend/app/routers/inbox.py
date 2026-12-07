@@ -1,13 +1,18 @@
 """Admin inbox: everything that is waiting for an administrator, in one place (read-only summary; the actions use
 the existing endpoints: bulk enrollment decision, alert resolve, password-reset review)."""
 import datetime
+import secrets
+import string
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, security
 from ..database import get_db
+from ..services import audit_service
 
 router = APIRouter(tags=["inbox"])
 LIMIT = 30
@@ -118,3 +123,32 @@ def overview(db: Session = Depends(get_db), admin=Depends(security.require_admin
             "tas": tas, "students": students, "not_activated": not_active, "doors": doors, "buildings": buildings,
             "sessions_week": sessions_week, "attendance_rate_week": rate, "steps": steps,
             "setup_done": all(x["done"] for x in steps)}
+
+
+class CodesIn(BaseModel):
+    user_ids: Optional[List[int]] = None  # None / empty = every not-yet-activated account in the admin's scope
+
+
+@router.post("/api/admin/activation-codes")
+def issue_activation_codes(p: CodesIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """(Re)issue activation codes for accounts that have not been activated yet. The code is the account's temporary
+    password; the person enters it once under "Activate your account" and chooses their own. Old codes stop working.
+    Activated accounts are never touched."""
+    allowed = security.authorized_faculty_ids(admin, db)
+    q = db.query(models.User).filter(models.User.must_change_password.is_(True),
+                                     models.User.role.in_(["doctor", "instructor", "student"]))
+    if p.user_ids:
+        q = q.filter(models.User.user_id.in_(p.user_ids))
+    out = []
+    alphabet = string.ascii_uppercase.replace("O", "").replace("I", "") + string.digits.replace("0", "").replace("1", "")
+    for u in q.all():
+        if allowed is not None and u.faculty_id not in allowed:
+            continue
+        code = "".join(secrets.choice(alphabet) for _ in range(8))
+        u.password_hash = security.hash_password(code)
+        out.append({"user_id": u.user_id, "name": u.name, "email": u.email, "role": u.role, "code": code})
+    db.commit()
+    if out:
+        audit_service.log(db, actor=admin, action="update", resource_type="user", resource_label=f"{len(out)} account(s)",
+                          description="issued new activation codes")
+    return {"issued": out}
