@@ -28,10 +28,11 @@ MAX_PAGES = 120
 
 _AR = re.compile(r"[؀-ۿﭐ-﷿ﹰ-﻿]")
 _TITLE_TOKENS = {"د", "م", "أ", "ا", "ا.د", "./", ".", "-", "/", "./د"}
-_HEADER = re.compile(r"^\s*(?P<prog>\S+)\s+Sch\.?\s+Term:\s*\((?P<term>\d+)\)\s+Level:\s*\((?P<level>\d+)\)"
+_HEADER = re.compile(r"^\s*(?P<prog>\S+)\s+Sch\.?\s+Term:\s*\((?P<term>\d+)\)(?P<mid>.*?)Level:\s*\((?P<level>\d+)\)"
                      r"(?P<rest>.*)$", re.I)
 _GROUP = re.compile(r"\(G(\d+)\)", re.I)
-_COURSE = re.compile(r"^([A-Z]{2,6}\s?\d{3,4}[A-Z]?)\s+(.+)$")
+# Cross-listed courses are printed like "CIV110&211 Properties of ..."; the first code is the course's code.
+_COURSE = re.compile(r"^([A-Z]{2,6}\s?\d{3,4}[A-Z]?)(?:\s?&\s?[A-Z]{0,6}\s?\d{3,4}[A-Z]?)*\s+(.+)$")
 _TYPE = re.compile(r"^(Lec|Tut|Lab|Online)\.?\s*(?:\((\d+)\))?\s*-?\s*(.*)$", re.I)
 _SECTION = re.compile(r"^\d{3,6}$")
 _TIME_RANGES = re.compile(r"(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})")
@@ -97,16 +98,18 @@ def parse_pdf(data: bytes) -> list:
             head = next((m for _, _, t in items for m in [_HEADER.match(t)] if m), None)
             if head is None:
                 continue
-            gm = _GROUP.search(head.group("rest"))
+            gm = _GROUP.search(head.group("mid") + " " + head.group("rest"))
             program, term, level = head.group("prog"), int(head.group("term")), int(head.group("level"))
             group = f"G{gm.group(1)}" if gm else ""
             ranges = []
-            for _, _, t in items:
+            head_top = 0
+            for _, top, t in items:
                 found = _TIME_RANGES.findall(t)
                 if len(found) >= 4:
                     ranges = [(_to24(a, b), _to24(c, d)) for a, b, c, d in found]
+                    head_top = top
                     break
-            day_cells = [r for r in page.rects if r["x0"] < 30 and r["x1"] < 120 and (r["x1"] - r["x0"]) > 50 and r["top"] > 300 and (r["bottom"] - r["top"]) > 30]
+            day_cells = [r for r in page.rects if r["x0"] < 30 and r["x1"] < 120 and (r["x1"] - r["x0"]) > 50 and r["top"] > head_top + 8 and (r["bottom"] - r["top"]) > 30]
             if not ranges or not day_cells:
                 continue
             day_cells.sort(key=lambda r: r["top"])
@@ -117,22 +120,41 @@ def parse_pdf(data: bytes) -> list:
                 if d is not None:
                     days.append((r["top"], r["bottom"], d))
             grid_left = min(r["x1"] for r in day_cells)
-            grid_right = max((r["x1"] for r in page.rects if r["top"] > 300 and r["x0"] > 100), default=grid_left)
+            grid_right = max((r["x1"] for r in page.rects if r["top"] > head_top + 8), default=grid_left)
             colw = (grid_right - grid_left) / max(1, len(ranges))
             # Colour fills merge neighbouring cells of the same type, so cell edges come from the thin black
             # vertical rules; a cell is any stretch between two edges in a day row that holds text.
-            rules = [(r["x0"] + r["x1"]) / 2 for r in page.rects
-                     if (r["x1"] - r["x0"]) < 3 and (r["bottom"] - r["top"]) > 30 and r["top"] > 300]
-            rule_rects = [r for r in page.rects if (r["x1"] - r["x0"]) < 3 and (r["bottom"] - r["top"]) > 30 and r["top"] > 300]
+            rule_rects = [r for r in page.rects if (r["x1"] - r["x0"]) < 3 and (r["bottom"] - r["top"]) > 30 and r["top"] > head_top + 8]
+            # Coloured cell fills give edges too (a cell's colour block starts/ends at its borders).
+            fill_rects = [r for r in page.rects if (r["x1"] - r["x0"]) >= 3 and (r["bottom"] - r["top"]) > 30
+                          and r["top"] > head_top + 8 and r["x0"] > grid_left - 1]
             cells = []
             for t0, t1, d in days:
                 mid = (t0 + t1) / 2
-                edges = sorted({grid_left, grid_right} | {(r["x0"] + r["x1"]) / 2 for r in rule_rects
-                                                          if r["top"] - 2 <= mid <= r["bottom"] + 2
-                                                          and grid_left + 5 < (r["x0"] + r["x1"]) / 2 < grid_right - 5})
+                cand = {(r["x0"] + r["x1"]) / 2 for r in rule_rects if r["top"] - 2 <= mid <= r["bottom"] + 2}
+                for r in fill_rects:
+                    if r["top"] - 2 <= mid <= r["bottom"] + 2:
+                        cand.update((r["x0"], r["x1"]))
+                edges = sorted({grid_left, grid_right} | {e for e in cand if grid_left + 5 < e < grid_right - 5})
+                # merge edges closer than 6pt (the same border seen as rule + fill edge)
+                edges = [e for i, e in enumerate(edges) if i == 0 or e - edges[i - 1] > 6]
                 for lo, hi in zip(edges, edges[1:]):
                     cell = [(x, top, t) for x, top, t in items if lo - 1 <= x < hi and t0 <= top <= t1]
-                    if cell:
+                    if not cell:
+                        continue
+                    anchors = sorted(x for x, _, t in cell if _COURSE.match(t))
+                    if len(anchors) > 1:
+                        # same-coloured neighbours share one block: split at the column line between the titles
+                        cuts = []
+                        for a, b in zip(anchors, anchors[1:]):
+                            m = (a + b) / 2
+                            cuts.append(grid_left + round((m - grid_left) / colw) * colw)
+                        bounds = [lo] + cuts + [hi]
+                        for blo, bhi in zip(bounds, bounds[1:]):
+                            part = [(x, top, t) for x, top, t in cell if blo - 1 <= x < bhi]
+                            if part:
+                                cells.append((d, blo, bhi, part))
+                    else:
                         cells.append((d, lo, hi, cell))
             for d, lo, hi, cell in cells:
                 c0 = max(0, int(round((lo - grid_left) / colw)))
@@ -151,6 +173,8 @@ def parse_pdf(data: bytes) -> list:
                         section = t
                     elif _AR.search(t):
                         ar.append((x, top, t))
+                    elif course is not None and kind is None and not _TYPE.match(t):
+                        course = (course[0], f"{course[1]} {t}".strip())      # long names wrap onto more lines
                 if not course or not kind:
                     continue
                 rows.append({"program": program, "term": term, "level": level, "group": group,

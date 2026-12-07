@@ -211,6 +211,7 @@ export const api = {
     a.href = url; a.download = filename;
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   },
+  clearSemester: (body) => request("/api/schedule/clear", { method: "POST", body }),
   listScheduleImports: () => request("/api/schedule-imports"),
   deleteScheduleImport: (id, removeCreated) =>
     request(`/api/schedule-imports/${id}?remove_created=${removeCreated ? "true" : "false"}`, { method: "DELETE" }),

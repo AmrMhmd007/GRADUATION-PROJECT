@@ -6,6 +6,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import CourseScheduleModal from "./CourseScheduleModal";
 import ScheduleImportModal from "./ScheduleImportModal";
 import ImportedTimetables from "./ImportedTimetables";
+import ClearSemesterModal from "./ClearSemesterModal";
 
 const YEARS = ["1", "2", "3", "4", "5", "6", "7"];
 const SEMESTERS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
@@ -50,6 +51,7 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
   const [scheduleCourse, setScheduleCourse] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [replaceImport, setReplaceImport] = useState(null);
+  const [showClear, setShowClear] = useState(false);
   const [importsKey, setImportsKey] = useState(0);
   const openedInitialRef = useRef(false);
 
@@ -303,6 +305,9 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
           <button className="secondary" type="button" onClick={() => setShowImport(true)}>
             Import timetable (PDF / Excel)
           </button>
+          <button className="secondary" type="button" onClick={() => setShowClear(true)}>
+            Clear semester data
+          </button>
           <button className="secondary" type="button" onClick={() => setShowAdd((v) => !v)}>
             {showAdd ? "Cancel" : "+ Add Course"}
           </button>
@@ -387,6 +392,11 @@ export default function CoursesManagement({ colleges, onChanged, onOpenCollegeCo
           </section>
         ))}
         </>
+      )}
+
+      {showClear && (
+        <ClearSemesterModal colleges={colleges} onClose={() => setShowClear(false)}
+          onDone={() => { load(); onChanged?.(); setImportsKey((k) => k + 1); }} />
       )}
 
       {(showImport || replaceImport) && (

@@ -127,3 +127,32 @@ def test_delete_and_replace_an_upload(client, admin_token, db_session):
     assert db_session.query(models.Course).filter_by(code="NEW202").count() == 0
     assert db_session.query(models.Door).filter_by(code="B99-2").count() == 0
     assert client.delete("/api/schedule-imports/9999", headers=H(admin_token)).status_code == 404
+
+
+def test_clear_semester_scopes(client, admin_token, db_session):
+    import datetime
+    from app import models
+    h = {"Authorization": f"Bearer {admin_token}"}
+    f = models.Faculty(name="Engineering"); db_session.add(f); db_session.flush()
+    d = models.Department(name="CIV", faculty_id=f.faculty_id); db_session.add(d); db_session.flush()
+    c1 = models.Course(code="CIV1", name="A", department_id=d.department_id, level="2", semester="3")
+    c2 = models.Course(code="CIV2", name="B", department_id=d.department_id, level="2", semester="3")
+    db_session.add_all([c1, c2]); db_session.flush()
+    for c in (c1, c2):
+        db_session.add(models.CourseSlot(course_id=c.course_id, kind="lecture", day_of_week=0,
+                                         start_time=datetime.time(9), end_time=datetime.time(10), source="import"))
+    u = models.User(name="S", email="s@x.edu", role="student", password_hash="x", faculty_id=f.faculty_id)
+    db_session.add(u); db_session.flush()
+    db_session.add(models.StudentEnrollment(student_id=u.user_id, course_id=c1.course_id, status="approved"))
+    db_session.commit()
+    body = {"faculty_id": f.faculty_id, "scope": "schedule", "confirm_name": "Engineering"}
+    assert client.post("/api/schedule/clear", json={**body, "confirm_name": "nope"}, headers=h).status_code == 400
+    r = client.post("/api/schedule/clear", json={**body, "dry_run": True}, headers=h).json()
+    assert r["classes"] == 2 and db_session.query(models.CourseSlot).count() == 2
+    assert client.post("/api/schedule/clear", json=body, headers=h).json()["classes"] == 2
+    assert db_session.query(models.CourseSlot).count() == 0 and db_session.query(models.Course).count() == 2
+    r = client.post("/api/schedule/clear", json={**body, "scope": "courses"}, headers=h).json()
+    assert r["courses"] == 1 and r["kept"] == 1          # c1 has an approved registration
+    assert [c.code for c in db_session.query(models.Course).all()] == ["CIV1"]
+    r = client.post("/api/schedule/clear", json={**body, "scope": "enrollments"}, headers=h).json()
+    assert r["registrations"] == 1 and db_session.query(models.StudentEnrollment).count() == 0

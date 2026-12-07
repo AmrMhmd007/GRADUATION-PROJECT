@@ -1,0 +1,78 @@
+import { useState } from "react";
+import { api } from "../../api/client";
+
+const SCOPES = [
+  { id: "schedule", title: "Weekly classes only", text: "Removes every class time. Keeps courses, rooms and departments, so you can upload the new timetable onto them." },
+  { id: "courses", title: "Classes + courses + rooms", text: "Back to an almost empty screen. Courses and rooms that students, attendance or other data still use are kept and listed." },
+  { id: "enrollments", title: "Students' registrations", text: "Removes registration requests and approvals for a new term. Attendance history is kept." },
+];
+
+// Start-of-term reset for one college. Shows exactly what will be removed before anything happens and asks for the
+// college name as confirmation. Staff, students and past attendance are never touched.
+export default function ClearSemesterModal({ colleges, onClose, onDone }) {
+  const [facultyId, setFacultyId] = useState(String(colleges[0]?.faculty_id || ""));
+  const [scope, setScope] = useState("schedule");
+  const [preview, setPreview] = useState(null);
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [done, setDone] = useState(null);
+  const college = colleges.find((c) => String(c.faculty_id) === facultyId);
+  const body = (dry) => ({ faculty_id: Number(facultyId), scope, confirm_name: college?.name || "", dry_run: dry });
+
+  async function look() {
+    setBusy(true); setErr(null);
+    try { setPreview(await api.clearSemester(body(true))); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
+  async function run() {
+    setBusy(true); setErr(null);
+    try { setDone(await api.clearSemester({ ...body(false), confirm_name: confirm })); onDone?.(); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
+  const line = (r) => [`${r.classes} classes`, scope === "courses" && `${r.courses} courses`, scope === "courses" && `${r.rooms} rooms`,
+    scope === "enrollments" && `${r.registrations} registrations`].filter(Boolean).join(" · ");
+
+  return (
+    <div className="aa-modal-backdrop" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Clear semester data" className="aa-modal aa-modal-wide"
+           style={{ maxHeight: "88vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="aa-modal-close" onClick={onClose} aria-label="Close">×</button>
+        <h3>Clear semester data</h3>
+        {err && <div className="form-error">{err}</div>}
+        {done ? (
+          <>
+            <p><strong>Done.</strong> Removed {line(done)}{done.kept ? ` · ${done.kept} kept because they are still in use` : ""}.</p>
+            <button type="button" onClick={onClose}>Close</button>
+          </>
+        ) : (
+          <>
+            <label style={{ display: "block", margin: "8px 0" }}>College{" "}
+              <select value={facultyId} onChange={(e) => { setFacultyId(e.target.value); setPreview(null); setConfirm(""); }}>
+                {colleges.map((c) => <option key={c.faculty_id} value={c.faculty_id}>{c.name}</option>)}
+              </select>
+            </label>
+            {SCOPES.map((o) => (
+              <label key={o.id} style={{ display: "block", margin: "6px 0" }}>
+                <input type="radio" name="scope" checked={scope === o.id} onChange={() => { setScope(o.id); setPreview(null); setConfirm(""); }} />{" "}
+                <strong>{o.title}</strong><div className="muted" style={{ marginLeft: 22 }}>{o.text}</div>
+              </label>
+            ))}
+            <p className="muted">Doctors, students and past attendance are never touched.</p>
+            {!preview ? (
+              <button type="button" disabled={busy || !college} onClick={look}>{busy ? "Checking…" : "Review what will be removed"}</button>
+            ) : (
+              <>
+                <p><strong>This will remove:</strong> {line(preview)}{preview.kept ? ` · ${preview.kept} will be kept (still in use)` : ""}.</p>
+                <p>Type <strong>{college?.name}</strong> to confirm:</p>
+                <input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={college?.name} />{" "}
+                <button type="button" disabled={busy || confirm.trim().toLowerCase() !== (college?.name || "").toLowerCase()} onClick={run}>
+                  {busy ? "Clearing…" : "Clear now"}
+                </button>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
