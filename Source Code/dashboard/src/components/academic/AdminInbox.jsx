@@ -34,6 +34,8 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(null);
   const [codes, setCodes] = useState(null);
+  const [roleF, setRoleF] = useState("all");
+  const [sel, setSel] = useState(() => new Set());
 
   const load = useCallback(async () => {
     try { const d = await api.adminInbox(); setData(d); setErr(null); onChanged?.(d.total); } catch (e) { setErr(e.message); }
@@ -100,20 +102,41 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
       </Section>
 
       <Section title="Accounts not activated yet" count={c.not_activated} hint="Created or imported, but the person has not used “Activate your account” yet. Send them their e-mail and activation code.">
-        <DataTable searchable pageSize={15} rowKey={(r) => r.user_id}
-          columns={[
-            { key: "name", header: t("Name") },
-            { key: "email", header: t("E-mail") },
-            { key: "role", header: t("Role"), sortValue: (u) => u.role, render: (u) => (u.role === "student" ? t("Student") : u.role === "doctor" ? t("Doctor") : t("TA")) },
-            { key: "created_at", header: t("Created"), sortValue: (u) => u.created_at || "", render: (u) => ago(u.created_at) },
-            { key: "act", header: "", sortable: false, render: (u) => <button type="button" className="link-button" disabled={busy === "codes"} onClick={() => issue([u.user_id])}>New activation code</button> },
-          ]}
-          rows={data.not_activated} />
-        <div style={{ marginTop: 8 }}>
-          <button type="button" disabled={busy === "codes"} onClick={() => issue(null)}>Generate codes for all {c.not_activated} account(s)</button>
-          <span className="ph-small muted"> {" "}Replaces any older code. Shown once — copy or download it right away.</span>
-        </div>
-        {c.not_activated > data.not_activated.length && <p className="ph-small muted">Showing the newest {data.not_activated.length} of {c.not_activated}.</p>}
+        {(() => {
+          const list = data.not_activated.filter((u) => roleF === "all" || u.role === roleF);
+          const ids = list.map((u) => u.user_id);
+          const picked = ids.filter((id) => sel.has(id));
+          const allPicked = ids.length > 0 && picked.length === ids.length;
+          const toggle = (id) => setSel((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+          const toggleAll = () => setSel((o) => { const n = new Set(o); ids.forEach((id) => (allPicked ? n.delete(id) : n.add(id))); return n; });
+          const go = (list2, label) => { if (list2.length && window.confirm(`Generate new activation codes for ${list2.length} ${label}? Any older codes stop working.`)) issue(list2); };
+          return (
+            <>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+                <label className="ph-small">Show{" "}
+                  <select value={roleF} onChange={(e) => setRoleF(e.target.value)}>
+                    <option value="all">Everyone</option><option value="student">Students</option><option value="doctor">Doctors</option><option value="instructor">TAs</option>
+                  </select>
+                </label>
+                <button type="button" disabled={busy === "codes" || !picked.length} onClick={() => go(picked, "selected account(s)")}>Generate for selected ({picked.length})</button>
+                <button type="button" className="secondary" disabled={busy === "codes" || !ids.length} onClick={() => go(ids, roleF === "all" ? "account(s)" : "listed account(s)")}>Generate for all {roleF === "all" ? "" : "shown "}({ids.length})</button>
+                {picked.length > 0 && <button type="button" className="link-button" onClick={() => setSel(new Set())}>Clear selection</button>}
+              </div>
+              <DataTable searchable pageSize={15} rowKey={(r) => r.user_id}
+                columns={[
+                  { key: "pick", header: <input type="checkbox" aria-label="Select all shown" checked={allPicked} onChange={toggleAll} />, sortable: false, width: 36,
+                    render: (u) => <input type="checkbox" aria-label={`Select ${u.name}`} checked={sel.has(u.user_id)} onChange={() => toggle(u.user_id)} /> },
+                  { key: "name", header: t("Name") },
+                  { key: "email", header: t("E-mail") },
+                  { key: "role", header: t("Role"), sortValue: (u) => u.role, render: (u) => (u.role === "student" ? t("Student") : u.role === "doctor" ? t("Doctor") : t("TA")) },
+                  { key: "created_at", header: t("Created"), sortValue: (u) => u.created_at || "", render: (u) => ago(u.created_at) },
+                  { key: "act", header: "", sortable: false, render: (u) => <button type="button" className="link-button" disabled={busy === "codes"} onClick={() => issue([u.user_id])}>New activation code</button> },
+                ]}
+                rows={list} />
+              <p className="ph-small muted" style={{ marginTop: 6 }}>Codes are shown once, right after you generate them — copy or download them then. Generating a new code replaces the old one; people who already activated are never touched.</p>
+            </>
+          );
+        })()}
       </Section>
       {codes && (
         <div role="dialog" aria-modal="true" aria-label="Activation codes" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 80 }}>

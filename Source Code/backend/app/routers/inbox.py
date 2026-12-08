@@ -64,7 +64,7 @@ def inbox(db: Session = Depends(get_db), admin=Depends(security.require_admin)):
                    "not_activated": len(inactive)},
         "total": len(enrollments) + len(waiting) + len(resets),
         "enrollments": enrollments[:LIMIT], "waiting_students": waiting, "password_resets": resets[:LIMIT],
-        "not_activated": inactive[:LIMIT],
+        "not_activated": inactive[:500],
     }
 
 
