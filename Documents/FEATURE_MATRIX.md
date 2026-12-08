@@ -2,6 +2,8 @@
 
 *As of 2026-11-15, repository HEAD `e078a20` (local, not pushed). Each status comes from reading the code named in the table and from the automated backend tests listed. All tests ran on **SQLite** (668 collected, 668 passed in the last full serial run). Nothing here has been run on PostgreSQL, in a browser, on hardware, or in production.*
 
+> **Update 2026-12-08:** this matrix predates the student portal, per-student attendance, timetable PDF import, activation-code accounts, admin Inbox, Administrators tab and real Face ID. Rows saying attendance or Face ID enrolment are MISSING/PLANNED are outdated; see the README capabilities list.
+
 **How to read the status**
 
 | Status | Rule used |

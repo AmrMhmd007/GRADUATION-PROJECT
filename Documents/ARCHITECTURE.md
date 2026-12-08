@@ -2,6 +2,8 @@
 
 *Reconciled with the code on 2026-11-15 (repository HEAD `e078a20`, local, not pushed). Statements were checked against source files and the automated tests named in [`FEATURE_MATRIX.md`](./FEATURE_MATRIX.md). Anything not verified is labelled. Nothing here claims PostgreSQL, browser, hardware or production verification: none was performed.*
 
+> **Update 2026-12-08:** since this document was reconciled, the following were added and are *not yet reflected in the sections below*: Raspberry Pi face node code (`Source Code/face_node`, see `REAL_FACE_ID.md`) and real Face ID enrolment (component map below still says "PLANNED - no code" for the Pi — that is outdated); student portal, per-student attendance, timetable PDF import (`schedule_parser`, `arabic_text`, `name_translate`, `schedule_import_service`), activation-code accounts, admin Inbox/overview, Administrators management (`routers/admins.py`, `routers/inbox.py`), PWA and an English/Arabic UI. Current router/service counts: 35 routers, 42 services. The README's architecture diagram is the up-to-date overview.
+
 **Maturity labels**
 
 | Label | Meaning |
@@ -18,7 +20,7 @@
 flowchart LR
   subgraph Edge["Edge hardware (none verified)"]
     ESP["ESP32 door node<br/>firmware PROTOTYPE"]
-    PI["Raspberry Pi face capture<br/>PLANNED - no code"]
+    PI["Raspberry Pi face node<br/>IMPLEMENTED - hardware not demonstrated"]
   end
   GW["RS-485 to MQTT gateway<br/>PROTOTYPE, simulation-run only"]
   MQ[("MQTT broker<br/>shared credentials")]
