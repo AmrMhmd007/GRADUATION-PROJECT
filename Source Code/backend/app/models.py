@@ -1705,6 +1705,7 @@ class StudentEnrollment(Base):
     requested_at = Column(DateTime, default=datetime.datetime.utcnow)
     decided_at = Column(DateTime, nullable=True)
     decided_by_id = Column(Integer, ForeignKey("users.user_id"), nullable=True)
+    decision_note = Column(String(200), nullable=True)   # why a request was rejected (shown to the student)
 
     __table_args__ = (
         UniqueConstraint("student_id", "course_id", name="uq_student_course"),

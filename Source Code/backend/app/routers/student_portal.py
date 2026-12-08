@@ -27,6 +27,7 @@ class EnrollRequest(BaseModel):
 
 class Decision(BaseModel):
     decision: Literal["approve", "reject"]
+    note: Optional[str] = None   # reason shown to the student when rejecting
 
 
 def _course_row(c):
@@ -80,7 +81,8 @@ def available_courses(student=Depends(security.require_student), db: Session = D
         out.append({**_course_row(c), "year": student.study_year, "semester": semester_number(c) or c.semester,
                     "same_department": c.department_id == student.department_id,
                     "classes": _classes(db, c.course_id, student.student_group),
-                    "status": e.status if e else None, "enrollment_id": e.enrollment_id if e else None})
+                    "status": e.status if e else None, "enrollment_id": e.enrollment_id if e else None,
+                    "note": e.decision_note if e and e.status == "rejected" else None})
     out.sort(key=lambda r: (r["semester"] if isinstance(r["semester"], int) else 99, not r["same_department"], r["code"]))
     return out
 
@@ -99,6 +101,7 @@ def request_enrollment(payload: EnrollRequest, student=Depends(security.require_
         raise HTTPException(status_code=409, detail=f"Already {e.status}")
     if e:                      # a rejected request can be asked again
         e.status, e.requested_at, e.decided_at, e.decided_by_id = "pending", datetime.datetime.utcnow(), None, None
+        e.decision_note = None
     else:
         e = models.StudentEnrollment(student_id=student.user_id, course_id=course.course_id)
         db.add(e)
@@ -188,6 +191,7 @@ def decide_enrollment(enrollment_id: int, payload: Decision, db: Session = Depen
     security.require_staff_access(e.student, admin, db)
     e.status = "approved" if payload.decision == "approve" else "rejected"
     e.decided_at, e.decided_by_id = datetime.datetime.utcnow(), admin.user_id
+    e.decision_note = ((payload.note or "").strip()[:200] or None) if payload.decision == "reject" else None
     db.commit()
     audit_service.log(db, admin, "enrollment_" + e.status, "student_enrollment", resource_id=e.enrollment_id,
                       resource_label=f"{e.student.name} -> {e.course.code}")
@@ -197,6 +201,7 @@ def decide_enrollment(enrollment_id: int, payload: Decision, db: Session = Depen
 class BulkDecision(BaseModel):
     enrollment_ids: List[int]
     decision: Literal["approve", "reject"]
+    note: Optional[str] = None
 
 
 @router.post("/api/student-enrollments/bulk-decision")
@@ -209,6 +214,7 @@ def bulk_decision(payload: BulkDecision, db: Session = Depends(get_db), admin=De
             continue
         e.status = "approved" if payload.decision == "approve" else "rejected"
         e.decided_at, e.decided_by_id = datetime.datetime.utcnow(), admin.user_id
+        e.decision_note = ((payload.note or "").strip()[:200] or None) if payload.decision == "reject" else None
         done += 1
     db.commit()
     audit_service.log(db, admin, "enrollment_bulk_" + payload.decision, "student_enrollment",

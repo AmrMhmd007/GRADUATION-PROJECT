@@ -135,7 +135,7 @@ export default function StudentPortal() {
                       <div key={j} className="ph-small">{k.day} {k.start_time}–{k.end_time} · {k.kind}{k.room ? ` · ${k.room}` : ""}{k.group ? ` · ${k.group}` : ""}</div>
                     ))}
                   </td>
-                  <td data-label="Status">{c.status ? label[c.status] : "—"}</td>
+                  <td data-label="Status">{c.status ? label[c.status] : "—"}{c.status === "rejected" && c.note && <div className="ph-small" style={{ color: "var(--bad)" }}>{c.note}</div>}</td>
                   <td>
                     {(!c.status || c.status === "rejected") && (
                       <button type="button" className="link-button" disabled={busy === c.course_id}

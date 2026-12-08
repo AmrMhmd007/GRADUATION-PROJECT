@@ -11,10 +11,11 @@ import io
 import re
 import secrets
 import string
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .. import models, schemas, security
@@ -125,6 +126,63 @@ def update_student(user_id: int, payload: schemas.StudentUpdate, db: Session = D
     audit_service.log(db, actor=admin, action="update", resource_type="student", resource_id=s.user_id,
                       resource_label=s.name, description=",".join(sorted(data)))
     return s
+
+
+class BulkStatus(BaseModel):
+    user_ids: List[int]
+    status: Literal["active", "inactive"]
+
+
+@router.post("/bulk-status")
+def bulk_status(p: BulkStatus, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Activate or deactivate several students at once (only ones inside the admin's scope)."""
+    n = 0
+    for uid in p.user_ids[:500]:
+        s = db.get(models.User, uid)
+        if not s or s.role != "student" or not security.is_staff_authorized(s, admin, db):
+            continue
+        s.status = p.status
+        n += 1
+    db.commit()
+    audit_service.log(db, actor=admin, action="update", resource_type="student", resource_label=f"{n} student(s)",
+                      description=f"bulk status -> {p.status}")
+    return {"updated": n}
+
+
+@router.get("/{user_id}/profile")
+def student_profile(user_id: int, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Everything about one student in one place: details, courses and their status, attendance per course,
+    Face ID status and the latest recorded actions about this account."""
+    s = _get(db, admin, user_id)
+    enr = db.query(models.StudentEnrollment).filter_by(student_id=user_id).all()
+    per = {}
+    for r, ls in (db.query(models.AttendanceRecord, models.LectureSession)
+                  .join(models.LectureSession, models.LectureSession.session_id == models.AttendanceRecord.session_id)
+                  .filter(models.AttendanceRecord.student_id == user_id, models.LectureSession.status == "closed")):
+        c = per.setdefault(ls.course.code if ls.course else "-", {"course": ls.course.code if ls.course else "-", "present": 0, "late": 0, "absent": 0})
+        c[r.status] += 1
+    for c in per.values():
+        t = c["present"] + c["late"] + c["absent"]
+        c["attended_percent"] = round(100 * (c["present"] + c["late"]) / t) if t else None
+    face = None
+    try:
+        from ..services import face_service
+        f = face_service.status_for(db, s) if hasattr(face_service, "status_for") else None
+        face = f if isinstance(f, (str, dict)) else None
+    except Exception:  # noqa: BLE001
+        face = None
+    logs = (db.query(models.AuditLog)
+            .filter(((models.AuditLog.resource_id == user_id) & models.AuditLog.resource_type.in_(["student", "user", "face"]))
+                    | (models.AuditLog.actor_user_id == user_id))
+            .order_by(models.AuditLog.timestamp.desc()).limit(25).all())
+    return {
+        "user_id": s.user_id, "name": s.name, "email": s.email, "student_number": s.student_number, "study_year": s.study_year,
+        "student_group": s.student_group, "status": s.status, "department": s.department.name if s.department else None,
+        "activated": not s.must_change_password, "created_at": s.created_at,
+        "courses": [{"code": e.course.code, "name": e.course.name, "status": e.status, "note": e.decision_note} for e in enr],
+        "attendance": list(per.values()), "face": face,
+        "history": [{"when": l.timestamp, "who": l.actor_email, "action": l.action, "what": l.resource_label, "note": l.description} for l in logs],
+    }
 
 
 @router.delete("/{user_id}", status_code=204)

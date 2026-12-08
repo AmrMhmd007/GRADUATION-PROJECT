@@ -218,3 +218,22 @@ def test_backup_download_works(client, admin_token, tmp_path, monkeypatch):
     r = client.post("/api/admin/backup", json={"email": "admin@example.edu", "password": "admin123"}, headers=_hdr(admin_token))
     assert r.status_code == 200, r.text
     assert r.content[:15] == b"SQLite format 3"
+
+
+def test_bulk_status_profile_and_reject_reason(client, admin_token, db_session):
+    f, d, _ = _org(db_session)
+    sid = client.post("/api/students", json=_body(f, d), headers=_hdr(admin_token)).json()["user_id"]
+    sid2 = client.post("/api/students", json=_body(f, d, email="b@student.edu", student_number="2026002"), headers=_hdr(admin_token)).json()["user_id"]
+    r = client.post("/api/students/bulk-status", json={"user_ids": [sid, sid2], "status": "inactive"}, headers=_hdr(admin_token))
+    assert r.json()["updated"] == 2
+    assert all(s["status"] == "inactive" for s in client.get("/api/students", headers=_hdr(admin_token)).json())
+    p = client.get(f"/api/students/{sid}/profile", headers=_hdr(admin_token))
+    assert p.status_code == 200 and p.json()["name"] == "Sara Ali" and p.json()["status"] == "inactive"
+    course = models.Course(department_id=d, code="DSP", name="Signals", level="3"); db_session.add(course); db_session.commit()
+    e = models.StudentEnrollment(student_id=sid, course_id=course.course_id, status="pending"); db_session.add(e); db_session.commit()
+    out = client.post(f"/api/student-enrollments/{e.enrollment_id}/decision", json={"decision": "reject", "note": "Prerequisite missing"}, headers=_hdr(admin_token))
+    assert out.status_code == 200
+    db_session.expire_all()
+    assert db_session.get(models.StudentEnrollment, e.enrollment_id).decision_note == "Prerequisite missing"
+    prof = client.get(f"/api/students/{sid}/profile", headers=_hdr(admin_token)).json()
+    assert prof["courses"][0]["note"] == "Prerequisite missing"

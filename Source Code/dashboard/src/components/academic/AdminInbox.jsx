@@ -89,8 +89,8 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
             { key: "requested_at", header: t("Asked"), sortValue: (r) => r.requested_at || "", render: (r) => ago(r.requested_at) },
             { key: "act", header: "", sortable: false, render: (s) => (
               <span style={{ whiteSpace: "nowrap" }}>
-                <button type="button" disabled={busy === s.student_id} onClick={() => run(s.student_id, () => api.bulkDecideEnrollments(s.enrollment_ids, "approved"), `Approved ${s.courses.length} course(s) for ${s.name}`)}>{t("Approve all")}</button>{" "}
-                <button type="button" className="secondary" disabled={busy === s.student_id} onClick={() => run(s.student_id, () => api.bulkDecideEnrollments(s.enrollment_ids, "rejected"), `Rejected the requests of ${s.name}`)}>{t("Reject all")}</button>
+                <button type="button" disabled={busy === s.student_id} onClick={() => run(s.student_id, () => api.bulkDecideEnrollments(s.enrollment_ids, "approve"), `Approved ${s.courses.length} course(s) for ${s.name}`)}>{t("Approve all")}</button>{" "}
+                <button type="button" className="secondary" disabled={busy === s.student_id} onClick={() => { const note = window.prompt(`Why are you rejecting ${s.name}'s request? (the student will see this)`, ""); if (note === null) return; run(s.student_id, () => api.bulkDecideEnrollments(s.enrollment_ids, "reject", note), `Rejected the requests of ${s.name}`); }}>{t("Reject all")}</button>
               </span>) },
           ]}
           rows={data.enrollments} />

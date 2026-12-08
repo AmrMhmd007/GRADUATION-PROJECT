@@ -129,6 +129,12 @@ export default function StaffToday() {
       <h2 className="aa-title" style={{ marginBottom: 2 }}>{t("Today")}</h2>
       <p className="aa-subtitle" style={{ marginTop: 0 }}>{todayStr}</p>
 
+      {next && untilNext != null && untilNext <= 10 && (
+        <div className="alert-banner" role="status" style={{ background: "var(--accent-soft)", borderColor: "var(--accent)", color: "var(--text)" }}>
+          <strong>{t("Next class")} {untilNext <= 0 ? "now" : `in ${untilNext} min`}:</strong> {next.course_code || "Class"} · {next.room || "Room"} · {fmt12(next.start)}
+        </div>
+      )}
+
       {!faceOk && face && (
         <div className="alert-banner" role="status">
           <strong>{t("Set up your Face ID")}</strong> — {t("you need it to open your lecture rooms. It takes a minute (scroll to “Face ID” below).")}

@@ -364,8 +364,10 @@ export const api = {
     a.href = url; a.download = "course-schedule-template.xlsx";
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   },
-  bulkDecideEnrollments: (ids, decision) =>
-    request("/api/student-enrollments/bulk-decision", { method: "POST", body: { enrollment_ids: ids, decision } }),
+  bulkDecideEnrollments: (ids, decision, note) =>
+    request("/api/student-enrollments/bulk-decision", { method: "POST", body: { enrollment_ids: ids, decision, note: note || null } }),
+  bulkStudentStatus: (user_ids, status) => request("/api/students/bulk-status", { method: "POST", body: { user_ids, status } }),
+  studentProfile: (id) => request(`/api/students/${id}/profile`),
   listDepartments: (facultyId) => request(`/api/departments${facultyId ? `?faculty_id=${facultyId}` : ""}`),
   getDepartment: (departmentId) => request(`/api/departments/${departmentId}`),
   createDepartment: (facultyId, fields) =>

@@ -42,6 +42,13 @@ async def lifespan(app: FastAPI):
                     _c.execute(_text(f"ALTER TABLE users ADD COLUMN {_n} DATETIME"))
     except Exception:
         logging.getLogger("app.config").warning("Could not check users activation columns")
+    try:
+        _ecols = {c["name"] for c in _inspect(engine).get_columns("student_enrollments")}
+        if "decision_note" not in _ecols:
+            with engine.begin() as _c:
+                _c.execute(_text("ALTER TABLE student_enrollments ADD COLUMN decision_note VARCHAR(200)"))
+    except Exception:
+        logging.getLogger("app.config").warning("Could not check student_enrollments.decision_note")
     for _w in insecure_configuration_warnings():
         logging.getLogger("app.config").warning("Configuration: %s", _w)
     try:  # report-only; must never stop start-up, and never prints a secret

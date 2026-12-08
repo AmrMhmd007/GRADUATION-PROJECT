@@ -3,6 +3,7 @@ import { DataTable } from "../../ui/DataTable";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
+import StudentProfile from "./StudentProfile";
 import EnrollmentRequests from "./EnrollmentRequests";
 import BulkImportPanel from "./BulkImportPanel";
 
@@ -29,6 +30,8 @@ export default function StudentsManagement({ colleges, departments, onChanged })
   const [editingId, setEditingId] = useState(null);
 
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [sel, setSel] = useState(() => new Set());
+  const [profileId, setProfileId] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   async function load() {
@@ -104,6 +107,10 @@ export default function StudentsManagement({ colleges, departments, onChanged })
     }
   }
 
+  async function bulkStatus(status) {
+    if (!window.confirm(`${status === "active" ? "Activate" : "Deactivate"} ${sel.size} student(s)?`)) return;
+    try { await api.bulkStudentStatus([...sel], status); setSel(new Set()); await load(); } catch (e) { setErr(e.message); }
+  }
   async function toggleStatus(s) {
     try {
       await api.updateStudent(s.user_id, { status: s.status === "active" ? "inactive" : "active" });
@@ -206,8 +213,17 @@ export default function StudentsManagement({ colleges, departments, onChanged })
       ) : rows.length === 0 ? (
         <p className="muted">No students match your search/filter.</p>
       ) : (
+        <>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "0 0 8px" }}>
+          <span className="ph-small muted">{sel.size ? `${sel.size} selected` : "Tick students to act on several at once"}</span>
+          <button type="button" className="secondary" disabled={!sel.size} onClick={() => bulkStatus("active")}>Activate selected</button>
+          <button type="button" className="secondary" disabled={!sel.size} onClick={() => bulkStatus("inactive")}>Deactivate selected</button>
+          {sel.size > 0 && <button type="button" className="link-button" onClick={() => setSel(new Set())}>Clear</button>}
+        </div>
         <DataTable pageSize={25} exportName="students" rowKey={(s) => s.user_id}
           columns={[
+            { key: "pick", header: <input type="checkbox" aria-label="Select all listed" checked={rows.length > 0 && rows.every((r) => sel.has(r.user_id))} onChange={(e) => setSel(e.target.checked ? new Set(rows.map((r) => r.user_id)) : new Set())} />, sortable: false, width: 36,
+              render: (s) => <input type="checkbox" aria-label={`Select ${s.name}`} checked={sel.has(s.user_id)} onChange={() => setSel((o) => { const n = new Set(o); if (n.has(s.user_id)) n.delete(s.user_id); else n.add(s.user_id); return n; })} /> },
             { key: "name", header: "Student", sortValue: (s) => s.name, render: (s) => <><strong>{s.name}</strong><div className="muted">{s.email}</div></> },
             { key: "student_number", header: "ID", render: (s) => s.student_number || "—" },
             { key: "faculty_name", header: "College", render: (s) => s.faculty_name || "—" },
@@ -217,13 +233,17 @@ export default function StudentsManagement({ colleges, departments, onChanged })
             { key: "status", header: "Status", render: (s) => <StatusBadge tone={s.status === "inactive" ? "bad" : "ok"}>{s.status === "inactive" ? "Inactive" : "Active"}</StatusBadge> },
             { key: "act", header: "", sortable: false, render: (s) => (
               <span className="aa-card-footer-actions">
+                <button type="button" className="link-button" onClick={() => setProfileId(s.user_id)}>Profile</button>
                 <button type="button" className="link-button" onClick={() => startEdit(s)}>Edit</button>
                 <button type="button" className="link-button" onClick={() => toggleStatus(s)}>{s.status === "active" ? "Deactivate" : "Activate"}</button>
                 <button type="button" className="link-button aa-danger-text" onClick={() => setConfirmDelete(s)}>Delete</button>
               </span>) },
           ]}
           rows={rows} />
+        </>
       )}
+
+      {profileId != null && <StudentProfile id={profileId} onClose={() => setProfileId(null)} />}
 
       {confirmDelete && (
         <ConfirmDialog

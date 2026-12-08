@@ -25,8 +25,10 @@ export default function EnrollmentNotice({ onNavigate }) {
   }
 
   async function decide(sid, group, decision) {
+    let note = null;
+    if (decision === "reject") { note = window.prompt("Why are you rejecting this request? (the student will see this)", ""); if (note === null) return; }
     setBusy(sid);
-    try { await api.bulkDecideEnrollments(group.items.map((i) => i.enrollment_id), decision); await load(); }
+    try { await api.bulkDecideEnrollments(group.items.map((i) => i.enrollment_id), decision, note); await load(); }
     catch (e) { setErr(e.message); } finally { setBusy(null); }
   }
 
