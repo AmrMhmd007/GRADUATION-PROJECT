@@ -33,7 +33,27 @@ jobs:
           DISABLE_MQTT: "true"
           # the suite fails if it is not actually running on this database type
           EXPECT_DB_DIALECT: sqlite
-        run: pytest -q
+        run: pytest -q -rf --junitxml=junit.xml
+      - name: "List failing tests (visible in the check annotations)"
+        if: failure()
+        run: |
+          python - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          p = "junit.xml"
+          if not os.path.exists(p):
+              print("::error title=No junit report::pytest did not finish writing junit.xml")
+          else:
+              bad = []
+              for tc in ET.parse(p).getroot().iter("testcase"):
+                  for k in ("failure", "error"):
+                      el = tc.find(k)
+                      if el is not None:
+                          msg = (el.get("message") or "").replace("\n", " ")[:160]
+                          bad.append(f"{tc.get('classname')}::{tc.get('name')} -> {msg}")
+              for b in bad[:25]:
+                  print(f"::error title=FAILED TEST::{b}")
+              print(f"{len(bad)} failing test(s)")
+          PY
 
   backend-postgres:
     # Same backend, but the database is a real PostgreSQL 16 service.
@@ -79,7 +99,27 @@ jobs:
           TEST_DATABASE_URL: postgresql+psycopg2://ci:ci@localhost:5432/access_control_ci
           # the suite fails if it silently falls back to SQLite
           EXPECT_DB_DIALECT: postgresql
-        run: pytest -q
+        run: pytest -q -rf --junitxml=junit.xml
+      - name: "List failing tests (visible in the check annotations)"
+        if: failure()
+        run: |
+          python - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          p = "junit.xml"
+          if not os.path.exists(p):
+              print("::error title=No junit report::pytest did not finish writing junit.xml")
+          else:
+              bad = []
+              for tc in ET.parse(p).getroot().iter("testcase"):
+                  for k in ("failure", "error"):
+                      el = tc.find(k)
+                      if el is not None:
+                          msg = (el.get("message") or "").replace("\n", " ")[:160]
+                          bad.append(f"{tc.get('classname')}::{tc.get('name')} -> {msg}")
+              for b in bad[:25]:
+                  print(f"::error title=FAILED TEST::{b}")
+              print(f"{len(bad)} failing test(s)")
+          PY
 
   dashboard:
     runs-on: ubuntu-latest
