@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import FaceIdCard from "./FaceIdCard";
 import AttendanceReports from "./AttendanceReports";
+import LiveAttendance from "./LiveAttendance";
 import MyTimetable from "./MyTimetable";
 import WeeklyGrid from "../WeeklyGrid";
 import { fmt12 } from "../academic/timetableModel";
@@ -157,6 +158,8 @@ export default function StaffToday() {
           </ul>
         </section>
       )}
+
+      <LiveAttendance />
 
       <div style={{ marginTop: 14 }}><AttendanceReports /></div>
 

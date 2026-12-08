@@ -206,7 +206,7 @@ export default function StudentsManagement({ colleges, departments, onChanged })
       ) : rows.length === 0 ? (
         <p className="muted">No students match your search/filter.</p>
       ) : (
-        <DataTable pageSize={25} rowKey={(s) => s.user_id}
+        <DataTable pageSize={25} exportName="students" rowKey={(s) => s.user_id}
           columns={[
             { key: "name", header: "Student", sortValue: (s) => s.name, render: (s) => <><strong>{s.name}</strong><div className="muted">{s.email}</div></> },
             { key: "student_number", header: "ID", render: (s) => s.student_number || "—" },

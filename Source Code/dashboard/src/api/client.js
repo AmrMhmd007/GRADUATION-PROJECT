@@ -220,6 +220,10 @@ export const api = {
   removeAdmin: (id, email, password) => request(`/api/admins/${id}/remove`, { method: "POST", body: { email, password } }),
   issueActivationCodes: (user_ids, expires_days = 7) => request("/api/admin/activation-codes", { method: "POST", body: { user_ids: user_ids || null, expires_days } }),
   markCodesSent: (user_ids, sent = true) => request("/api/admin/activation-codes/mark-sent", { method: "POST", body: { user_ids, sent } }),
+  liveAttendance: () => request("/api/attendance/live"),
+  attendanceSession: (id) => request(`/api/attendance/sessions/${id}`),
+  correctAttendance: (sid, studentId, status, reason) => request(`/api/attendance/sessions/${sid}/students/${studentId}`, { method: "PUT", body: { status, reason } }),
+  attendanceCourses: () => request("/api/attendance/my-courses"),
   adminHealth: () => request("/api/admin/health"),
   downloadBackup: async (email, password) => {
     const token = getToken();

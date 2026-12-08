@@ -174,7 +174,7 @@ export default function StudentPortal() {
               <thead><tr><th>{t("Course")}</th><th>{t("Present")}</th><th>{t("Late")}</th><th>{t("Absent")}</th><th>{t("Attended")}</th></tr></thead>
               <tbody>
                 {att.summary.map((s) => (
-                  <tr key={s.course}><td data-label="Course"><strong>{s.course}</strong></td><td data-label="Present">{s.present}</td><td data-label="Late">{s.late}</td><td data-label="Absent">{s.absent}</td>
+                  <tr key={s.course}><td data-label="Course"><strong>{s.course}</strong>{s.at_risk && <div style={{ color: "var(--bad)", fontSize: 12 }}>⚠ {t("Attendance below 75% — talk to your lecturer")}</div>}</td><td data-label="Present">{s.present}</td><td data-label="Late">{s.late}</td><td data-label="Absent">{s.absent}</td>
                     <td data-label="Attended">{s.attended_percent == null ? "—" : `${s.attended_percent}%`}</td></tr>
                 ))}
               </tbody>

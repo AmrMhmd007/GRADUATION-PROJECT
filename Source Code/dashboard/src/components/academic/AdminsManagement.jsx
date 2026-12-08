@@ -65,7 +65,7 @@ export default function AdminsManagement() {
       )}
 
       {!rows ? <LoadingSkeleton rows={4} height={16} /> : (
-        <DataTable searchable rowKey={(r) => r.user_id}
+        <DataTable searchable exportName="admins" rowKey={(r) => r.user_id}
           columns={[
             { key: "name", header: "Name", sortValue: (r) => r.name, render: (r) => <strong>{r.name}{r.is_you ? " (you)" : ""}</strong> },
             { key: "email", header: "E-mail" },

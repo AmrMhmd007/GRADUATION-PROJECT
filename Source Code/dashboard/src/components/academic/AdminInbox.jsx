@@ -81,7 +81,7 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
       {err && <div className="form-error">{err}</div>}
 
       <Section title="Course registration requests" count={c.enrollments} hint="Students asking to register. Approving puts the course in their timetable and starts recording attendance.">
-        <DataTable searchable pageSize={15} rowKey={(r) => r.student_id}
+        <DataTable searchable exportName="registration-requests" pageSize={15} rowKey={(r) => r.student_id}
           columns={[
             { key: "name", header: t("Student"), sortValue: (r) => r.name, render: (r) => <><strong>{r.name}</strong><div className="muted">{r.student_number || "no ID"}</div></> },
             { key: "study_year", header: t("Year"), sortValue: (r) => r.study_year ?? 0, render: (r) => r.study_year ?? "—" },
@@ -142,7 +142,7 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
                 <button type="button" className="secondary" disabled={busy === "codes" || !ids.length} onClick={() => go(ids, roleF === "all" ? "account(s)" : "listed account(s)")}>Generate for all {roleF === "all" ? "" : "shown "}({ids.length})</button>
                 {picked.length > 0 && <button type="button" className="link-button" onClick={() => setSel(new Set())}>Clear selection</button>}
               </div>
-              <DataTable searchable pageSize={15} rowKey={(r) => r.user_id}
+              <DataTable searchable exportName="not-activated-accounts" rememberKey="inbox-not-activated" pageSize={15} rowKey={(r) => r.user_id}
                 columns={[
                   { key: "pick", header: <input type="checkbox" aria-label="Select all shown" checked={allPicked} onChange={toggleAll} />, sortable: false, width: 36,
                     render: (u) => <input type="checkbox" aria-label={`Select ${u.name}`} checked={sel.has(u.user_id)} onChange={() => toggle(u.user_id)} /> },

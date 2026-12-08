@@ -1042,3 +1042,7 @@ html[dir="rtl"] .ph-staff [style*="margin-left: auto"], html[dir="rtl"] .link-bu
   .account-dropdown-top { top: -16px; }
 }
 @media print { .app-sidebar, .topbar, .bottom-nav, .lang-toggle, .account-menu { display: none !important; } main { max-width: 100%; padding: 0; } }
+
+.help-fab { position: fixed; left: 12px; bottom: 12px; z-index: 60; width: 34px; height: 34px; padding: 0; margin: 0; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--text); font-weight: 700; cursor: pointer; }
+kbd { border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 12px; background: var(--bg-surface-2); }
+@media (max-width: 760px) { .help-fab { display: none; } }

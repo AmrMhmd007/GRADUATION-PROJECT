@@ -98,6 +98,19 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
           <>
             <p><strong>{pv.college}</strong>: {pv.rows} classes · {pv.programs.length} departments ·{" "}
               {pv.courses_total} courses ({pv.courses_new} new) · {pv.rooms.length} rooms ({newRooms} new)</p>
+            <div className="ph-card" style={{ margin: "8px 0" }}>
+              <strong>What will change</strong>
+              <table className="aa-data-table" style={{ marginTop: 6 }}>
+                <thead><tr><th></th><th>New</th><th>Already in the system</th></tr></thead>
+                <tbody>
+                  <tr><td>Courses</td><td><strong>{pv.courses_new}</strong></td><td>{pv.courses_total - pv.courses_new}</td></tr>
+                  <tr><td>Rooms</td><td><strong>{newRooms}</strong></td><td>{pv.rooms.length - newRooms}</td></tr>
+                  <tr><td>Buildings</td><td><strong>{(pv.buildings || []).filter((b) => !b.exists).length}</strong></td><td>{(pv.buildings || []).filter((b) => b.exists).length}</td></tr>
+                  <tr><td>Doctors / TAs</td><td><strong>{(pv.lecturers || []).filter((l) => !l.exists).length}</strong></td><td>{(pv.lecturers || []).filter((l) => l.exists).length}</td></tr>
+                  <tr><td>Classes in the file</td><td colSpan={2}><strong>{pv.rows}</strong> (classes already imported before are skipped, not duplicated)</td></tr>
+                </tbody>
+              </table>
+            </div>
             {pv.errors.length > 0 && (
               <div className="form-error">{pv.errors.length} Excel row(s) skipped:
                 <ul>{pv.errors.slice(0, 10).map((x, i) => <li key={i}>Row {x.row}: {x.message}</li>)}</ul></div>
@@ -138,7 +151,7 @@ export default function ScheduleImportModal({ colleges, onClose, onDone, replace
                 <h4>Doctors and teaching assistants ({pv.lecturers.length})</h4>
                 <details className="aa-course-semester" open={pv.lecturers.length <= 8}>
                   <summary>Names are read from the Arabic text and spelled in English — please skim them</summary>
-                  <DataTable searchable pageSize={15} dense rowKey={(l) => l.en}
+                  <DataTable searchable pageSize={15} dense exportName="lecturers" rowKey={(l) => l.en}
                     columns={[
                       { key: "en", header: "Name", sortValue: (l) => l.en, render: (l) => <><strong>{l.en}</strong>{l.approx ? " ⚠" : ""}<div className="muted" dir="rtl">{l.ar}</div></> },
                       { key: "title", header: "Title", sortValue: (l) => l.title || "", render: (l) => <>{l.title || "—"} <span className="muted">({l.role === "doctor" ? "Doctor" : "TA"})</span>{l.exists ? <div className="muted">already exists</div> : null}</> },

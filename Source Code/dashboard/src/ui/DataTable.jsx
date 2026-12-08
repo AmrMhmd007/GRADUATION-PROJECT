@@ -6,11 +6,12 @@ import { useT } from "../i18n";
 // columns: [{ key, header, render?(row), sortValue?(row), align?, width?, sortable? }]
 // Client-side sort + optional pagination. Wide tables scroll inside their own
 // container, never the page.
-export function DataTable({ columns, rows, rowKey, onRowClick, empty, pageSize, caption, dense, initialSort, searchable, searchText }) {
+export function DataTable({ columns, rows, rowKey, onRowClick, empty, pageSize, caption, dense, initialSort, searchable, searchText, exportName, rememberKey }) {
   const { t } = useT();
   const [sort, setSort] = useState(initialSort || null); // { key, dir }
   const [page, setPage] = useState(0);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(() => { if (!rememberKey) return ""; try { return localStorage.getItem(`dt-q-${rememberKey}`) || ""; } catch { return ""; } });
+  const setSearch = (v) => { setQ(v); if (rememberKey) { try { localStorage.setItem(`dt-q-${rememberKey}`, v); } catch { /* ignore */ } } };
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!searchable || !needle) return rows;
@@ -35,6 +36,14 @@ export function DataTable({ columns, rows, rowKey, onRowClick, empty, pageSize, 
   const cur = Math.min(page, pages - 1);
   const view = pageSize ? sorted.slice(cur * pageSize, cur * pageSize + pageSize) : sorted;
 
+  function exportCsv() {
+    const cols = columns.filter((c) => typeof c.header === "string" && c.header && c.key !== "act" && c.key !== "pick");
+    const cell = (r, c) => { const v = c.sortValue ? c.sortValue(r) : r[c.key]; return `"${String(v ?? "").replace(/"/g, '""')}"`; };
+    const csv = "\ufeff" + [cols.map((c) => `"${c.header}"`).join(","), ...sorted.map((r) => cols.map((c) => cell(r, c)).join(","))].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = `${exportName}.csv`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
   function toggle(c) {
     if (c.sortable === false) return;
     setPage(0);
@@ -43,9 +52,14 @@ export function DataTable({ columns, rows, rowKey, onRowClick, empty, pageSize, 
   if (!rows.length) return empty || <EmptyState title="No rows" />;
   return (
     <div className="ui-table-wrap">
+ {(searchable || exportName) && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "0 0 8px" }}>
       {searchable && (
         <input type="search" className="ui-table-search" placeholder={t("Search…")} aria-label="Search table" value={q}
-          onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+          onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
+      )}
+      {exportName && <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={exportCsv}>Export CSV ({sorted.length})</button>}
+        </div>
       )}
       <div className="ui-table-scroll">
         <table className={`ui-table ${dense ? "is-dense" : ""}`}>

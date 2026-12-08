@@ -6,6 +6,7 @@ import ForcePasswordChange from "./pages/ForcePasswordChange";
 import Onboarding, { needsOnboarding } from "./pages/Onboarding";
 import { useState } from "react";
 import SessionGuard from "./components/SessionGuard";
+import ShortcutsHelp from "./components/ShortcutsHelp";
 import "./App.css";
 
 function Gate() {
@@ -19,6 +20,7 @@ function Gate() {
   return (
     <>
       {user.role === "student" ? <StudentPortal /> : <Dashboard />}
+      {user.role !== "student" && <ShortcutsHelp />}
       <SessionGuard />
     </>
   );

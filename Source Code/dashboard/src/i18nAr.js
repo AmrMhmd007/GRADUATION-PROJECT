@@ -87,4 +87,5 @@ Object.assign(AR, {
   "set up": "مفعّلة", "not set up yet": "غير مفعّلة بعد",
   "Search…": "بحث…", "No matches.": "لا نتائج.", "Previous": "السابق",
 });
+Object.assign(AR, { "Attendance below 75% — talk to your lecturer": "نسبة حضورك أقل من 75% — كلّم المحاضر", "Next class": "المحاضرة التالية" });
 export default AR;

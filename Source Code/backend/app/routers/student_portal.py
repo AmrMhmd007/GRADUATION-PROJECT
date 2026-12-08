@@ -155,6 +155,7 @@ def my_attendance(student=Depends(security.require_student), db: Session = Depen
     for c in per.values():
         total = c["present"] + c["late"] + c["absent"]
         c["attended_percent"] = round(100 * (c["present"] + c["late"]) / total) if total else None
+        c["at_risk"] = bool(total >= 3 and c["attended_percent"] is not None and c["attended_percent"] < 75)
     return {"summary": list(per.values()), "records": out[:200]}
 
 
