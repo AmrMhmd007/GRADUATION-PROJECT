@@ -57,7 +57,11 @@ def inbox(db: Session = Depends(get_db), admin=Depends(security.require_admin)):
                                      models.User.role.in_(["doctor", "instructor", "student"])).order_by(models.User.created_at.desc())
     for u in q.all():
         if in_scope(u):
-            inactive.append({"user_id": u.user_id, "name": u.name, "email": u.email, "role": u.role, "created_at": u.created_at})
+            inactive.append({"user_id": u.user_id, "name": u.name, "email": u.email, "role": u.role, "created_at": u.created_at,
+                             "department": u.department.name if getattr(u, "department", None) else None,
+                             "study_year": getattr(u, "study_year", None),
+                             "expires_at": u.activation_expires_at, "sent_at": u.activation_sent_at,
+                             "expired": bool(u.activation_expires_at and u.activation_expires_at < datetime.datetime.utcnow())})
 
     return {
         "counts": {"enrollments": len(enrollments), "waiting": len(waiting), "password_resets": len(resets),
@@ -127,6 +131,7 @@ def overview(db: Session = Depends(get_db), admin=Depends(security.require_admin
 
 class CodesIn(BaseModel):
     user_ids: Optional[List[int]] = None  # None / empty = every not-yet-activated account in the admin's scope
+    expires_days: Optional[int] = 7       # code stops working after this many days (None = never)
 
 
 @router.post("/api/admin/activation-codes")
@@ -146,9 +151,30 @@ def issue_activation_codes(p: CodesIn, db: Session = Depends(get_db), admin=Depe
             continue
         code = "".join(secrets.choice(alphabet) for _ in range(8))
         u.password_hash = security.hash_password(code)
+        u.activation_expires_at = (datetime.datetime.utcnow() + datetime.timedelta(days=p.expires_days)) if p.expires_days else None
+        u.activation_sent_at = None
         out.append({"user_id": u.user_id, "name": u.name, "email": u.email, "role": u.role, "code": code})
     db.commit()
     if out:
         audit_service.log(db, actor=admin, action="update", resource_type="user", resource_label=f"{len(out)} account(s)",
                           description="issued new activation codes")
     return {"issued": out}
+
+
+class SentIn(BaseModel):
+    user_ids: List[int]
+    sent: bool = True
+
+
+@router.post("/api/admin/activation-codes/mark-sent")
+def mark_codes_sent(p: SentIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Record that the invitation was handed to these people (so the list can show who still has to be told)."""
+    allowed = security.authorized_faculty_ids(admin, db)
+    n = 0
+    for u in db.query(models.User).filter(models.User.user_id.in_(p.user_ids), models.User.must_change_password.is_(True)).all():
+        if allowed is not None and u.faculty_id not in allowed:
+            continue
+        u.activation_sent_at = datetime.datetime.utcnow() if p.sent else None
+        n += 1
+    db.commit()
+    return {"updated": n}

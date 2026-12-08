@@ -5,6 +5,7 @@ import StudentPortal from "./pages/StudentPortal";
 import ForcePasswordChange from "./pages/ForcePasswordChange";
 import Onboarding, { needsOnboarding } from "./pages/Onboarding";
 import { useState } from "react";
+import SessionGuard from "./components/SessionGuard";
 import "./App.css";
 
 function Gate() {
@@ -15,8 +16,12 @@ function Gate() {
   // blocks the dashboard until they replace the admin-issued temp password.
   if (user.must_change_password) return <ForcePasswordChange />;
   if (needsOnboarding(user) && !skipped) return <Onboarding onDone={() => setSkipped(true)} />;
-  if (user.role === "student") return <StudentPortal />;
-  return <Dashboard />;
+  return (
+    <>
+      {user.role === "student" ? <StudentPortal /> : <Dashboard />}
+      <SessionGuard />
+    </>
+  );
 }
 
 export default function App() {

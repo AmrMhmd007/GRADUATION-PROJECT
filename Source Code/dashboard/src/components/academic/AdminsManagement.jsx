@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import { DataTable, useToast, LoadingSkeleton } from "../../ui";
 import ReauthFields from "./ReauthFields";
 import { useAuth } from "../../AuthContext";
+import SystemHealth from "./SystemHealth";
 
 // Administrator accounts. Every admin needs a different e-mail. Accounts are created here by hand (never imported
 // from a file); the list can be downloaded as Excel (names + e-mails, never passwords — those are stored hashed).
@@ -89,6 +90,7 @@ export default function AdminsManagement() {
           </div>
         </div>
       )}
+      <SystemHealth />
     </div>
   );
 }

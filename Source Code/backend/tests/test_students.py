@@ -189,3 +189,32 @@ def test_issue_activation_codes_then_activate(client, admin_token, db_session):
     out2 = client.post("/api/admin/activation-codes", json={"user_ids": [out[0]["user_id"]]}, headers=_hdr(admin_token)).json()["issued"]
     assert client.post("/api/auth/login", json={"email": out[0]["email"], "password": out[0]["code"]}).status_code in (400, 401, 403)
     assert client.post("/api/auth/login", json={"email": out[0]["email"], "password": out2[0]["code"]}).status_code == 200
+
+
+def test_activation_expiry_sent_flag_and_health_backup(client, admin_token, db_session):
+    import datetime
+    f, d, _ = _org(db_session)
+    client.post("/api/students", json=_body(f, d), headers=_hdr(admin_token))
+    out = client.post("/api/admin/activation-codes", json={"expires_days": 1}, headers=_hdr(admin_token)).json()["issued"]
+    uid, email, code = out[0]["user_id"], out[0]["email"], out[0]["code"]
+    rows = client.get("/api/admin/inbox", headers=_hdr(admin_token)).json()["not_activated"]
+    assert rows[0]["sent_at"] is None and rows[0]["expired"] is False and rows[0]["expires_at"]
+    assert client.post("/api/admin/activation-codes/mark-sent", json={"user_ids": [uid]}, headers=_hdr(admin_token)).json()["updated"] == 1
+    assert client.get("/api/admin/inbox", headers=_hdr(admin_token)).json()["not_activated"][0]["sent_at"]
+    u = db_session.get(models.User, uid)
+    u.activation_expires_at = datetime.datetime.utcnow() - datetime.timedelta(minutes=1)
+    db_session.commit()
+    r = client.post("/api/auth/login", json={"email": email, "password": code})
+    assert r.status_code == 403 and "expired" in r.json()["detail"]
+    h = client.get("/api/admin/health", headers=_hdr(admin_token)).json()
+    assert {c["key"] for c in h["checks"]} >= {"db", "accounts", "backup"}
+    bad = client.post("/api/admin/backup", json={"email": "admin@example.edu", "password": "wrong"}, headers=_hdr(admin_token))
+    assert bad.status_code in (401, 403)
+
+
+def test_backup_download_works(client, admin_token, tmp_path, monkeypatch):
+    from app.routers import system_admin
+    monkeypatch.setattr(system_admin, "BACKUP_DIR", str(tmp_path))
+    r = client.post("/api/admin/backup", json={"email": "admin@example.edu", "password": "admin123"}, headers=_hdr(admin_token))
+    assert r.status_code == 200, r.text
+    assert r.content[:15] == b"SQLite format 3"

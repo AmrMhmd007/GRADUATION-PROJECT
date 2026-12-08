@@ -35,6 +35,9 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
   const [busy, setBusy] = useState(null);
   const [codes, setCodes] = useState(null);
   const [roleF, setRoleF] = useState("all");
+  const [deptF, setDeptF] = useState("all");
+  const [sentF, setSentF] = useState("all");
+  const [days, setDays] = useState(7);
   const [sel, setSel] = useState(() => new Set());
 
   const load = useCallback(async () => {
@@ -49,7 +52,14 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
 
   async function issue(ids) {
     setBusy("codes");
-    try { const r = await api.issueActivationCodes(ids); setCodes(r.issued); await load(); } catch (e) { setErr(e.message); } finally { setBusy(null); }
+    try { const r = await api.issueActivationCodes(ids, days || null); setCodes(r.issued); await load(); } catch (e) { setErr(e.message); } finally { setBusy(null); }
+  }
+  function printCards(list, validDays) {
+    const w = window.open("", "_blank");
+    if (!w) { toast.push("Allow pop-ups to print the cards", "warn"); return; }
+    const esc = (v) => String(v).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+    w.document.write(`<html><head><title>Activation cards</title><style>body{font-family:Arial,sans-serif;margin:12mm}.g{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.c{border:1px dashed #666;border-radius:6px;padding:8mm;break-inside:avoid}h3{margin:0 0 4mm}code{font-size:20px;letter-spacing:2px;font-weight:700}small{color:#444}</style></head><body><div class="g">${list.map((c) => `<div class="c"><h3>AIU Smart Campus</h3><div>${esc(c.name)}</div><div>E-mail: <b>${esc(c.email)}</b></div><div>Activation code: <code>${esc(c.code)}</code></div><small>Open the app → “First time here? Activate your account”.${validDays ? ` Valid for ${validDays} day(s).` : ""}</small></div>`).join("")}</div></body></html>`);
+    w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
   }
   function codesCsv() {
     const lines = ["name,email,role,activation_code", ...codes.map((c) => [c.name, c.email, c.role, c.code].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))];
@@ -103,7 +113,8 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
 
       <Section title="Accounts not activated yet" count={c.not_activated} hint="Created or imported, but the person has not used “Activate your account” yet. Send them their e-mail and activation code.">
         {(() => {
-          const list = data.not_activated.filter((u) => roleF === "all" || u.role === roleF);
+          const depts = [...new Set(data.not_activated.map((u) => u.department).filter(Boolean))].sort();
+          const list = data.not_activated.filter((u) => (roleF === "all" || u.role === roleF) && (deptF === "all" || u.department === deptF) && (sentF === "all" || (sentF === "sent" ? !!u.sent_at : !u.sent_at)));
           const ids = list.map((u) => u.user_id);
           const picked = ids.filter((id) => sel.has(id));
           const allPicked = ids.length > 0 && picked.length === ids.length;
@@ -118,6 +129,15 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
                     <option value="all">Everyone</option><option value="student">Students</option><option value="doctor">Doctors</option><option value="instructor">TAs</option>
                   </select>
                 </label>
+                <label className="ph-small">Department{" "}
+                  <select value={deptF} onChange={(e) => setDeptF(e.target.value)}><option value="all">All</option>{depts.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+                </label>
+                <label className="ph-small">Told?{" "}
+                  <select value={sentF} onChange={(e) => setSentF(e.target.value)}><option value="all">All</option><option value="unsent">Not yet told</option><option value="sent">Already told</option></select>
+                </label>
+                <label className="ph-small">Code valid for{" "}
+                  <select value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={1}>1 day</option><option value={3}>3 days</option><option value={7}>7 days</option><option value={30}>30 days</option><option value={0}>No expiry</option></select>
+                </label>
                 <button type="button" disabled={busy === "codes" || !picked.length} onClick={() => go(picked, "selected account(s)")}>Generate for selected ({picked.length})</button>
                 <button type="button" className="secondary" disabled={busy === "codes" || !ids.length} onClick={() => go(ids, roleF === "all" ? "account(s)" : "listed account(s)")}>Generate for all {roleF === "all" ? "" : "shown "}({ids.length})</button>
                 {picked.length > 0 && <button type="button" className="link-button" onClick={() => setSel(new Set())}>Clear selection</button>}
@@ -129,10 +149,19 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
                   { key: "name", header: t("Name") },
                   { key: "email", header: t("E-mail") },
                   { key: "role", header: t("Role"), sortValue: (u) => u.role, render: (u) => (u.role === "student" ? t("Student") : u.role === "doctor" ? t("Doctor") : t("TA")) },
+                  { key: "dept", header: "Department", sortValue: (u) => u.department || "", render: (u) => u.department || "—" },
                   { key: "created_at", header: t("Created"), sortValue: (u) => u.created_at || "", render: (u) => ago(u.created_at) },
+                  { key: "sent", header: "Told?", sortValue: (u) => (u.sent_at ? 1 : 0), render: (u) => (u.sent_at ? <span className="muted">✓ {ago(u.sent_at)}</span> : <span className="muted">not yet</span>) },
+                  { key: "exp", header: "Code", sortValue: (u) => u.expires_at || "", render: (u) => (u.expired ? <strong style={{ color: "var(--bad)" }}>expired</strong> : u.expires_at ? <span className="muted">until {String(u.expires_at).slice(0, 10)}</span> : <span className="muted">—</span>) },
                   { key: "act", header: "", sortable: false, render: (u) => <button type="button" className="link-button" disabled={busy === "codes"} onClick={() => issue([u.user_id])}>New activation code</button> },
                 ]}
                 rows={list} />
+              {picked.length > 0 && (
+                <p style={{ margin: "6px 0" }}>
+                  <button type="button" className="secondary" onClick={() => api.markCodesSent(picked, true).then(load)}>Mark {picked.length} as told</button>{" "}
+                  <button type="button" className="link-button" onClick={() => api.markCodesSent(picked, false).then(load)}>Mark as not told</button>
+                </p>
+              )}
               <p className="ph-small muted" style={{ marginTop: 6 }}>Codes are shown once, right after you generate them — copy or download them then. Generating a new code replaces the old one; people who already activated are never touched.</p>
             </>
           );
@@ -148,7 +177,8 @@ export default function AdminInbox({ onOpenStudents, onOpenStaff, onChanged }) {
                 <tbody>{codes.map((c) => <tr key={c.user_id}><td>{c.name}</td><td>{c.email}</td><td><code>{c.code}</code></td></tr>)}</tbody></table>
             )}
             <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-              {codes.length > 0 && <button type="button" onClick={() => { navigator.clipboard?.writeText(invitations(codes.map((c) => ({ name: c.name, email: c.email, password: c.code })))); toast.push("Invitation messages copied", "ok"); }}>Copy invitation messages</button>}
+              {codes.length > 0 && <button type="button" onClick={() => { navigator.clipboard?.writeText(invitations(codes.map((c) => ({ name: c.name, email: c.email, password: c.code })))); api.markCodesSent(codes.map((c) => c.user_id), true).then(load).catch(() => {}); toast.push("Invitation messages copied — marked as told", "ok"); }}>Copy invitation messages</button>}
+              {codes.length > 0 && <button type="button" className="secondary" onClick={() => printCards(codes, days)}>Print cards</button>}
               {codes.length > 0 && <button type="button" className="secondary" onClick={codesCsv}>Download CSV</button>}
               <button type="button" className="secondary" onClick={() => setCodes(null)}>Close</button>
             </div>

@@ -1,3 +1,4 @@
+import datetime
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -28,6 +29,9 @@ def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
         )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password")
 
+    if user.must_change_password and user.activation_expires_at and user.activation_expires_at < datetime.datetime.utcnow():
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="This activation code has expired. Ask your administrator for a new one.")
     rate_limit.record_success(payload.email)
     audit_service.log(db, actor=user, action="login_success", resource_type="auth", resource_id=user.user_id)
     token = security.create_access_token(subject=user.email, role=user.role)

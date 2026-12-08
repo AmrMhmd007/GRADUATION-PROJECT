@@ -6,6 +6,8 @@ import FaceIdCard from "../components/physical/FaceIdCard";
 import { useToast, LoadingSkeleton } from "../ui";
 import { useT } from "../i18n";
 import WeeklyGrid from "../components/WeeklyGrid";
+import NextClass from "../components/NextClass";
+import { downloadIcs } from "../components/nextClassLib";
 
 // The only screen a student sees, as four ordered steps: 1 Face ID, 2 register for courses (an admin approves),
 // 3 the weekly timetable that comes from the approved courses, 4 their own attendance. Students never open doors.
@@ -105,6 +107,8 @@ export default function StudentPortal() {
         <p className="ph-small" style={{ margin: 0 }}>{nextHint}</p>
       </section>
 
+      {ttDone && <NextClass items={tt.lectures} />}
+
       <Step n={1} title={t("Set up Face ID")} state={faceDone ? "done" : "todo"} open={isOpen("face")} onToggle={() => toggle("face")}
             summary={faceDone ? t("Face ID is set up.") : t("Needed once, from a phone or laptop camera.")}>
         <FaceIdCard />
@@ -155,7 +159,10 @@ export default function StudentPortal() {
         {tt.lectures.length === 0 ? (
           <p className="ph-small">{t("No lectures yet. Register for your courses; once an administrator approves them, your weekly schedule appears here.")}</p>
         ) : (
-          <WeeklyGrid items={tt.lectures.map((l) => ({ ...l, extra: l.instructor || "" }))} />
+          <>
+            <WeeklyGrid items={tt.lectures.map((l) => ({ ...l, extra: l.instructor || "" }))} />
+            <p><button type="button" className="secondary" onClick={() => downloadIcs(tt.lectures)}>Add to my calendar (.ics)</button></p>
+          </>
         )}
       </Step>
 

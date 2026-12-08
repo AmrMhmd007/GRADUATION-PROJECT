@@ -313,6 +313,9 @@ class User(Base):
     # that screen, instead of leaving the admin's temp password in place
     # indefinitely. Cleared as soon as they successfully change it.
     must_change_password = Column(Boolean, default=False, nullable=False)
+    # Activation code bookkeeping (accounts that have not been activated yet)
+    activation_expires_at = Column(DateTime, nullable=True)
+    activation_sent_at = Column(DateTime, nullable=True)
 
     # Additive academic-staff fields (final hardening pass). All nullable so
     # admin accounts and any staff row created before this pass keep working

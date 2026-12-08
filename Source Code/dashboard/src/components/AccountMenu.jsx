@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../AuthContext";
 import { api, mediaUrl, setToken, ApiError } from "../api/client";
 
@@ -11,8 +11,18 @@ function initialsOf(nameOrEmail) {
 }
 
 export default function AccountMenu() {
-  const { user, refreshProfile } = useAuth();
+  const { user, refreshProfile, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  // Close with Esc or by clicking/tapping anywhere outside the menu.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    const onDown = (e) => { if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onDown); };
+  }, [open]);
 
   const [showProfileForm, setShowProfileForm] = useState(false);
   const [profile, setProfile] = useState({ name: "", email: "" });
@@ -601,7 +611,7 @@ export default function AccountMenu() {
   const avatarSrc = mediaUrl(user?.photo_url);
 
   return (
-    <div className="account-menu">
+    <div className="account-menu" ref={rootRef}>
       <button
         type="button"
         className="account-avatar-btn"
@@ -616,7 +626,11 @@ export default function AccountMenu() {
       </button>
 
       {open && (
-        <div className="account-dropdown">
+        <div className="account-dropdown" role="dialog" aria-label="Account">
+          <div className="account-dropdown-top">
+            <button type="button" className="account-close" onClick={() => setOpen(false)} aria-label="Close menu">← Back</button>
+            <button type="button" className="account-signout" onClick={logout}>Sign out</button>
+          </div>
           <div className="account-dropdown-header">
             <strong>{user?.name || user?.email}</strong>
             <span className="muted">{user?.email} ({user?.role})</span>

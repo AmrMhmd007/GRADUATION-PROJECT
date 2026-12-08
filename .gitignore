@@ -60,3 +60,6 @@ Trailer and Media/**/*.db
 # --- Local dev TLS certs/keys (never commit) ---
 **/*.pem
 **/*-key.pem
+
+# DB backups
+**/backups/

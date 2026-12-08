@@ -12,7 +12,7 @@ from .database import Base, engine
 from .routers import (
     auth, users, credentials, doors, schedules, alerts, faculties, buildings, password_resets,
     energy, zones, academic, access_windows, timetable, anomalies, emergency_overrides, command_center,
-    audit_logs, investigations, search, face, occupancy, device_faults, rooms_intel, hvac, device_identities, door_monitor, timetable_requests, occupancy_intel, energy_intel, students, student_portal, course_schedule, inbox, admins,
+    audit_logs, investigations, search, face, occupancy, device_faults, rooms_intel, hvac, device_identities, door_monitor, timetable_requests, occupancy_intel, energy_intel, students, student_portal, course_schedule, inbox, admins, system_admin,
 )
 from .services import (
     mqtt_service, staleness_watchdog, energy_service, automation_engine, hardware_health_service,
@@ -34,6 +34,14 @@ async def lifespan(app: FastAPI):
                 _c.execute(_text("ALTER TABLE course_slots ADD COLUMN import_id INTEGER"))
     except Exception:
         logging.getLogger("app.config").warning("Could not check course_slots.import_id; run migrate_students.py")
+    try:  # activation-code columns added later: self-heal like above
+        _ucols = {c["name"] for c in _inspect(engine).get_columns("users")}
+        for _n in ("activation_expires_at", "activation_sent_at"):
+            if _n not in _ucols:
+                with engine.begin() as _c:
+                    _c.execute(_text(f"ALTER TABLE users ADD COLUMN {_n} DATETIME"))
+    except Exception:
+        logging.getLogger("app.config").warning("Could not check users activation columns")
     for _w in insecure_configuration_warnings():
         logging.getLogger("app.config").warning("Configuration: %s", _w)
     try:  # report-only; must never stop start-up, and never prints a secret
@@ -122,6 +130,7 @@ app.include_router(students.router)
 app.include_router(student_portal.router)
 app.include_router(inbox.router)
 app.include_router(admins.router)
+app.include_router(system_admin.router)
 app.include_router(course_schedule.router)
 
 app.mount("/media", StaticFiles(directory=str(MEDIA_DIR)), name="media")

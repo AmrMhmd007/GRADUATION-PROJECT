@@ -218,7 +218,17 @@ export const api = {
   listAdmins: () => request("/api/admins"),
   createAdmin: (body) => request("/api/admins", { method: "POST", body }),
   removeAdmin: (id, email, password) => request(`/api/admins/${id}/remove`, { method: "POST", body: { email, password } }),
-  issueActivationCodes: (user_ids) => request("/api/admin/activation-codes", { method: "POST", body: { user_ids: user_ids || null } }),
+  issueActivationCodes: (user_ids, expires_days = 7) => request("/api/admin/activation-codes", { method: "POST", body: { user_ids: user_ids || null, expires_days } }),
+  markCodesSent: (user_ids, sent = true) => request("/api/admin/activation-codes/mark-sent", { method: "POST", body: { user_ids, sent } }),
+  adminHealth: () => request("/api/admin/health"),
+  downloadBackup: async (email, password) => {
+    const token = getToken();
+    const resp = await safeFetch(`${BASE_URL}/api/admin/backup`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ email, password }) });
+    if (resp.status !== 200) { let d = ""; try { d = (await resp.json()).detail; } catch { /* ignore */ } throw new Error(d || "Backup failed"); }
+    const url = URL.createObjectURL(await resp.blob());
+    const a = document.createElement("a"); a.href = url; a.download = "access_control-backup.db";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  },
   adminInbox: () => request("/api/admin/inbox"),
   listScheduleImports: () => request("/api/schedule-imports"),
   deleteScheduleImport: (id, removeCreated, email, password) =>
