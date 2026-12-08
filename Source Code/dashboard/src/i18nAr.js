@@ -88,4 +88,14 @@ Object.assign(AR, {
   "Search…": "بحث…", "No matches.": "لا نتائج.", "Previous": "السابق",
 });
 Object.assign(AR, { "Attendance below 75% — talk to your lecturer": "نسبة حضورك أقل من 75% — كلّم المحاضر", "Next class": "المحاضرة التالية" });
+Object.assign(AR, {
+  "A 1-minute tour of where things are:": "جولة في دقيقة عن أماكن الأشياء:",
+  "• Inbox — everything waiting for you: course requests, accounts to activate, password resets.": "• صندوق الوارد — كل ما ينتظرك: طلبات المواد، الحسابات للتفعيل، استعادة كلمات المرور.",
+  "• Academic Administration — import the timetable PDF; colleges, departments, doctors, TAs, students, courses.": "• الإدارة الأكاديمية — استيراد جدول PDF؛ الكليات والأقسام والدكاترة والمعيدين والطلاب والمواد.",
+  "Keep it safe": "حافظ على الأمان",
+  "• Administrators — add other admins (each with their own e-mail), see system health, download a backup.": "• المسؤولون — أضف مسؤولين (لكل واحد إيميله)، شاهد صحة النظام، نزّل نسخة احتياطية.",
+  "• Destructive actions ask for your password again.": "• الإجراءات الخطرة تطلب كلمة مرورك مرة أخرى.",
+  "• Your name (top right) → Sign out, change password, audit log.": "• اسمك (أعلى اليمين) ← تسجيل الخروج، تغيير كلمة المرور، سجل التدقيق.",
+  "Press ? any time for help and keyboard shortcuts, Ctrl/⌘ + K to search everything.": "اضغط ? في أي وقت للمساعدة والاختصارات، وCtrl/⌘ + K للبحث في كل شيء.",
+});
 export default AR;

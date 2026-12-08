@@ -35,3 +35,10 @@ def test_non_admin_cannot_use_admin_api(client, instructor_token):
     h = _hdr(instructor_token)
     assert client.get("/api/admins", headers=h).status_code in (401, 403)
     assert client.post("/api/admins", json={"name": "A", "email": "a@aiu.is", "password": "longenough1"}, headers=h).status_code in (401, 403)
+
+
+def test_record_history(client, admin_token):
+    h = _hdr(admin_token)
+    r = client.post("/api/admins", json={"name": "Hist Admin", "email": "hist@aiu.is", "password": "longenough1"}, headers=h).json()
+    rows = client.get(f"/api/admin/history?resource_type=admin&resource_id={r['user_id']}", headers=h).json()
+    assert any(x["action"] == "create" for x in rows)

@@ -224,6 +224,7 @@ export const api = {
   attendanceSession: (id) => request(`/api/attendance/sessions/${id}`),
   correctAttendance: (sid, studentId, status, reason) => request(`/api/attendance/sessions/${sid}/students/${studentId}`, { method: "PUT", body: { status, reason } }),
   attendanceCourses: () => request("/api/attendance/my-courses"),
+  recordHistory: (type, id) => request(`/api/admin/history?resource_type=${encodeURIComponent(type)}&resource_id=${id}`),
   adminHealth: () => request("/api/admin/health"),
   downloadBackup: async (email, password) => {
     const token = getToken();

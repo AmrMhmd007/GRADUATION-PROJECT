@@ -29,6 +29,7 @@ Graduation project, **Alamein International University (AIU)**. A smart-campus p
 - **Real Face ID:** phone/laptop enrolment with consent, quality checks and encrypted templates; Pi door node recognition with blink liveness and template sync. Model, thresholds and limits: [`Documents/REAL_FACE_ID.md`](./Documents/REAL_FACE_ID.md). *(backend tested; Pi hardware not demonstrated)*
 - **Smart Building, occupancy, energy:** buildings, rooms, zones, sensors, automation engine with decision log, anonymous people counts, simulated energy data and forecasting. *(tested; data simulated)*
 - **Device trust (software only):** per-device identity registry, HMAC-signed MQTT messages in **warn-only** mode. *(not tested against a live broker)*
+- **Operations extras (new):** system-health screen and password-protected database backup (SQLite); activation codes with expiry, "told?" tracking, department filters and printable cards; live "in the room now" list for lecturers with audited manual attendance corrections and a whole-course Excel report; student profile page and bulk activate/deactivate; rejection reasons shown to students; CSV export on the main tables; session-expiry warning with one-click extension; keyboard shortcuts and in-app help (`?`). *(backend tested; screens rendered and built, not browser-audited)*
 - **Dashboard UX:** English/Arabic switch with RTL on the main screens, sortable/searchable tables, toasts, PWA install (production build over https), mobile bottom navigation, command palette (Ctrl/Cmd+K), readable activity log.
 
 ## Architecture
@@ -172,15 +173,16 @@ JWT authentication, bcrypt hashing, RBAC with scope enforcement, login lockout, 
 ## Known limitations
 
 1. Pi door node: code and tests exist, but the lock is in `dryrun` and no end-to-end relay test on real hardware was recorded. Blink liveness does not stop a video replay or 3-D mask.
-2. Face matching thresholds are **unvalidated on campus data**; calibrate with `python -m scripts.face_calibrate`.
-3. Firmware and gateway are prototypes (gateway verified only against simulated nodes; ESP32 firmware not compiled or run in the audits).
-4. Timetable PDF parsing is tuned to the university's current PDF layout; Arabic names are decoded without OCR and must be skimmed in the preview. English spellings come from a dictionary and may need corrections.
-5. Arabic/English covers login, onboarding, student portal, Today and Inbox; the rest of the admin dashboard is English only.
-6. The UI has not had a full browser/phone audit in the latest round; the PWA only installs from a production build over https.
-7. Admin passwords cannot be exported (hashed); encryption keys cannot be rotated; MQTT authentication is warn-only and the broker login is shared. `ALLOWED_ORIGINS` defaults to `*` (development only).
-8. PostgreSQL is supported but was only ever run by the CI job; Alembic has a baseline only (column additions use start-up self-healing and legacy `migrate_*.py` scripts).
-9. No undo for destructive deletes by design (they are guarded by password re-entry instead).
-10. The AI engine, Copilot and Simulation Lab do not exist; the Digital Twin is a data skeleton. See [`Documents/ROADMAP.md`](./Documents/ROADMAP.md).
+2. Not implemented: two-factor sign-in, a list of signed-in devices, QR codes on activation cards, automatic reminders, e-mail/WhatsApp sending of codes.
+3. Face matching thresholds are **unvalidated on campus data**; calibrate with `python -m scripts.face_calibrate`.
+4. Firmware and gateway are prototypes (gateway verified only against simulated nodes; ESP32 firmware not compiled or run in the audits).
+5. Timetable PDF parsing is tuned to the university's current PDF layout; Arabic names are decoded without OCR and must be skimmed in the preview. English spellings come from a dictionary and may need corrections.
+6. Arabic/English covers login, onboarding, student portal, Today and Inbox; the rest of the admin dashboard is English only.
+7. The UI has not had a full browser/phone audit in the latest round; the PWA only installs from a production build over https.
+8. Admin passwords cannot be exported (hashed); encryption keys cannot be rotated; MQTT authentication is warn-only and the broker login is shared. `ALLOWED_ORIGINS` defaults to `*` (development only).
+9. PostgreSQL is supported but was only ever run by the CI job; Alembic has a baseline only (column additions use start-up self-healing and legacy `migrate_*.py` scripts).
+10. No undo for destructive deletes by design (they are guarded by password re-entry instead).
+11. The AI engine, Copilot and Simulation Lab do not exist; the Digital Twin is a data skeleton. See [`Documents/ROADMAP.md`](./Documents/ROADMAP.md).
 
 Full prioritised backlog: [`Reports and Audits/REPOSITORY_AUDIT_2026-10-09.md`](./Reports%20and%20Audits/REPOSITORY_AUDIT_2026-10-09.md).
 

@@ -86,3 +86,14 @@ def backup(p: BackupIn, db: Session = Depends(get_db), admin=Depends(security.re
         src.close()
     audit_service.log(db, actor=admin, action="export", resource_type="backup", resource_label=name, description="database backup downloaded")
     return FileResponse(path, media_type="application/octet-stream", filename=name)
+
+
+@router.get("/history")
+def history(resource_type: str, resource_id: int, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Recorded actions about one record (and, for a person, the actions they performed), newest first."""
+    q = db.query(models.AuditLog).filter(
+        ((models.AuditLog.resource_type == resource_type) & (models.AuditLog.resource_id == resource_id))
+        | ((models.AuditLog.actor_user_id == resource_id) if resource_type in ("user", "admin", "student") else False))
+    rows = q.order_by(models.AuditLog.timestamp.desc()).limit(50).all()
+    return [{"when": r.timestamp.isoformat(), "who": r.actor_email, "action": r.action, "what": r.resource_label,
+             "result": r.result, "note": r.description} for r in rows]

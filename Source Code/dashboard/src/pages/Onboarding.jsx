@@ -7,7 +7,7 @@ import FaceIdCard from "../components/physical/FaceIdCard";
 // set up. "Skip for now" is always available; it never blocks the app. Remembered per user in this browser.
 const KEY = (id) => `aiu-onboarded-${id}`;
 export const needsOnboarding = (user) => {
-  if (!user || !["doctor", "instructor", "student"].includes(user.role) || !user.user_id) return false;
+  if (!user || !["admin", "doctor", "instructor", "student"].includes(user.role) || !user.user_id) return false;
   try { return localStorage.getItem(KEY(user.user_id)) !== "1"; } catch { return false; }
 };
 
@@ -16,7 +16,14 @@ export default function Onboarding({ onDone }) {
   const { t } = useT();
   const [step, setStep] = useState(0);
   const isStudent = user?.role === "student";
-  const steps = isStudent
+  const isAdmin = user?.role === "admin";
+  const steps = isAdmin
+    ? [
+        { title: t("Welcome, {name}", { name: user?.name?.split(" ")[0] || "admin" }), body: [t("A 1-minute tour of where things are:"), t("• Inbox — everything waiting for you: course requests, accounts to activate, password resets."), t("• Academic Administration — import the timetable PDF; colleges, departments, doctors, TAs, students, courses.")] },
+        { title: t("Keep it safe"), body: [t("• Administrators — add other admins (each with their own e-mail), see system health, download a backup."), t("• Destructive actions ask for your password again."), t("• Your name (top right) → Sign out, change password, audit log.")] },
+        { title: t("You are ready"), body: [t("Press ? any time for help and keyboard shortcuts, Ctrl/⌘ + K to search everything.")] },
+      ]
+    : isStudent
     ? [
         { title: t("Welcome, {name}", { name: user?.name?.split(" ")[0] || t("student") }), body: [t("This is your student portal. It takes three short steps to get ready:"), t("1. Set up Face ID — the door recognises you and records your attendance."), t("2. Choose your courses — an administrator approves them."), t("3. See your weekly timetable and your attendance.")], },
         { title: t("Set up your Face ID"), face: true, body: [t("Do this once, in good light, with your face centred. Use your phone for the best result."), t("Your face is never used to open doors for students — it only records that you attended.")] },

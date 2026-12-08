@@ -4,6 +4,7 @@ import { DataTable, useToast, LoadingSkeleton } from "../../ui";
 import ReauthFields from "./ReauthFields";
 import { useAuth } from "../../AuthContext";
 import SystemHealth from "./SystemHealth";
+import HistoryModal from "./HistoryModal";
 
 // Administrator accounts. Every admin needs a different e-mail. Accounts are created here by hand (never imported
 // from a file); the list can be downloaded as Excel (names + e-mails, never passwords — those are stored hashed).
@@ -18,6 +19,7 @@ export default function AdminsManagement() {
   const [del, setDel] = useState(null);
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
+  const [hist, setHist] = useState(null);
 
   const load = useCallback(async () => {
     try { setRows(await api.listAdmins()); setErr(null); } catch (e) { setErr(e.message); }
@@ -71,7 +73,7 @@ export default function AdminsManagement() {
             { key: "email", header: "E-mail" },
             { key: "restricted", header: "Access", sortValue: (r) => (r.restricted ? 1 : 0), render: (r) => (r.restricted ? `Limited to ${r.scope_count} college/department scope(s)` : "Full access") },
             { key: "created_at", header: "Created", sortValue: (r) => r.created_at || "", render: (r) => (r.created_at ? r.created_at.slice(0, 10) : "—") },
-            { key: "act", header: "", sortable: false, render: (r) => (r.is_you ? null : <button type="button" className="link-button aa-danger-text" onClick={() => { setDel(r); setPw(""); setErr(null); }}>Delete</button>) },
+            { key: "act", header: "", sortable: false, render: (r) => (<span><button type="button" className="link-button" onClick={() => setHist(r)}>History</button>{!r.is_you && <> <button type="button" className="link-button aa-danger-text" onClick={() => { setDel(r); setPw(""); setErr(null); }}>Delete</button></>}</span>) },
           ]}
           rows={rows} />
       )}
@@ -90,6 +92,7 @@ export default function AdminsManagement() {
           </div>
         </div>
       )}
+      {hist && <HistoryModal type="user" id={hist.user_id} title={`History: ${hist.name}`} onClose={() => setHist(null)} />}
       <SystemHealth />
     </div>
   );
