@@ -69,9 +69,9 @@ class BackupIn(BaseModel):
 def backup(p: BackupIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
     if security.is_scope_restricted(admin, db):
         raise HTTPException(403, "Only an unrestricted admin can download a backup")
+    security.require_reauth(db, admin, p.email, p.password)
     if engine.dialect.name != "sqlite":
         raise HTTPException(400, "Automatic backup is only available for SQLite; use pg_dump for PostgreSQL")
-    security.require_reauth(db, admin, p.email, p.password)
     os.makedirs(BACKUP_DIR, exist_ok=True)
     name = f"access_control-{datetime.datetime.utcnow():%Y%m%d-%H%M%S}.db"
     path = os.path.join(BACKUP_DIR, name)

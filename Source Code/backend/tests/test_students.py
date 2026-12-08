@@ -212,6 +212,11 @@ def test_activation_expiry_sent_flag_and_health_backup(client, admin_token, db_s
     assert bad.status_code in (401, 403)
 
 
+import pytest as _pytest
+from app.database import engine as _engine
+
+
+@_pytest.mark.skipif(_engine.dialect.name != "sqlite", reason="file backup is SQLite-only (PostgreSQL uses pg_dump)")
 def test_backup_download_works(client, admin_token, tmp_path, monkeypatch):
     from app.routers import system_admin
     monkeypatch.setattr(system_admin, "BACKUP_DIR", str(tmp_path))
