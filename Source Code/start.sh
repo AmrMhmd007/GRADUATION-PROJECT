@@ -4,7 +4,13 @@
 #                             ./start.sh --no-tunnel
 cd "$(dirname "$0")"
 ROOT="$PWD"
-[ -d backend/.venv ] || { echo "First run ./setup.sh"; exit 1; }
+# first run (or new packages after an update): install automatically, nothing to remember
+if [ ! -d backend/.venv ] || [ ! -d dashboard/node_modules ]; then ./setup.sh || exit 1; fi
+( cd backend && source .venv/bin/activate && pip install -q -r requirements.txt ) >/dev/null 2>&1
+# the https tunnel for the phone camera: install it once if Homebrew is there
+if [ "$1" != "--no-tunnel" ] && ! command -v cloudflared >/dev/null 2>&1 && command -v brew >/dev/null 2>&1; then
+  echo "Installing cloudflared (one time)..."; brew install cloudflared >/dev/null 2>&1 || true
+fi
 
 for P in 8000 5173; do PID=$(lsof -ti tcp:$P 2>/dev/null || true); [ -n "$PID" ] && kill $PID 2>/dev/null; done
 pkill -f "cloudflared tunnel --url" 2>/dev/null
