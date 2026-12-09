@@ -63,3 +63,8 @@ Trailer and Media/**/*.db
 
 # DB backups
 **/backups/
+
+# local run artifacts
+**/.face_node_key
+**/tunnel.log
+**/tunnel_url.txt
