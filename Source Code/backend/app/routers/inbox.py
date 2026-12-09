@@ -5,7 +5,7 @@ import secrets
 import string
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import HTTPException, APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -132,6 +132,9 @@ def overview(db: Session = Depends(get_db), admin=Depends(security.require_admin
 class CodesIn(BaseModel):
     user_ids: Optional[List[int]] = None  # None / empty = every not-yet-activated account in the admin's scope
     expires_days: Optional[int] = 7       # code stops working after this many days (None = never)
+    reset: bool = False                   # also re-issue for ALREADY-activated accounts (forgotten password): needs reauth
+    reauth_email: Optional[str] = None
+    reauth_password: Optional[str] = None
 
 
 @router.post("/api/admin/activation-codes")
@@ -140,8 +143,13 @@ def issue_activation_codes(p: CodesIn, db: Session = Depends(get_db), admin=Depe
     password; the person enters it once under "Activate your account" and chooses their own. Old codes stop working.
     Activated accounts are never touched."""
     allowed = security.authorized_faculty_ids(admin, db)
-    q = db.query(models.User).filter(models.User.must_change_password.is_(True),
-                                     models.User.role.in_(["doctor", "instructor", "student"]))
+    q = db.query(models.User).filter(models.User.role.in_(["doctor", "instructor", "student"]))
+    if p.reset:
+        if not p.user_ids:
+            raise HTTPException(400, "Choose the accounts to reset")
+        security.require_reauth(db, admin, p.reauth_email or "", p.reauth_password or "")
+    else:
+        q = q.filter(models.User.must_change_password.is_(True))
     if p.user_ids:
         q = q.filter(models.User.user_id.in_(p.user_ids))
     out = []
@@ -153,6 +161,7 @@ def issue_activation_codes(p: CodesIn, db: Session = Depends(get_db), admin=Depe
         u.password_hash = security.hash_password(code)
         u.activation_expires_at = (datetime.datetime.utcnow() + datetime.timedelta(days=p.expires_days)) if p.expires_days else None
         u.activation_sent_at = None
+        u.must_change_password = True
         out.append({"user_id": u.user_id, "name": u.name, "email": u.email, "role": u.role, "code": code})
     db.commit()
     if out:

@@ -26,3 +26,26 @@ def test_search_filters_and_profile(client, admin_token, instructor_token, db_se
     assert p.status_code == 200 and p.json()["name"] == "Dr Ahmed Samy"
     assert client.get(f"/api/admin/people/{st.user_id}", headers=H(admin_token)).status_code == 404  # students use their own profile
     assert client.get("/api/admin/people", headers=H(instructor_token)).status_code in (401, 403)
+
+
+def test_reset_code_for_activated_account(client, admin_token, db_session):
+    _, ta, _ = _mk(db_session)
+    body = {"user_ids": [ta.user_id], "reset": True}
+    assert client.post("/api/admin/activation-codes", json=body, headers=H(admin_token)).status_code in (400, 403)  # no reauth
+    body.update(reauth_email="admin@example.edu", reauth_password="wrong")
+    assert client.post("/api/admin/activation-codes", json=body, headers=H(admin_token)).status_code == 403
+    body["reauth_password"] = "admin123"
+    r = client.post("/api/admin/activation-codes", json=body, headers=H(admin_token))
+    assert r.status_code == 200 and len(r.json()["issued"]) == 1
+    code = r.json()["issued"][0]["code"]
+    login = client.post("/api/auth/login", json={"email": "mona.ali@aiu.is", "password": code})
+    assert login.status_code == 200 and login.json().get("must_change_password") in (True, None)
+    db_session.expire_all()
+    assert db_session.get(models.User, ta.user_id).must_change_password is True
+
+
+def test_template_has_no_sample_student(client, admin_token):
+    import io, openpyxl
+    r = client.get("/api/students/import/template", headers=H(admin_token))
+    ws = openpyxl.load_workbook(io.BytesIO(r.content))["Students"]
+    assert ws.max_row == 1

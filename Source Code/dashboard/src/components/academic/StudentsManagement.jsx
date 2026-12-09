@@ -4,6 +4,7 @@ import { StatusBadge } from "../../ui/StatusBadge";
 import { api } from "../../api/client";
 import ConfirmDialog from "./ConfirmDialog";
 import StudentProfile from "./StudentProfile";
+import ActivationCodeModal from "./ActivationCodeModal";
 import EnrollmentRequests from "./EnrollmentRequests";
 import BulkImportPanel from "./BulkImportPanel";
 
@@ -34,14 +35,6 @@ export default function StudentsManagement({ colleges, departments, onChanged })
   const [profileId, setProfileId] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [codeFor, setCodeFor] = useState(null);
-
-  async function issueCode(s) {
-    try {
-      const r = await api.issueActivationCodes([s.user_id], 7);
-      const c = r.issued && r.issued[0];
-      setCodeFor(c ? { name: s.name, email: s.email, code: c.code } : { name: s.name, none: true });
-    } catch (e) { setErr(e.message || "Could not generate the code"); }
-  }
 
   async function load() {
     setLoading(true);
@@ -244,7 +237,7 @@ export default function StudentsManagement({ colleges, departments, onChanged })
               <span className="aa-card-footer-actions">
                 <button type="button" className="link-button" onClick={() => setProfileId(s.user_id)}>Profile</button>
                 <button type="button" className="link-button" onClick={() => startEdit(s)}>Edit</button>
-                {s.activated === false && <button type="button" className="link-button" onClick={() => issueCode(s)}>Activation code</button>}
+                <button type="button" className="link-button" onClick={() => setCodeFor(s)}>Activation code</button>
                 <button type="button" className="link-button" onClick={() => toggleStatus(s)}>{s.status === "active" ? "Deactivate" : "Activate"}</button>
                 <button type="button" className="link-button aa-danger-text" onClick={() => setConfirmDelete(s)}>Delete</button>
               </span>) },
@@ -253,19 +246,7 @@ export default function StudentsManagement({ colleges, departments, onChanged })
         </>
       )}
 
-      {codeFor && (
-        <div className="aa-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setCodeFor(null)}>
-          <div className="aa-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420 }}>
-            <h3>Activation code</h3>
-            {codeFor.none ? <p>{codeFor.name} is already activated (or outside your scope).</p> : (<>
-              <p><strong>{codeFor.name}</strong><br /><span className="muted">{codeFor.email}</span></p>
-              <p style={{ fontSize: 28, letterSpacing: 4, fontFamily: "monospace", margin: "12px 0" }}>{codeFor.code}</p>
-              <p className="muted">Valid 7 days. The student opens the app → "Activate your account", enters the e-mail + this code, then chooses a password. Shown once.</p>
-            </>)}
-            <button type="button" onClick={() => setCodeFor(null)}>Close</button>
-          </div>
-        </div>
-      )}
+      {codeFor && <ActivationCodeModal person={codeFor} onClose={() => setCodeFor(null)} onDone={load} />}
       {profileId != null && <StudentProfile id={profileId} onClose={() => setProfileId(null)} />}
 
       {confirmDelete && (

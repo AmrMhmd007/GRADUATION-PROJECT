@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { DataTable, LoadingSkeleton } from "../../ui";
 import StudentProfile from "./StudentProfile";
+import ActivationCodeModal from "./ActivationCodeModal";
 
 const ROLE = { doctor: "Doctor", instructor: "TA", student: "Student" };
 
@@ -14,13 +15,15 @@ export default function PeopleDirectory() {
   const [err, setErr] = useState(null);
   const [studentId, setStudentId] = useState(null);
   const [staff, setStaff] = useState(null);
+  const [codeFor, setCodeFor] = useState(null);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const t = setTimeout(() => {
       api.searchPeople(q.trim(), role, act).then((d) => { setData(d); setErr(null); }).catch((e) => setErr(e.message));
     }, 250);
     return () => clearTimeout(t);
-  }, [q, role, act]);
+  }, [q, role, act, tick]);
 
   async function open(p) {
     if (p.role === "student") { setStudentId(p.user_id); return; }
@@ -48,8 +51,10 @@ export default function PeopleDirectory() {
           { key: "id", header: "ID", render: (r) => r.student_number || r.staff_id || "—" },
           { key: "department", header: "Department", render: (r) => r.department || "—" },
           { key: "activated", header: "Account", render: (r) => (r.activated ? "Activated" : "Not activated") },
+          { key: "code", header: "", sortable: false, render: (r) => <button type="button" className="link-button" onClick={() => setCodeFor(r)}>Activation code</button> },
         ]} />
       </>)}
+      {codeFor && <ActivationCodeModal person={codeFor} onClose={() => setCodeFor(null)} onDone={() => setTick((n) => n + 1)} />}
       {studentId != null && <StudentProfile id={studentId} onClose={() => setStudentId(null)} />}
       {staff && (
         <div className="aa-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setStaff(null)}>

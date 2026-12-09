@@ -218,8 +218,13 @@ def import_template(admin=Depends(security.require_admin)):
     ws.append(IMPORT_HEADERS)
     for c in ws[1]:
         c.font = Font(bold=True)
-    ws.append(["Sara Ali", "sara.ali@aiu.is", "22100439", "", "Engineering Science",
-               "Electronics and Communication", 3, "G2"])
+    help_ws = wb.create_sheet("How to fill")
+    for line in ("One student per row in the 'Students' sheet, starting at row 2. This template has no sample data.",
+                 "Name, Email, Student ID are required. College/Department must match existing names. Year: 1-5.",
+                 "Leave Password empty: a random activation code is generated for each student and shown once after import.",
+                 "Every student must change the password at first sign-in."):
+        help_ws.append([line])
+    help_ws.column_dimensions["A"].width = 110
     for col, w in zip("ABCDEFGH", (24, 30, 12, 14, 24, 30, 6, 8)):
         ws.column_dimensions[col].width = w
     buf = io.BytesIO()

@@ -220,7 +220,7 @@ export const api = {
   listAdmins: () => request("/api/admins"),
   createAdmin: (body) => request("/api/admins", { method: "POST", body }),
   removeAdmin: (id, email, password) => request(`/api/admins/${id}/remove`, { method: "POST", body: { email, password } }),
-  issueActivationCodes: (user_ids, expires_days = 7) => request("/api/admin/activation-codes", { method: "POST", body: { user_ids: user_ids || null, expires_days } }),
+  issueActivationCodes: (user_ids, expires_days = 7, extra = {}) => request("/api/admin/activation-codes", { method: "POST", body: { user_ids: user_ids || null, expires_days, ...extra } }),
   markCodesSent: (user_ids, sent = true) => request("/api/admin/activation-codes/mark-sent", { method: "POST", body: { user_ids, sent } }),
   liveAttendance: () => request("/api/attendance/live"),
   attendanceSession: (id) => request(`/api/attendance/sessions/${id}`),
