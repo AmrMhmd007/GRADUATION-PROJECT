@@ -4,6 +4,7 @@ Students can only reach /api/student/* plus their own Face ID setup (/api/face/m
 refuses a student session (security.get_current_user). A student never opens a door; they are recorded as
 attending lectures that the assigned Doctor/TA opened (see services/attendance_service.py)."""
 import datetime
+import os
 import re
 from typing import List, Literal, Optional
 
@@ -98,11 +99,16 @@ def request_enrollment(payload: EnrollRequest, student=Depends(security.require_
     e = db.query(models.StudentEnrollment).filter_by(student_id=student.user_id, course_id=course.course_id).first()
     if e and e.status in ("pending", "approved"):
         raise HTTPException(status_code=409, detail=f"Already {e.status}")
-    if e:                      # a rejected request can be asked again
-        e.status, e.requested_at, e.decided_at, e.decided_by_id = "pending", datetime.datetime.utcnow(), None, None
+    # The student registers themself: approved at once. Set STUDENT_ENROLLMENT_APPROVAL=1 to require admin approval.
+    needs_approval = os.getenv("STUDENT_ENROLLMENT_APPROVAL", "").lower() in ("1", "true", "yes")
+    now = datetime.datetime.utcnow()
+    status = "pending" if needs_approval else "approved"
+    if e:                      # a rejected / removed registration can be made again
+        e.status, e.requested_at, e.decided_at, e.decided_by_id = status, now, (None if needs_approval else now), None
         e.decision_note = None
     else:
-        e = models.StudentEnrollment(student_id=student.user_id, course_id=course.course_id)
+        e = models.StudentEnrollment(student_id=student.user_id, course_id=course.course_id, status=status,
+                                     decided_at=None if needs_approval else now)
         db.add(e)
     db.commit()
     audit_service.log(db, student, "enrollment_request", "student_enrollment", resource_id=e.enrollment_id,

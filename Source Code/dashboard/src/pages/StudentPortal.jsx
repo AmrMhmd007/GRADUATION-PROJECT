@@ -118,7 +118,7 @@ export default function StudentPortal() {
       <Step n={2} title={t("Register for your courses")} state={coursesDone ? "done" : "todo"} open={isOpen("courses")} onToggle={() => toggle("courses")}
             summary={coursesDone ? `${approved.length} registered${requested.length > approved.length ? `, ${requested.length - approved.length} waiting for approval` : ""}`
               : requested.length ? t("{n} request(s) waiting for approval", { n: requested.length }) : t("Pick your courses; an administrator approves them.")}>
-        <p className="ph-small">You choose your courses yourself. Request only the ones you take (including a course from another year, e.g. one you failed); an admin approves them. Attendance is only recorded for approved courses.</p>
+        <p className="ph-small">You choose your courses yourself. Press Register on the ones you take (including a course from another year, e.g. one you failed). It takes effect immediately; attendance is recorded for registered courses only.</p>
         <label className="ph-small">{t("Show courses of")}{" "}
           <select value={yearView} onChange={(e) => setYearView(e.target.value)}>
             <option value="">{t("My year")}{user?.study_year ? ` (${user.study_year})` : ""}</option>
@@ -147,11 +147,11 @@ export default function StudentPortal() {
                   <td>
                     {(!c.status || c.status === "rejected") && (
                       <button type="button" className="link-button" disabled={busy === c.course_id}
-                              onClick={() => act(c.course_id, () => api.studentRequestCourse(c.course_id))}>{t("Request")}</button>
+                              onClick={() => act(c.course_id, () => api.studentRequestCourse(c.course_id))}>{t("Register")}</button>
                     )}
-                    {c.status === "pending" && (
+                    {(c.status === "pending" || c.status === "approved") && (
                       <button type="button" className="link-button" disabled={busy === c.course_id}
-                              onClick={() => act(c.course_id, () => api.studentCancelEnrollment(c.enrollment_id))}>{t("Cancel request")}</button>
+                              onClick={() => act(c.course_id, () => api.studentCancelEnrollment(c.enrollment_id))}>{c.status === "approved" ? t("Unregister") : t("Cancel request")}</button>
                     )}
                   </td>
                 </tr>

@@ -39,7 +39,7 @@ const AR = {
   "Register for your courses": "سجّل موادك",
   "Pick your courses; an administrator approves them.": "اختر موادك؛ المسؤول بيوافق عليها.",
   "{n} request(s) waiting for approval": "{n} طلب في انتظار الموافقة",
-  "Course": "المادة", "Classes": "المحاضرات", "Status": "الحالة", "Request": "طلب", "Cancel request": "إلغاء الطلب",
+  "Course": "المادة", "Classes": "المحاضرات", "Status": "الحالة", "Request": "طلب", "Register": "تسجيل", "Unregister": "إلغاء التسجيل", "Show courses of": "عرض مواد", "My year": "سنتي", "All years": "كل السنين", "Cancel request": "إلغاء الطلب",
   "No courses are listed for your study year yet. Ask the administration to add them.": "مفيش مواد مسجلة لسنتك الدراسية لحد دلوقتي. اطلب من الإدارة إضافتها.",
   "My timetable": "جدولي", "Appears here after an administrator approves your courses.": "بيظهر هنا بعد موافقة المسؤول على موادك.",
   "{n} weekly classes": "{n} محاضرة أسبوعياً",

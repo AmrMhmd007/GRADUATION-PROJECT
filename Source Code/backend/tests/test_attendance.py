@@ -108,7 +108,8 @@ def test_finalize_creates_absent_and_excel_for_doctor(client, db_session, monkey
     assert client.get(f"/api/attendance/reports/{rep.report_id}/download", headers=H(stok)).status_code == 403
 
 
-def test_enrollment_request_and_admin_approval(client, admin_token, db_session):
+def test_enrollment_request_and_admin_approval(monkeypatch, client, admin_token, db_session):
+    monkeypatch.setenv("STUDENT_ENROLLMENT_APPROVAL", "1")
     w = _world(db_session)
     if w is None:
         pytest.skip("too close to midnight for a same-day lecture window")
@@ -133,7 +134,8 @@ def test_enrollment_request_and_admin_approval(client, admin_token, db_session):
     assert client.get("/api/student/timetable", headers=H(stok)).json()["lectures"] == []
 
 
-def test_student_sees_only_courses_of_own_year_and_bulk_approve(client, admin_token, db_session):
+def test_student_sees_only_courses_of_own_year_and_bulk_approve(monkeypatch, client, admin_token, db_session):
+    monkeypatch.setenv("STUDENT_ENROLLMENT_APPROVAL", "1")
     w = _world(db_session)
     if w is None:
         pytest.skip("too close to midnight for a same-day lecture window")

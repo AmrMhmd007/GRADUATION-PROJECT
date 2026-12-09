@@ -71,4 +71,5 @@ def test_student_picks_courses_from_other_years(client, db_session):
     assert {c["code"] for c in client.get("/api/student/courses?year=all", headers=H(tok)).json()} == {"T301", "T501"}
     assert not client.get("/api/student/timetable", headers=H(tok)).json()["enrollments"]
     r = client.post("/api/student/enrollments", json={"course_id": c3.course_id}, headers=H(tok))
-    assert r.status_code == 201
+    assert r.status_code == 201 and r.json()["status"] == "approved"   # self-registration: no admin step
+    assert [e["code"] for e in client.get("/api/student/timetable", headers=H(tok)).json()["enrollments"]] == ["T301"]
