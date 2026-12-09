@@ -369,6 +369,10 @@ class User(Base):
         return self.faculty.name if self.faculty else None
 
     @property
+    def activated(self):
+        return not self.must_change_password
+
+    @property
     def department_name(self):
         return self.department.name if self.department else None
 

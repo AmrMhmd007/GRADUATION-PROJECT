@@ -49,3 +49,9 @@ def test_template_has_no_sample_student(client, admin_token):
     r = client.get("/api/students/import/template", headers=H(admin_token))
     ws = openpyxl.load_workbook(io.BytesIO(r.content))["Students"]
     assert ws.max_row == 1
+
+
+def test_student_list_reports_activation(client, admin_token, db_session):
+    _mk(db_session)
+    rows = client.get("/api/students", headers=H(admin_token)).json()
+    assert {r["email"]: r["activated"] for r in rows}["sara@aiu.is"] is True

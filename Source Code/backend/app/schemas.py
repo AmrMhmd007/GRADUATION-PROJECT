@@ -1252,3 +1252,4 @@ class StudentOut(BaseModel):
     study_year: Optional[int] = None
     student_group: Optional[str] = None
     status: str = "active"
+    activated: Optional[bool] = None
