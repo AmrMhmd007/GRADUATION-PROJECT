@@ -8,6 +8,7 @@ import AlertBanner from "../components/AlertBanner";
 import EnrollmentNotice from "../components/academic/EnrollmentNotice";
 import AdminInbox from "../components/academic/AdminInbox";
 import AdminsManagement from "../components/academic/AdminsManagement";
+import PeopleDirectory from "../components/academic/PeopleDirectory";
 import LogsTable from "../components/LogsTable";
 import AccountMenu from "../components/AccountMenu";
 import RoomProfile from "../components/RoomProfile";
@@ -53,6 +54,7 @@ const ADMIN_TABS = [
   { key: "academic", label: "Academic Administration" },
   { key: "physical", label: "Campus Intelligence" },
   { key: "admins", label: "Administrators" },
+  { key: "people", label: "People" },
 ];
 
 // System-wide, two-level navigation. Every ADMIN_TABS entry above is still
@@ -75,6 +77,7 @@ const DOMAINS = [
   { key: "smart", label: "Smart Building", description: "Buildings, rooms, zones, and automation.", tabs: ["smart"], group: "workspace", icon: "building" },
   { key: "academic", label: "Academic Administration", description: "Colleges, departments, staff, and courses.", tabs: ["academic"], group: "management", icon: "cap" },
   { key: "admins", label: "Administrators", description: "Admin accounts: add, delete, export.", tabs: ["admins"], group: "management", icon: "user" },
+  { key: "people", label: "People", description: "Find any doctor, TA or student.", tabs: ["people"], group: "management", icon: "user" },
   { key: "physical", label: "Campus Intelligence", description: "Campus map, room occupancy, device faults, and Face ID.", tabs: ["physical"], group: "workspace", icon: "radio" },
 ];
 
@@ -1005,6 +1008,7 @@ export default function Dashboard() {
         )}
 
         {canOverride && activeTab === "admins" && <AdminsManagement />}
+        {canOverride && activeTab === "people" && <PeopleDirectory />}
 
         {canOverride && activeTab === "inbox" && <AdminInbox onChanged={setInboxTotal} />}
 

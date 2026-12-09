@@ -167,8 +167,7 @@ def student_profile(user_id: int, db: Session = Depends(get_db), admin=Depends(s
     face = None
     try:
         from ..services import face_service
-        f = face_service.status_for(db, s) if hasattr(face_service, "status_for") else None
-        face = f if isinstance(f, (str, dict)) else None
+        face = face_service.face_status(db, user_id)
     except Exception:  # noqa: BLE001
         face = None
     logs = (db.query(models.AuditLog)
