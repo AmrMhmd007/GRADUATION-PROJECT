@@ -327,7 +327,7 @@ export const api = {
   updateStudent: (userId, fields) => request(`/api/students/${userId}`, { method: "PUT", body: fields }),
   deleteStudent: (userId) => request(`/api/students/${userId}`, { method: "DELETE" }),
   // Student portal, registration approval, attendance reports
-  studentCourses: () => request("/api/student/courses"),
+  studentCourses: (year) => request(`/api/student/courses${year ? `?year=${year}` : ""}`),
   studentRequestCourse: (courseId) => request("/api/student/enrollments", { method: "POST", body: { course_id: courseId } }),
   studentCancelEnrollment: (id) => request(`/api/student/enrollments/${id}`, { method: "DELETE" }),
   studentTimetable: () => request("/api/student/timetable"),

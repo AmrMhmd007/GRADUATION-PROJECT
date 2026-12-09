@@ -147,13 +147,13 @@ def test_student_sees_only_courses_of_own_year_and_bulk_approve(client, admin_to
     codes = {c["code"] for c in listed}
     assert codes == {"DSP", "Y3B"}
     y5 = db_session.query(models.Course).filter_by(code="Y5").first()
-    assert client.post("/api/student/enrollments", json={"course_id": y5.course_id}, headers=H(stok)).status_code == 403
+    assert client.post("/api/student/enrollments", json={"course_id": y5.course_id}, headers=H(stok)).status_code == 201  # other years are allowed: the student chooses manually
     b = db_session.query(models.Course).filter_by(code="Y3B").first()
     client.post("/api/student/enrollments", json={"course_id": b.course_id}, headers=H(stok))
     pend = client.get("/api/student-enrollments", headers=H(admin_token)).json()
-    assert len(pend) == 2           # Omar's pending DSP + Sara's new request
+    assert len(pend) == 3           # Omar's pending DSP + Sara's Y5 and Y3B requests
     r = client.post("/api/student-enrollments/bulk-decision",
                     json={"enrollment_ids": [p["enrollment_id"] for p in pend], "decision": "approve"}, headers=H(admin_token))
-    assert r.json()["decided"] == 2
+    assert r.json()["decided"] == 3
     assert client.post("/api/student-enrollments/bulk-decision", json={"enrollment_ids": [1], "decision": "approve"},
                        headers=H(stok)).status_code == 403

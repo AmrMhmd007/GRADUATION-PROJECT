@@ -45,16 +45,17 @@ export default function StudentPortal() {
   const [loaded, setLoaded] = useState(false);
   const [face, setFace] = useState(null);
   const [openStep, setOpenStep] = useState(null);
+  const [yearView, setYearView] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const [c, t, a, f] = await Promise.all([api.studentCourses(), api.studentTimetable(), api.studentAttendance(),
+      const [c, t, a, f] = await Promise.all([api.studentCourses(yearView), api.studentTimetable(), api.studentAttendance(),
         api.faceMe().catch(() => null)]);
       setCourses(c); setTt(t); setAtt(a); setFace(f); setErr(null); setLoaded(true);
     } catch (e) {
       setErr(e.message);
     }
-  }, []);
+  }, [yearView]);
   useEffect(() => { load(); }, [load]);
 
   async function act(key, fn) {
@@ -117,15 +118,22 @@ export default function StudentPortal() {
       <Step n={2} title={t("Register for your courses")} state={coursesDone ? "done" : "todo"} open={isOpen("courses")} onToggle={() => toggle("courses")}
             summary={coursesDone ? `${approved.length} registered${requested.length > approved.length ? `, ${requested.length - approved.length} waiting for approval` : ""}`
               : requested.length ? t("{n} request(s) waiting for approval", { n: requested.length }) : t("Pick your courses; an administrator approves them.")}>
-        <p className="ph-small">Courses of your study year{user?.study_year ? ` (Year ${user.study_year})` : ""}. Request the ones you take; an admin approves them. Attendance is only recorded for approved courses.</p>
+        <p className="ph-small">You choose your courses yourself. Request only the ones you take (including a course from another year, e.g. one you failed); an admin approves them. Attendance is only recorded for approved courses.</p>
+        <label className="ph-small">{t("Show courses of")}{" "}
+          <select value={yearView} onChange={(e) => setYearView(e.target.value)}>
+            <option value="">{t("My year")}{user?.study_year ? ` (${user.study_year})` : ""}</option>
+            {[1, 2, 3, 4, 5].map((y) => <option key={y} value={y}>{t("Year")} {y}</option>)}
+            <option value="all">{t("All years")}</option>
+          </select>
+        </label>
         <table className="aa-data-table">
           <thead><tr><th>{t("Course")}</th><th>{t("Classes")}</th><th>{t("Status")}</th><th></th></tr></thead>
           <tbody>
             {courses.map((c, i) => (
               <Fragment key={c.course_id}>
-                {(i === 0 || courses[i - 1].semester !== c.semester) && (
+                {(i === 0 || courses[i - 1].semester !== c.semester || courses[i - 1].year !== c.year) && (
                   <tr><td colSpan={4} style={{ background: "var(--bg-surface-2)", fontWeight: 600 }}>
-                    {t("Year")} {user?.study_year || c.year || "?"} · {typeof c.semester === "number" || /^\d+$/.test(String(c.semester)) ? `${t("Semester")} ${c.semester}` : (c.semester || "No semester")}
+                    {t("Year")} {c.year || user?.study_year || "?"} · {typeof c.semester === "number" || /^\d+$/.test(String(c.semester)) ? `${t("Semester")} ${c.semester}` : (c.semester || "No semester")}
                   </td></tr>
                 )}
                 <tr>

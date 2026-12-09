@@ -62,15 +62,16 @@ def course_year(course):
 
 
 @router.get("/api/student/courses")
-def available_courses(student=Depends(security.require_student), db: Session = Depends(get_db)):
-    """The courses of the student's own study year in their college, with their current request status."""
+def available_courses(year: Optional[str] = None, student=Depends(security.require_student), db: Session = Depends(get_db)):
+    """Courses of the student's college with their current request status. Default: the student's own study year;
+    ?year=N another year, ?year=all every year (e.g. a course failed earlier). The student registers manually."""
     q = db.query(models.Course).join(models.Department, models.Course.department_id == models.Department.department_id)
     if student.faculty_id:
         q = q.filter(models.Department.faculty_id == student.faculty_id)
     mine = {e.course_id: e for e in db.query(models.StudentEnrollment).filter_by(student_id=student.user_id)}
     out = []
     rows = [c for c in q.filter(models.Course.status == "active").order_by(models.Course.semester, models.Course.code).all()
-            if course_year(c) == student.study_year]
+            if year == "all" or course_year(c) == (int(year) if year and year.isdigit() else student.study_year)]
     # each department has its own study plan: show the student's own department's courses of their year
     # (a department with no plan for that year -> the whole college's courses of that year, as before)
     own = [c for c in rows if c.department_id == student.department_id]
@@ -78,12 +79,12 @@ def available_courses(student=Depends(security.require_student), db: Session = D
         rows = own
     for c in rows:
         e = mine.get(c.course_id)
-        out.append({**_course_row(c), "year": student.study_year, "semester": semester_number(c) or c.semester,
+        out.append({**_course_row(c), "year": course_year(c) or student.study_year, "semester": semester_number(c) or c.semester,
                     "same_department": c.department_id == student.department_id,
                     "classes": _classes(db, c.course_id, student.student_group),
                     "status": e.status if e else None, "enrollment_id": e.enrollment_id if e else None,
                     "note": e.decision_note if e and e.status == "rejected" else None})
-    out.sort(key=lambda r: (r["semester"] if isinstance(r["semester"], int) else 99, not r["same_department"], r["code"]))
+    out.sort(key=lambda r: (r["year"] or 0, r["semester"] if isinstance(r["semester"], int) else 99, not r["same_department"], r["code"]))
     return out
 
 
@@ -94,8 +95,6 @@ def request_enrollment(payload: EnrollRequest, student=Depends(security.require_
         raise HTTPException(status_code=404, detail="Course not found")
     if student.faculty_id and course.faculty_id != student.faculty_id:
         raise HTTPException(status_code=403, detail="That course belongs to another college")
-    if course_year(course) != student.study_year:
-        raise HTTPException(status_code=403, detail="That course is not for your study year")
     e = db.query(models.StudentEnrollment).filter_by(student_id=student.user_id, course_id=course.course_id).first()
     if e and e.status in ("pending", "approved"):
         raise HTTPException(status_code=409, detail=f"Already {e.status}")

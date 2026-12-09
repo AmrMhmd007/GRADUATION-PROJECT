@@ -55,3 +55,20 @@ def test_student_list_reports_activation(client, admin_token, db_session):
     _mk(db_session)
     rows = client.get("/api/students", headers=H(admin_token)).json()
     assert {r["email"]: r["activated"] for r in rows}["sara@aiu.is"] is True
+
+
+def test_student_picks_courses_from_other_years(client, db_session):
+    f = models.Faculty(name="Eng2"); db_session.add(f); db_session.flush()
+    d = models.Department(faculty_id=f.faculty_id, name="ECE2"); db_session.add(d); db_session.flush()
+    st = models.User(name="Fail Student", email="fail@aiu.is", role="student", password_hash=security.hash_password("pw123456"),
+                     faculty_id=f.faculty_id, department_id=d.department_id, study_year=5, must_change_password=False)
+    c3 = models.Course(code="T301", name="Old course", level="3", department_id=d.department_id, status="active")
+    c5 = models.Course(code="T501", name="Year five", level="5", department_id=d.department_id, status="active")
+    db_session.add_all([st, c3, c5]); db_session.commit()
+    tok = client.post("/api/auth/login", json={"email": "fail@aiu.is", "password": "pw123456"}).json()["access_token"]
+    own = {c["code"] for c in client.get("/api/student/courses", headers=H(tok)).json()}
+    assert own == {"T501"}                                  # nothing is registered for them; just listed
+    assert {c["code"] for c in client.get("/api/student/courses?year=all", headers=H(tok)).json()} == {"T301", "T501"}
+    assert not client.get("/api/student/timetable", headers=H(tok)).json()["enrollments"]
+    r = client.post("/api/student/enrollments", json={"course_id": c3.course_id}, headers=H(tok))
+    assert r.status_code == 201
