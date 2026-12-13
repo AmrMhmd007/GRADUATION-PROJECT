@@ -2,7 +2,7 @@
 # Runs ON the Pi (called by deploy_pi.sh): install, apply the room/lock settings, restart, show the log.
 set -e
 cd "$(dirname "$0")"
-sudo ./install.sh
+sudo bash ./install.sh
 ENVF=/etc/aiu-face-node/node.env
 setkv() { sudo sed -i "/^$1=/d" "$ENVF"; echo "$1=$2" | sudo tee -a "$ENVF" >/dev/null; }
 setkv AIU_LOCK_DRIVER gpio
