@@ -17,6 +17,9 @@ StateDirectory=aiu-face-node
 ProtectHome=true
 PrivateTmp=true
 SupplementaryGroups=video gpio
+# lgpio writes its pipes into LG_WD; the app folder is read-only under ProtectSystem=strict
+Environment=LG_WD=/var/lib/aiu-face-node
+Environment=GPIOZERO_PIN_FACTORY=lgpio
 
 [Install]
 WantedBy=multi-user.target
