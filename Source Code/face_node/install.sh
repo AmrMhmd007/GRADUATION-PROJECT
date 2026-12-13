@@ -36,7 +36,7 @@ fi
 
 echo "-- installing system packages"
 apt-get update -qq
-apt-get install -y -qq python3-venv python3-pip python3-picamera2 python3-libcamera curl >/dev/null
+apt-get install -y -qq python3-venv python3-pip python3-picamera2 python3-libcamera python3-lgpio python3-gpiozero curl >/dev/null
 
 echo "-- creating user and folders"
 id aiu >/dev/null 2>&1 || useradd -r -m -s /usr/sbin/nologin aiu

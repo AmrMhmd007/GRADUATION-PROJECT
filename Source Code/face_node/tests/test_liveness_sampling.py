@@ -38,12 +38,12 @@ class FakeCore:
         return {"shape68": shape68}
 
 
-def test_detects_every_fourth_frame_but_samples_every_frame_for_blinks():
+def test_detects_every_nth_frame_but_samples_every_frame_for_blinks():
     core = FakeCore()
     lv = BlinkLiveness(core)
     frame = np.zeros((10, 10, 3), dtype=np.uint8)
     for i in range(24):
         FakeCore.height = 0.3 if 10 <= i <= 12 else 1.5       # eyes close for 3 frames
         lv.add(frame)
-    assert core.detections == 6 and core.shape_calls == 24      # detector 1/4 of the time, landmarks on every frame
+    assert core.detections == 3 and core.shape_calls == 24      # detector 1/10 of the time, landmarks on every frame
     assert lv.passed() is True

@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
-BLINK_DROP = 0.85     # EAR below this fraction of the open-eye baseline counts as closed
-RECOVER = 0.85        # and must come back above this fraction
+BLINK_DROP = 0.90     # EAR below this fraction of the open-eye baseline counts as closed
+RECOVER = 0.88        # and must come back above this fraction
 MIN_FRAMES = 6
 MAX_CENTER_SHIFT = 0.35   # fraction of face width the face may move: guards against swapping faces mid-check
 
@@ -59,7 +59,7 @@ class BlinkLiveness:
         self.ears, self.centers, self.widths = [], [], []
         self._rect, self._n = None, 0
 
-    DETECT_EVERY = 4     # face detection is the slow part: re-detect every 4th frame, reuse the box in between
+    DETECT_EVERY = 10    # face detection is the slow part: re-detect every 4th frame, reuse the box in between
                          # (landmarks on a known box are fast), so a 150-300 ms blink is sampled several times
 
     def add(self, frame_rgb) -> None:
@@ -79,6 +79,12 @@ class BlinkLiveness:
         self.ears.append(ear_from_68(pts))
         self.centers.append(((rect.left() + rect.right()) / 2, (rect.top() + rect.bottom()) / 2))
         self.widths.append(rect.width())
+
+    def summary(self) -> str:
+        e = [x for x in self.ears if x is not None]
+        if not e:
+            return f"frames={len(self.ears)} no usable face frames"
+        return f"frames={len(self.ears)} usable={len(e)} ear min={min(e):.2f} max={max(e):.2f}"
 
     def passed(self) -> bool:
         return detect_blink(self.ears) and same_person_position(self.centers, self.widths)

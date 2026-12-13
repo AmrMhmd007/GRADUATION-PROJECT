@@ -104,7 +104,7 @@ class BackendClient:
             data = self._post("/api/face/node/monitor", {"door_code": self.cfg.door_code, "events": events})
         except BackendError:
             return None
-        return bool(data.get("stream")), bool(data.get("unlock"))
+        return bool(data.get("stream")), bool(data.get("unlock")), bool(data.get("lock"))
 
     def send_frame(self, jpeg: bytes) -> bool:
         try:
@@ -123,6 +123,10 @@ class BackendClient:
             return None
         self.session_open = bool(d.get("session_open"))
         return bool(d.get("armed")), str(d.get("reason", ""))[:120]
+
+    def lock_state(self, locked: bool) -> None:
+        """The relay really opened/closed: keep the dashboard's Locked/Unlocked in step with the physical lock."""
+        self._post("/api/face/node/lock_state", {"door_code": self.cfg.door_code, "locked": bool(locked)})
 
     def occupancy(self, occupied: bool, motion: bool = None, sound: bool = None) -> None:
         """Room module -> backend: is anyone inside? (Door.occupied). Raises BackendError on failure."""

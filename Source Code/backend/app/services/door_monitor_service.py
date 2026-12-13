@@ -27,7 +27,7 @@ _doors: dict[str, dict] = {}
 
 def _d(code: str) -> dict:
     return _doors.setdefault(code, {"events": collections.deque(maxlen=MAX_EVENTS), "watch_until": 0.0, "armed_until": 0.0,
-                                    "frame": None, "frame_at": 0.0, "node_seen": 0.0, "seq": 0, "watch_started": False, "unlock_until": 0.0})
+                                    "frame": None, "frame_at": 0.0, "node_seen": 0.0, "seq": 0, "watch_started": False, "unlock_until": 0.0, "lock_until": 0.0})
 
 
 def reset() -> None:  # tests
@@ -138,5 +138,22 @@ def take_unlock(code: str, now: float | None = None) -> bool:
         d = _d(code)
         if d["unlock_until"] > now:
             d["unlock_until"] = 0.0
+            return True
+        return False
+
+
+def request_lock(code: str, now: float | None = None) -> None:
+    """Admin pressed Lock: the node secures the door at its next poll (only while still fresh)."""
+    now = now if now is not None else time.time()
+    with _lock:
+        _d(code)["lock_until"] = now + UNLOCK_TTL
+
+
+def take_lock(code: str, now: float | None = None) -> bool:
+    now = now if now is not None else time.time()
+    with _lock:
+        d = _d(code)
+        if d.get("lock_until", 0.0) > now:
+            d["lock_until"] = 0.0
             return True
         return False

@@ -262,9 +262,15 @@ class RoomRunner:
                 log.warning("occupancy report failed: %s", type(exc).__name__)
 
     def run(self, stop: threading.Event, period: float = 0.05):
+        log.info("room module running (red blinks until a lecturer is granted)")
         try:
             while not stop.is_set():
-                self.step()
+                try:
+                    self.step()
+                except Exception:
+                    log.exception("room step failed (will retry)")
+                    stop.wait(1.0)
+                    continue
                 stop.wait(period)
         finally:
             self.io.close()

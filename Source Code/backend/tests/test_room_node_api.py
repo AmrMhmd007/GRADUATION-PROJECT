@@ -88,3 +88,16 @@ def test_rooms_default_online_admin_offline_sticks_and_problem_offline_recovers(
         assert d.online is True                                      # recovers by itself
     finally:
         db.close()
+
+
+def test_node_lock_state_follows_the_physical_lock(client, db_session):
+    d = _door(db_session)                                        # starts locked
+    body = {"door_code": "R1", "locked": False}
+    assert client.post("/api/face/node/lock_state", json=body).status_code == 403
+    assert client.post("/api/face/node/lock_state", json=body, headers=NODE).status_code == 200
+    db_session.expire_all()
+    assert db_session.get(models.Door, d.door_id).locked is False
+    client.post("/api/face/node/lock_state", json={**body, "locked": True}, headers=NODE)
+    db_session.expire_all()
+    assert db_session.get(models.Door, d.door_id).locked is True
+    assert client.post("/api/face/node/lock_state", json={**body, "door_code": "NOPE"}, headers=NODE).status_code == 404

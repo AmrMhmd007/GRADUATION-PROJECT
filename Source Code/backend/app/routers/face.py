@@ -306,6 +306,24 @@ def node_occupancy(p: NodeOccupancy, db: Session = Depends(get_db)):
     return {"ok": True, "occupied": door.occupied}
 
 
+class NodeLockState(BaseModel):
+    door_code: str = Field(min_length=1, max_length=50)
+    locked: bool
+
+
+@router.post("/node/lock_state", dependencies=[Depends(require_node_key)])
+def node_lock_state(p: NodeLockState, db: Session = Depends(get_db)):
+    """The node reports that the relay really opened/closed the lock, so the dashboard's Locked/Unlocked follows
+    the physical door (including the automatic re-lock after a grant and the room module securing it)."""
+    door = db.query(models.Door).filter(models.Door.code == p.door_code).first()
+    if door is None:
+        raise HTTPException(status_code=404, detail="Unknown door")
+    door.locked = bool(p.locked)
+    door.last_seen = datetime.datetime.utcnow()
+    db.commit()
+    return {"ok": True, "locked": door.locked}
+
+
 @router.get("/node/templates", dependencies=[Depends(require_node_key)])
 def node_templates(known_etag: Optional[str] = None, db: Session = Depends(get_db)):
     """Template cache for door nodes (local matching). Node-key protected; send over HTTPS in production.

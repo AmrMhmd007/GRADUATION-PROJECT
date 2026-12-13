@@ -14,6 +14,7 @@ faces, failed/unsupported liveness, or anything not exactly GRANT => the door st
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import sys
 import threading
@@ -33,7 +34,7 @@ from template_store import TemplateStore
 log = logging.getLogger("aiu.node")
 PROC_WIDTH = 640           # frames are downscaled so HOG detection stays fast on a Pi 4
 MAX_HOLD_SECONDS = 6 * 3600   # a lecture hold never lasts longer than this (matches the backend cap)
-MIN_FACE_WIDTH = 70        # px at PROC_WIDTH; further away than this is not an access attempt
+MIN_FACE_WIDTH = int(os.environ.get("AIU_MIN_FACE_WIDTH", "50"))   # px at PROC_WIDTH; further away than this is not an access attempt
 
 
 @dataclass
@@ -80,6 +81,8 @@ class FaceDoorNode:
                     live.add(f)
                 if self.clock() >= end:
                     break
+                if live and len(frames) >= 8 and live.passed():
+                    break          # blink seen: do not keep the person waiting for the rest of the window
                 self.sleep(0.05)
         except CameraError as exc:
             log.error("camera failure: %s", exc)
@@ -106,6 +109,8 @@ class FaceDoorNode:
 
         # Honest liveness: only ever claim True when a blink was actually observed.
         liveness_passed = bool(live.passed()) if live else False
+        if live and not liveness_passed:
+            log.info("liveness not passed: %s", live.summary() if hasattr(live, "summary") else "")
 
         # Local recognition: who does this look like? Only a HINT sent along with the embedding; if the
         # cache is empty/stale/unsure we send no claim and the backend identifies the face itself.
@@ -145,7 +150,7 @@ class FaceDoorNode:
             unlocked = self.lock.open_for(min(float(hold), MAX_HOLD_SECONDS))
             self._note("granted", f"Lecture started: door held open for {int(min(hold, MAX_HOLD_SECONDS)) // 60} min")
         else:
-            unlocked = self.lock.unlock(cfg.unlock_seconds)
+            unlocked = self.lock.open_for(cfg.unlock_seconds)   # returns at once; the relay closes on a timer
         acked = self.client.ack(reply["event_id"], unlocked)
         if not acked:
             log.warning("ack for event %s could not be delivered", reply["event_id"])
@@ -208,6 +213,14 @@ class FaceDoorNode:
             self._note("granted", "Admin approved the entry" if ok else "Admin approved but the lock did not respond")
         threading.Thread(target=_open, daemon=True, name="admin-unlock").start()
 
+    def _admin_lock(self):
+        """Admin pressed Lock on the dashboard: de-energise the relay now (a lecture hold is cancelled)."""
+        secure = getattr(self.lock, "secure", None)
+        if secure:
+            secure()
+        log.info("admin locked the door")
+        self._note("admin_unlock", "Admin locked the door")
+
     def _note(self, kind, text=""):
         if self.monitor is not None:
             self.monitor.event(kind, text)
@@ -216,6 +229,7 @@ class FaceDoorNode:
         threading.Thread(target=self._schedule_loop, args=(stop,), daemon=True, name="schedule").start()
         if self.monitor is not None:
             self.monitor.on_unlock = self._admin_unlock
+            self.monitor.on_lock = self._admin_lock
             self._note("node_started", "Door node started")
             threading.Thread(target=self.monitor.run, args=(stop,), daemon=True, name="monitor").start()
         if self.room_runner is not None:
@@ -286,7 +300,10 @@ def main() -> int:
     camera, lock = LatestFrameCamera(make_camera(cfg)), make_lock(cfg)
     client = BackendClient(cfg)
     monitor = Monitor(cfg, client, camera)
+    lock.on_state = client.lock_state
     room, runner = make_room(cfg, lock, client, note_fn=monitor.event)
+    log.info("room module: %s (LED pins R/G/Y=%s, PIR=%s, sound=%s, buzzer=%s); lock relay pin %s",
+             cfg.room_driver, cfg.room_led_pins, cfg.room_pir_pins, cfg.room_sound_pins, cfg.room_buzzer_pin, cfg.lock_gpio_pin)
     try:
         FaceDoorNode(cfg, camera, lock, client, store=TemplateStore(cfg.template_cache, cfg.node_key),
                      profiles=ProfileStore(cfg.profile_dir, cfg.node_key), monitor=monitor,

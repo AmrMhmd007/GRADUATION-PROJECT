@@ -8,7 +8,25 @@ import time
 log = logging.getLogger("aiu.lock")
 
 
-class DryRunLock:
+class _StateReporter:
+    """Tells the backend when the door really locks/unlocks (on_state(locked) is set by the node). Never blocks the caller."""
+    on_state = None
+
+    def _emit(self, locked: bool) -> None:
+        cb = self.on_state
+        if cb is None:
+            return
+        import threading
+
+        def _run():
+            try:
+                cb(locked)
+            except Exception as exc:
+                log.warning("lock state report failed: %s", type(exc).__name__)
+        threading.Thread(target=_run, daemon=True, name="lock-state").start()
+
+
+class DryRunLock(_StateReporter):
     name = "dryrun"
 
     def __init__(self):
@@ -30,7 +48,7 @@ class DryRunLock:
         log.warning("DRY-RUN: door would be secured (locked) now")
 
 
-class GpioRelayLock:
+class GpioRelayLock(_StateReporter):
     name = "gpio"
 
     def __init__(self, pin: int, active_high: bool = True, device_factory=None):
@@ -46,6 +64,7 @@ class GpioRelayLock:
     def unlock(self, seconds: float) -> bool:
         try:
             self._dev.on()
+            self._emit(False)
             time.sleep(seconds)
             return True
         except Exception:
@@ -54,6 +73,7 @@ class GpioRelayLock:
         finally:
             try:
                 self._dev.off()      # always re-lock, even after errors
+                self._emit(True)
             except Exception:
                 log.exception("relay off failed")
 
@@ -68,6 +88,7 @@ class GpioRelayLock:
                 return True
             try:
                 self._dev.on()
+                self._emit(False)
             except Exception:
                 log.exception("relay failure")
                 return False
@@ -77,6 +98,7 @@ class GpioRelayLock:
             def _off():
                 try:
                     self._dev.off()
+                    self._emit(True)
                 except Exception:
                     log.exception("relay off failed")
             self._hold_timer = threading.Timer(seconds, _off)
@@ -93,6 +115,7 @@ class GpioRelayLock:
             self._hold_end = 0.0
             try:
                 self._dev.off()
+                self._emit(True)
             except Exception:
                 log.exception("relay off failed")
 

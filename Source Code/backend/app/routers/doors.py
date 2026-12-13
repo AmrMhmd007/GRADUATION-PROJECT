@@ -293,6 +293,12 @@ def override_door(door_id: int, payload: schemas.DoorOverrideRequest, db: Sessio
         raise HTTPException(status_code=400, detail="action must be 'lock' or 'unlock'")
 
     sent = mqtt_service.publish_override(door.code, payload.action)
+    # Door nodes that talk HTTP (the Raspberry Pi) pick the command up on their next poll (about a second).
+    from ..services import door_monitor_service as _mon
+    if payload.action == "lock":
+        _mon.request_lock(door.code)
+    else:
+        _mon.approve_unlock(door.code)
 
     # Log the override attempt regardless of delivery, so there's an audit
     # trail even if the broker/node didn't acknowledge it. Evidence marks

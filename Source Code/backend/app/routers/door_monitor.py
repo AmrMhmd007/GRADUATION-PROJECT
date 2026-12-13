@@ -41,11 +41,12 @@ def node_monitor(payload: NodeMonitorIn, db: Session = Depends(get_db)):
     if door is not None:
         door_heartbeat.touch(db, door)          # a talking node means an online door
     if not settings.DOOR_LIVE_VIEW_ENABLED:
-        return {"stream": False, "unlock": mon.take_unlock(payload.door_code)}
+        return {"stream": False, "unlock": mon.take_unlock(payload.door_code), "lock": mon.take_lock(payload.door_code)}
     for e in payload.events:
         if e.kind in _EVENT_KINDS:
             mon.add_event(payload.door_code, e.kind, e.text)
-    return {"stream": mon.node_poll(payload.door_code), "unlock": mon.take_unlock(payload.door_code)}
+    return {"stream": mon.node_poll(payload.door_code), "unlock": mon.take_unlock(payload.door_code),
+            "lock": mon.take_lock(payload.door_code)}
 
 
 @router.post("/api/face/node/monitor/frame", dependencies=[Depends(require_node_key)])

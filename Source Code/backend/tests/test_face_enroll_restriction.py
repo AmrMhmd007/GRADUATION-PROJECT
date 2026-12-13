@@ -172,7 +172,8 @@ def test_only_one_face_route_can_create_a_credential():
         ("/api/face/node/verify", ("POST",)),          # decision only, creates no credential
         ("/api/face/node/ack", ("POST",)),
         ("/api/face/node/monitor", ("POST",)),         # status events + "should I stream?", creates no credential
-        ("/api/face/node/occupancy", ("POST",)),       # room sensors: sets Door.occupied only, creates no credential
+        ("/api/face/node/occupancy", ("POST",)),
+        ("/api/face/node/lock_state", ("POST",)),       # node reports the relay state: sets Door.locked only, creates no credential
         ("/api/face/node/monitor/frame", ("POST",)),   # live-view frame, in memory only, creates no credential
     }
 
