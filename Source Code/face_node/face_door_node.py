@@ -166,8 +166,11 @@ class FaceDoorNode:
             raise
         faces = self.core.detect_faces(f)
         seen = bool(faces) and faces[0][0].width() >= MIN_FACE_WIDTH
+        if seen != getattr(self, "_seen_prev", False):
+            self._seen_prev = seen
+            log.info("camera: %s", "face in front of the door" if seen else "nobody in front of the door")
         if seen and self.room is not None:
-            self.room.on_face(2.0)
+            self.room.on_face(4.0)
         return seen
 
     def sync_templates(self) -> bool:
@@ -272,7 +275,7 @@ def make_room(cfg, lock, client, note_fn=None):
     if cfg.room_driver == "off":
         return None, None
     import room as room_mod
-    rcfg = room_mod.RoomCfg(check_every=cfg.room_check_every, empty_after=cfg.room_empty_after, warn=cfg.room_warn)
+    rcfg = room_mod.RoomCfg(grant_show=max(4.0, cfg.unlock_seconds + 1.0), check_every=cfg.room_check_every, empty_after=cfg.room_empty_after, warn=cfg.room_warn)
     if cfg.room_driver == "gpio":
         pins = room_mod.RoomPins(pir=cfg.room_pir_pins, sound=cfg.room_sound_pins, red=cfg.room_led_pins[0],
                                  green=cfg.room_led_pins[1], yellow=cfg.room_led_pins[2], buzzer=cfg.room_buzzer_pin,
