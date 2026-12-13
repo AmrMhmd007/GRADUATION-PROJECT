@@ -257,6 +257,8 @@ class RoomRunner:
         s = self.io.read(now)
         self._last_sample = s
         c = self.ctrl
+        if getattr(self.lock, "is_open", False) and c.state == "WAITING":
+            c.on_grant(now)          # the door was opened by ANY route (face, admin, lecture): green on
         c.update(now, s, bool(self.session_open_fn()))
         for colour, mode in c.leds.items():
             self.io.set_led(colour, mode)

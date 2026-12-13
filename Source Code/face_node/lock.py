@@ -9,6 +9,7 @@ log = logging.getLogger("aiu.lock")
 
 
 class _StateReporter:
+    is_open = False          # True while the relay is energised (door physically unlocked)
     """Tells the backend when the door really locks/unlocks (on_state(locked) is set by the node). Never blocks the caller."""
     on_state = None
 
@@ -64,6 +65,7 @@ class GpioRelayLock(_StateReporter):
     def unlock(self, seconds: float) -> bool:
         try:
             self._dev.on()
+            self.is_open = True
             self._emit(False)
             time.sleep(seconds)
             return True
@@ -73,6 +75,7 @@ class GpioRelayLock(_StateReporter):
         finally:
             try:
                 self._dev.off()      # always re-lock, even after errors
+                self.is_open = False
                 self._emit(True)
             except Exception:
                 log.exception("relay off failed")
@@ -88,6 +91,7 @@ class GpioRelayLock(_StateReporter):
                 return True
             try:
                 self._dev.on()
+                self.is_open = True
                 self._emit(False)
             except Exception:
                 log.exception("relay failure")
@@ -98,6 +102,7 @@ class GpioRelayLock(_StateReporter):
             def _off():
                 try:
                     self._dev.off()
+                    self.is_open = False
                     self._emit(True)
                 except Exception:
                     log.exception("relay off failed")
@@ -115,6 +120,7 @@ class GpioRelayLock(_StateReporter):
             self._hold_end = 0.0
             try:
                 self._dev.off()
+                self.is_open = False
                 self._emit(True)
             except Exception:
                 log.exception("relay off failed")

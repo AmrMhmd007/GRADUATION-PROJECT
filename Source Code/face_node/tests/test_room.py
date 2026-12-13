@@ -136,3 +136,25 @@ def test_red_blinks_only_while_a_face_is_in_front_and_stays_steady_after_a_refus
     c.on_face(5.0); c.update(11.0, R.Sample(), False)
     c.on_grant(11.0); c.update(11.1, R.Sample(), False)
     assert c.leds["green"] == "on" and c.leds["red"] == "off"
+
+
+def test_green_turns_on_whenever_the_lock_is_open_by_any_route():
+    class Lock:
+        is_open = False
+        def secure(self): pass
+    class IO:
+        def __init__(self): self.led_modes = {}; self.beeps = []
+        def read(self, now): return R.Sample()
+        def set_led(self, c, m): self.led_modes[c] = m
+        def beep(self, k): self.beeps.append(k)
+        def close(self): pass
+    class Client:
+        def occupancy(self, *a, **k): pass
+    lock, io = Lock(), IO()
+    t = [0.0]
+    run = R.RoomRunner(R.RoomController(R.RoomCfg(grant_show=4)), io, lock, Client(), lambda: False, clock=lambda: t[0])
+    run.step()
+    assert io.led_modes["green"] == "off"
+    lock.is_open = True                    # e.g. an admin let someone in: no face attempt involved
+    t[0] = 1.0; run.step()
+    assert io.led_modes["green"] == "on" and io.led_modes["red"] == "off"
