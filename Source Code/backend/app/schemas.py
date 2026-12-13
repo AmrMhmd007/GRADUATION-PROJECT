@@ -461,6 +461,7 @@ class DoorOut(BaseModel):
     floor: Optional[str] = None
     fail_mode: str
     online: bool
+    maintenance: bool = False   # switched off by an admin on purpose (vs. offline because of a problem)
     locked: bool
     last_seen: Optional[datetime.datetime]
     category: str  # "critical" | "access_service"

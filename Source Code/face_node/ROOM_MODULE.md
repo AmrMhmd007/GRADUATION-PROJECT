@@ -9,7 +9,7 @@ In `/etc/aiu-face-node/node.env` (see `node.env.example`):
 AIU_ROOM=dryrun        # first: logs only, nothing driven
 AIU_ROOM=gpio          # real LEDs + sensors
 AIU_LOCK_DRIVER=gpio
-AIU_LOCK_GPIO_PIN=26
+AIU_LOCK_GPIO_PIN=18
 AIU_LOCK_ACTIVE_HIGH=false   # blue JQC3F relay module: switches ON when IN is LOW
 ```
 Then `sudo systemctl restart aiu-face-node` and watch `journalctl -u aiu-face-node -f`.
@@ -19,7 +19,7 @@ Then `sudo systemctl restart aiu-face-node` and watch `journalctl -u aiu-face-no
 |---|---|
 | PIR 1 (door side) / PIR 2 (up to 4 supported: GPIO13 (33), 19 (35)) | GPIO5 (29) / GPIO6 (31) |
 | Sound 1 / 2 (D0) | GPIO16 (36) / 20 (38) |
-| Relay IN | GPIO26 (37) |
+| Relay IN | GPIO18 (12) |
 | Red / green / yellow LED (220 ohm each) | GPIO17 (11) / 27 (13) / 22 (15) |
 | Active buzzer | GPIO23 (16) |
 PIR and relay VCC: 5V (pin 2/4). Sound VCC: 3.3V (pin 1). Common GND. The solenoid has its own 12V supply

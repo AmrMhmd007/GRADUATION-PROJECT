@@ -49,7 +49,7 @@ def create_door(payload: schemas.DoorCreate, db: Session = Depends(get_db),
     is_room = payload.category == "access_service"
     door = models.Door(
         code=payload.code, name=payload.name, building=payload.building, floor=payload.floor,
-        fail_mode=payload.fail_mode, category=payload.category, online=False, locked=True,
+        fail_mode=payload.fail_mode, category=payload.category, online=True, locked=True,
         ac_enabled=is_room and payload.ac_enabled,
         light_enabled=is_room and payload.light_enabled,
     )
@@ -167,7 +167,7 @@ async def import_doors(file: UploadFile = File(...), db: Session = Depends(get_d
 
         door = models.Door(
             code=code, name=name, building=building, floor=floor, fail_mode=fail_mode,
-            category=_classify(name, category_raw), online=False, locked=True,
+            category=_classify(name, category_raw), online=True, locked=True,
         )
         db.add(door)
         existing_codes.add(code)
@@ -413,17 +413,16 @@ def delete_plug(door_id: int, plug_id: int, db: Session = Depends(get_db),
 @router.post("/{door_id}/status", response_model=schemas.DoorOut)
 def set_door_status(door_id: int, payload: schemas.DoorStatusUpdate, db: Session = Depends(get_db),
                      admin=Depends(security.require_admin)):
-    """Manual online/offline override for demo/testing use — e.g. forcing a
-    door back "online" without waiting for a real MQTT status message, or
-    marking one offline for maintenance. Note the Phase 7 staleness watchdog
-    will flip it back to offline again if nothing real reports in within
-    DOOR_STALE_AFTER_SECONDS, since this only sets the flag, it doesn't fake
-    an ongoing heartbeat.
+    """Rooms are online by default, so an admin never has to switch one on. This is the deliberate switch:
+    online=False takes the room offline for maintenance and it STAYS offline (heartbeats and node messages do not bring
+    it back) until an admin sets online=True. A room that is offline because of a problem (a node that stopped
+    reporting) comes back by itself when the node talks again.
     """
     door = db.query(models.Door).filter(models.Door.door_id == door_id).first()
     if not door:
         raise HTTPException(status_code=404, detail="Door not found")
     door.online = payload.online
+    door.maintenance = not payload.online
     if payload.online:
         door.last_seen = datetime.datetime.utcnow()
     db.commit()

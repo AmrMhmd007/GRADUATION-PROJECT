@@ -220,7 +220,7 @@ def _on_message(client, userdata, msg):
 
         if msg.topic.endswith("/status"):
             payload = msg.payload.decode("utf-8", errors="ignore")
-            door.online = (payload == "online")
+            door.online = (payload == "online") and not getattr(door, "maintenance", False)
             door.last_seen = _utcnow()
             db.commit()
 

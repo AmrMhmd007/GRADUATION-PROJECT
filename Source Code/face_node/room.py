@@ -72,6 +72,7 @@ class RoomController:
         self.state = "WAITING"
         self.leds = {"red": "blink", "green": "off", "yellow": "off"}
         self.pending_beeps: list = []
+        self.notes: list = []           # (kind, text) for the Door Monitor; drained by the runner
         self.want_secure = False        # set True once when the room should be locked now
         self.occupied = False
         self.report_due = False         # set True when the occupancy value changed or a periodic check is due
@@ -96,6 +97,7 @@ class RoomController:
         occ = (now - self._last_active) < self.cfg.empty_after and self._last_active > 0
         if occ != self.occupied:
             self.occupied, self.report_due = occ, True
+            self.notes.append(("room_occupancy", "Someone is inside" if occ else "Room looks empty"))
 
         c = self.cfg
         if self.state == "GRANTED" and now - self._t_state >= c.grant_show:
@@ -131,6 +133,9 @@ class RoomController:
         if st == "WARNING":
             self.pending_beeps.append("warn")
         log.info("room state -> %s", st)
+        self.notes.append(("room_state", {"WAITING": "Door secured, waiting for the lecturer", "GRANTED": "Access granted",
+                                          "SESSION": "Lecture in progress", "CLOSING": "Lecture ended, watching the room",
+                                          "WARNING": "Room is empty: door will be secured soon"}[st]))
 
 
 # ------------------------------------------------------------------------------------------------
@@ -223,8 +228,9 @@ class GpioRoomIO:
 class RoomRunner:
     """Glues the controller to the hardware, the lock and the backend. Runs in its own thread."""
 
-    def __init__(self, ctrl: RoomController, io, lock, client, session_open_fn, clock=time.monotonic):
+    def __init__(self, ctrl: RoomController, io, lock, client, session_open_fn, clock=time.monotonic, note_fn=None):
         self.ctrl, self.io, self.lock, self.client = ctrl, io, lock, client
+        self.note_fn = note_fn
         self.session_open_fn, self.clock = session_open_fn, clock
         self._last_sample = Sample()
 
@@ -236,6 +242,10 @@ class RoomRunner:
         c.update(now, s, bool(self.session_open_fn()))
         for colour, mode in c.leds.items():
             self.io.set_led(colour, mode)
+        while c.notes:
+            kind, text = c.notes.pop(0)
+            if self.note_fn:
+                self.note_fn(kind, text)
         while c.pending_beeps:
             self.io.beep(c.pending_beeps.pop(0))
         if c.want_secure:

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../AuthContext";
 import { api, mediaUrl, setToken, ApiError } from "../api/client";
+import { beep, setSoundEnabled, soundEnabled } from "./notifySound";
 
 function initialsOf(nameOrEmail) {
   if (!nameOrEmail) return "?";
@@ -13,6 +14,7 @@ function initialsOf(nameOrEmail) {
 export default function AccountMenu() {
   const { user, refreshProfile, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const [soundOn, setSoundOn] = useState(soundEnabled());
   const rootRef = useRef(null);
   // Close with Esc or by clicking/tapping anywhere outside the menu.
   useEffect(() => {
@@ -649,6 +651,12 @@ export default function AccountMenu() {
           </label>
           {photoErr && <div className="form-error">{photoErr}</div>}
 
+          {user?.role === "admin" && (
+            <button type="button" className="account-dropdown-action" aria-pressed={soundOn}
+                    onClick={() => { const v = !soundOn; setSoundEnabled(v); setSoundOn(v); if (v) beep("info"); }}>
+              Notification sound: {soundOn ? "on" : "off"}
+            </button>
+          )}
           {!showProfileForm ? (
             <button type="button" className="account-dropdown-action" onClick={openProfileForm}>
               Edit name / email

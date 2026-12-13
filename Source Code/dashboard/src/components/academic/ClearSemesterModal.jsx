@@ -7,8 +7,18 @@ import ReauthFields from "./ReauthFields";
 const SCOPES = [
   { id: "schedule", title: "Weekly classes only", text: "Removes every class time. Keeps courses, rooms and departments, so you can upload the new timetable onto them." },
   { id: "courses", title: "Classes + courses + rooms", text: "Back to an almost empty screen. Courses and rooms that students, attendance or other data still use are kept and listed." },
+  { id: "courses_all", title: "Everything, including courses still in use", text: "Also deletes the registrations, lectures and attendance records attached to the college's courses, so no course is left behind. Cannot be undone.", danger: true },
   { id: "enrollments", title: "Students' registrations", text: "Removes registration requests and approvals for a new term. Attendance history is kept." },
 ];
+
+function KeptList({ items }) {
+  if (!items?.length) return null;
+  return (
+    <ul className="muted" style={{ margin: "6px 0 10px 18px" }}>
+      {items.map((c) => <li key={c.code}><strong>{c.code}</strong> {c.name} – kept: {(c.why || []).join(", ")}</li>)}
+    </ul>
+  );
+}
 
 // Start-of-term reset for one college. Shows exactly what will be removed before anything happens and asks for the
 // college name as confirmation. Staff, students and past attendance are never touched.
@@ -34,8 +44,10 @@ export default function ClearSemesterModal({ colleges, onClose, onDone }) {
     try { const r = await api.clearSemester(body(false)); setDone(r); onDone?.(); toast.push("Semester data cleared", "ok"); }
     catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
-  const line = (r) => [`${r.classes} classes`, scope === "courses" && `${r.courses} courses`, scope === "courses" && `${r.rooms} rooms`,
-    scope === "enrollments" && `${r.registrations} registrations`].filter(Boolean).join(" · ");
+  const all = scope === "courses" || scope === "courses_all";
+  const line = (r) => [`${r.classes} classes`, all && `${r.courses} courses`, all && `${r.rooms} rooms`,
+    (scope === "enrollments" || scope === "courses_all") && `${r.registrations ?? 0} registrations`,
+    scope === "courses_all" && `${r.lectures ?? 0} lectures`].filter(Boolean).join(" · ");
 
   return (
     <div className="aa-modal-backdrop" onClick={onClose}>
@@ -47,6 +59,7 @@ export default function ClearSemesterModal({ colleges, onClose, onDone }) {
         {done ? (
           <>
             <p><strong>Done.</strong> Removed {line(done)}{done.kept ? ` · ${done.kept} kept because they are still in use` : ""}.</p>
+            <KeptList items={done.kept_courses} />
             <button type="button" onClick={onClose}>Close</button>
           </>
         ) : (
@@ -59,15 +72,16 @@ export default function ClearSemesterModal({ colleges, onClose, onDone }) {
             {SCOPES.map((o) => (
               <label key={o.id} style={{ display: "block", margin: "6px 0" }}>
                 <input type="radio" name="scope" checked={scope === o.id} onChange={() => { setScope(o.id); setPreview(null); setPassword(""); }} />{" "}
-                <strong>{o.title}</strong><div className="muted" style={{ marginLeft: 22 }}>{o.text}</div>
+                <strong style={o.danger ? { color: "var(--danger, #b42318)" } : undefined}>{o.title}</strong><div className="muted" style={{ marginLeft: 22 }}>{o.text}</div>
               </label>
             ))}
-            <p className="muted">Doctors, students and past attendance are never touched.</p>
+            <p className="muted">Doctors and students are never touched.{scope !== "courses_all" && " Past attendance is kept."}</p>
             {!preview ? (
               <button type="button" disabled={busy || !college} onClick={look}>{busy ? "Checking…" : "Review what will be removed"}</button>
             ) : (
               <>
                 <p><strong>This will remove:</strong> {line(preview)}{preview.kept ? ` · ${preview.kept} will be kept (still in use)` : ""}.</p>
+                <KeptList items={preview.kept_courses} />
                 <ReauthFields password={password} onPassword={setPassword} onEnter={() => password && run()} />
                 <button type="button" disabled={busy || !password} onClick={run}>{busy ? "Clearing…" : "Clear now"}</button>
               </>

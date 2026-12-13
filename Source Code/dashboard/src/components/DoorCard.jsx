@@ -7,7 +7,7 @@ const STATUS_STYLES = {
 };
 
 function statusOf(door) {
-  if (!door.online) return STATUS_STYLES.offline;
+  if (!door.online) return { ...STATUS_STYLES.offline, label: door.maintenance ? "OFFLINE - BY ADMIN" : "OFFLINE - NO SIGNAL" };
   return door.locked ? STATUS_STYLES.locked : STATUS_STYLES.unlocked;
 }
 
@@ -114,7 +114,7 @@ export default function DoorCard({
       {canOverride && (
         <div className="door-actions-secondary">
           <button type="button" className="link-button" disabled={busy} onClick={handleToggleStatus}>
-            Mark {door.online ? "Offline" : "Online"}
+            {door.online ? "Take offline" : door.maintenance ? "Bring back online" : "Mark online"}
           </button>
           {onMonitor && (
             <button type="button" className="link-button" onClick={() => onMonitor(door)}>

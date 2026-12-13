@@ -97,7 +97,7 @@ def test_runner_reports_occupancy_and_secures_the_lock():
 
 def test_config_defaults_and_pin_clash():
     cfg = load_config(dict(ENV))
-    assert cfg.room_driver == "off" and cfg.lock_gpio_pin == 26 and cfg.room_pir_pins == (5, 6)
+    assert cfg.room_driver == "off" and cfg.lock_gpio_pin == 18 and cfg.room_pir_pins == (5, 6)
     assert load_config({**ENV, "AIU_ROOM_PIR_PINS": "5,6,13,19"}).room_pir_pins == (5, 6, 13, 19)
     with pytest.raises(ConfigError):
         load_config({**ENV, "AIU_ROOM_PIR_PINS": "5,6,13,19,20"})
@@ -106,3 +106,14 @@ def test_config_defaults_and_pin_clash():
         load_config({**ENV, "AIU_ROOM": "gpio", "AIU_LOCK_DRIVER": "gpio", "AIU_LOCK_GPIO_PIN": "17"})   # red LED pin
     with pytest.raises(ConfigError):
         load_config({**ENV, "AIU_ROOM": "bad"})
+
+
+def test_state_changes_are_sent_to_the_door_monitor():
+    seen = []
+    c = R.RoomController(R.RoomCfg(grant_show=1, empty_after=5, warn=2))
+    io, client = R.DryRunRoomIO(), type("C", (), {"occupancy": lambda *a: None})()
+    runner = R.RoomRunner(c, io, type("L", (), {"secure": lambda s: None})(), client, lambda: True, clock=lambda: 10.0,
+                          note_fn=lambda k, t: seen.append((k, t)))
+    c.on_grant(10.0)
+    runner.step()
+    assert ("room_state", "Access granted") in seen

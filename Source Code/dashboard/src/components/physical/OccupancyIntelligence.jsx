@@ -312,11 +312,11 @@ export default function OccupancyIntelligence() {
     <div className="ci-root oi-root">
       <div className="oi-head">
         <div>
-          <h2>Occupancy intelligence</h2>
+          <h2>Occupancy analysis</h2>
           <p className="ci-meta">Fuses PIR, mmWave, CO₂, the timetable and recent history into occupied / vacant / uncertain with the evidence shown. Advisory only.</p>
         </div>
       </div>
-      <Tabs label="Occupancy intelligence mode" value={mode} onChange={setMode}
+      <Tabs label="Occupancy analysis mode" value={mode} onChange={setMode}
         tabs={[{ key: "sim", label: "Simulation" }, { key: "live", label: "Live zone" }]} />
       <div className="oi-body">{mode === "sim" ? <Simulation /> : <LiveZone />}</div>
     </div>

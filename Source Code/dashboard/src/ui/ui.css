@@ -124,7 +124,7 @@
 .ui-menu hr { margin: 4px 0; }
 
 /* toast + notification */
-.ui-toasts { position: fixed; right: 16px; bottom: 16px; z-index: var(--z-toast); display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
+.ui-toasts { position: fixed; right: 16px; top: 72px; z-index: var(--z-toast); display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
 .ui-toast { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-left-width: 3px; border-radius: var(--radius-md); box-shadow: var(--shadow-pop); font-size: var(--fs-base); animation: ui-slide var(--t-base) var(--ease); }
 .ui-toast span { flex: 1; }
 .ui-toast[data-tone="ok"] { border-left-color: var(--ok); } .ui-toast[data-tone="bad"] { border-left-color: var(--bad); }

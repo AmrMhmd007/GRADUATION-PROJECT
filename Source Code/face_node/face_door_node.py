@@ -248,7 +248,7 @@ class FaceDoorNode:
                 stop.wait(0.2)
 
 
-def make_room(cfg, lock, client):
+def make_room(cfg, lock, client, note_fn=None):
     """Room module (LEDs, PIR/sound sensors, auto-secure). AIU_ROOM=off (default) -> nothing changes."""
     if cfg.room_driver == "off":
         return None, None
@@ -262,7 +262,7 @@ def make_room(cfg, lock, client):
     else:
         io = room_mod.DryRunRoomIO()
     ctrl = room_mod.RoomController(rcfg)
-    return ctrl, room_mod.RoomRunner(ctrl, io, lock, client, lambda: getattr(client, "session_open", False))
+    return ctrl, room_mod.RoomRunner(ctrl, io, lock, client, lambda: getattr(client, "session_open", False), note_fn=note_fn)
 
 
 def main() -> int:
@@ -285,10 +285,11 @@ def main() -> int:
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     camera, lock = LatestFrameCamera(make_camera(cfg)), make_lock(cfg)
     client = BackendClient(cfg)
-    room, runner = make_room(cfg, lock, client)
+    monitor = Monitor(cfg, client, camera)
+    room, runner = make_room(cfg, lock, client, note_fn=monitor.event)
     try:
         FaceDoorNode(cfg, camera, lock, client, store=TemplateStore(cfg.template_cache, cfg.node_key),
-                     profiles=ProfileStore(cfg.profile_dir, cfg.node_key), monitor=Monitor(cfg, client, camera),
+                     profiles=ProfileStore(cfg.profile_dir, cfg.node_key), monitor=monitor,
                      room=room, room_runner=runner).run(stop)
     finally:
         camera.close()

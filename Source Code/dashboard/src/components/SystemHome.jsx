@@ -195,7 +195,7 @@ export default function SystemHome({
             )}
           </Card>
 
-          <Card title="AI insights" icon="cpu" dense actions={<Button size="sm" variant="ghost" onClick={() => onSelectTab("physical")}>Open</Button>}>
+          <Card title="Insights" icon="cpu" dense actions={<Button size="sm" variant="ghost" onClick={() => onSelectTab("physical")}>Open</Button>}>
             <p className="muted" style={{ marginTop: 0 }}>Occupancy and energy intelligence run inside Campus Intelligence. Their outputs are advisory and are labelled REAL, SIMULATED or MIXED there.</p>
             <ul className="home-status-list">
               <li><span>Metered devices (fresh)</span><strong>{energy ? energy.devices_counted : "—"}</strong></li>

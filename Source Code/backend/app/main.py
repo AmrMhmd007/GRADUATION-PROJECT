@@ -12,7 +12,7 @@ from .database import Base, engine
 from .routers import (
     auth, users, credentials, doors, schedules, alerts, faculties, buildings, password_resets,
     energy, zones, academic, access_windows, timetable, anomalies, emergency_overrides, command_center,
-    audit_logs, investigations, search, face, occupancy, device_faults, rooms_intel, hvac, device_identities, door_monitor, timetable_requests, occupancy_intel, energy_intel, students, student_portal, course_schedule, inbox, admins, system_admin, attendance_extra, people,
+    audit_logs, investigations, search, face, occupancy, device_faults, rooms_intel, hvac, device_identities, door_monitor, timetable_requests, occupancy_intel, energy_intel, students, student_portal, course_schedule, inbox, admins, system_admin, attendance_extra, people, notifications,
 )
 from .services import (
     mqtt_service, staleness_watchdog, energy_service, automation_engine, hardware_health_service,
@@ -49,6 +49,14 @@ async def lifespan(app: FastAPI):
                 _c.execute(_text("ALTER TABLE student_enrollments ADD COLUMN decision_note VARCHAR(200)"))
     except Exception:
         logging.getLogger("app.config").warning("Could not check student_enrollments.decision_note")
+    try:  # rooms: "online" is the default; maintenance = switched off by an admin on purpose
+        _dcols = {c["name"] for c in _inspect(engine).get_columns("doors")}
+        if "maintenance" not in _dcols:
+            with engine.begin() as _c:
+                _c.execute(_text("ALTER TABLE doors ADD COLUMN maintenance BOOLEAN DEFAULT 0"))
+                _c.execute(_text("UPDATE doors SET online = 1 WHERE last_seen IS NULL"))   # never-connected rooms are not a "problem"
+    except Exception:
+        logging.getLogger("app.config").warning("Could not check doors.maintenance")
     for _w in insecure_configuration_warnings():
         logging.getLogger("app.config").warning("Configuration: %s", _w)
     try:  # report-only; must never stop start-up, and never prints a secret
@@ -140,6 +148,7 @@ app.include_router(admins.router)
 app.include_router(system_admin.router)
 app.include_router(attendance_extra.router)
 app.include_router(people.router)
+app.include_router(notifications.router)
 app.include_router(course_schedule.router)
 
 app.mount("/media", StaticFiles(directory=str(MEDIA_DIR)), name="media")

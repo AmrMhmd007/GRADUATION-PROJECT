@@ -26,7 +26,7 @@ class NodeConfig:
     camera_file: str = ""             # for CAMERA=file (dry runs / bench tests only)
     liveness_mode: str = "blink"      # blink | none  (none => liveness_passed is ALWAYS false)
     lock_driver: str = "dryrun"       # dryrun | gpio
-    lock_gpio_pin: int = 26
+    lock_gpio_pin: int = 18
     lock_active_high: bool = True
     unlock_seconds: float = 5.0
     admin_unlock_seconds: float = 120.0   # door stays open this long after an admin approves an entry
@@ -112,7 +112,7 @@ def load_config(env=None) -> NodeConfig:
     snd = _pins(env.get("AIU_ROOM_SOUND_PINS", ""), (16, 20), 2)
     leds = _pins(env.get("AIU_ROOM_LED_PINS", ""), (17, 27, 22), 3)
     buzzer = int(env.get("AIU_ROOM_BUZZER_PIN", "23"))
-    relay = int(env.get("AIU_LOCK_GPIO_PIN", "26"))
+    relay = int(env.get("AIU_LOCK_GPIO_PIN", "18"))
     if room == "gpio":
         used = list(pir) + list(snd) + list(leds) + [buzzer] + ([relay] if lock == "gpio" else [])
         if len(used) != len(set(used)):
@@ -120,7 +120,7 @@ def load_config(env=None) -> NodeConfig:
     return NodeConfig(
         backend_url=url, door_code=door, node_id=env.get("AIU_NODE_ID", f"face-door-{door}").strip(), node_key=key,
         camera=camera, camera_index=int(env.get("AIU_CAMERA_INDEX", "0")), camera_file=env.get("AIU_CAMERA_FILE", ""),
-        liveness_mode=live, lock_driver=lock, lock_gpio_pin=int(env.get("AIU_LOCK_GPIO_PIN", "26")),
+        liveness_mode=live, lock_driver=lock, lock_gpio_pin=int(env.get("AIU_LOCK_GPIO_PIN", "18")),
         lock_active_high=_bool(env.get("AIU_LOCK_ACTIVE_HIGH"), True), unlock_seconds=unlock, admin_unlock_seconds=float(env.get("AIU_ADMIN_UNLOCK_SECONDS", "120")),
         request_timeout=float(env.get("AIU_REQUEST_TIMEOUT", "5")), cooldown_seconds=float(env.get("AIU_COOLDOWN_SECONDS", "3")),
         require_https=require_https, min_quality=float(env.get("AIU_MIN_QUALITY", "0.4")),

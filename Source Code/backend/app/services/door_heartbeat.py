@@ -9,6 +9,10 @@ HEARTBEAT_EVERY = 8.0   # seconds; must stay well below DOOR_STALE_AFTER_SECONDS
 
 def touch(db, door: models.Door, now: datetime.datetime | None = None) -> bool:
     now = now or datetime.datetime.utcnow()
+    if getattr(door, "maintenance", False):          # switched off by an admin: talking is not a reason to come back
+        door.last_seen = now
+        db.commit()
+        return False
     if door.online and door.last_seen and (now - door.last_seen).total_seconds() < HEARTBEAT_EVERY:
         return False
     door.online = True

@@ -303,7 +303,7 @@ def apply(db, admin, token, departments, create_rooms, replace_import_id=None, c
                     db.add(models.Building(name=bname))
                     out["buildings_created"] += 1
             d = models.Door(code=label, name=f"{_ROOM_LABEL[types.get(label, 'online')]} {label}"[:80],
-                            building=bname, floor=_floor_of(label), fail_mode="secure", online=False, locked=True)
+                            building=bname, floor=_floor_of(label), fail_mode="secure", online=True, locked=True)
             db.add(d)
             db.flush()
             new_doors.append(d.door_id)

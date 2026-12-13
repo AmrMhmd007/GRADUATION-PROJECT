@@ -42,7 +42,7 @@ def buzzer(p):
 
 def relay(p):
     from gpiozero import OutputDevice
-    pin = int(os.environ.get("AIU_LOCK_GPIO_PIN", "26"))
+    pin = int(os.environ.get("AIU_LOCK_GPIO_PIN", "18"))
     active_high = os.environ.get("AIU_LOCK_ACTIVE_HIGH", "false").lower() in ("1", "true", "yes")
     r = OutputDevice(pin, active_high=active_high, initial_value=False)
     print(f"relay on GPIO{pin} (active_high={active_high}): two clicks")

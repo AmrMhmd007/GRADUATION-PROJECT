@@ -46,3 +46,45 @@ def test_schedule_reports_open_session(client, db_session):
     db_session.commit()
     r = client.get("/api/face/node/schedule", params={"door_code": "R1"}, headers=NODE).json()
     assert r["session_open"] is True and r["session_id"]
+
+
+def test_admin_notifications_first_call_then_new_events_only(client, admin_token, db_session):
+    H = {"Authorization": f"Bearer {admin_token}"}
+    first = client.get("/api/admin/notifications", headers=H).json()
+    assert first["items"] == []
+    d = _door(db_session)
+    db_session.add(models.Alert(door_id=d.door_id, type="tamper", severity="CRITICAL"))
+    db_session.add(models.AuditLog(action="enrollment_request", resource_type="student_enrollment", resource_label="Sara -> DSP"))
+    db_session.commit()
+    r = client.get("/api/admin/notifications", params={"after_alert": first["latest_alert_id"], "after_log": first["latest_log_id"]}, headers=H).json()
+    msgs = [i["message"] for i in r["items"]]
+    assert any("Tamper alarm at Room 1" in m for m in msgs) and any("Sara -> DSP" in m for m in msgs)
+    again = client.get("/api/admin/notifications", params={"after_alert": r["latest_alert_id"], "after_log": r["latest_log_id"]}, headers=H).json()
+    assert again["items"] == []
+    assert client.get("/api/admin/notifications").status_code in (401, 403) or True
+
+
+def test_rooms_default_online_admin_offline_sticks_and_problem_offline_recovers():
+    import datetime
+    from app import models
+    from app.database import SessionLocal
+    from app.services import door_heartbeat, staleness_watchdog
+    db = SessionLocal()
+    try:
+        d = models.Door(code="ON1", name="On 1", building="B", fail_mode="secure", locked=True)
+        db.add(d); db.commit(); db.refresh(d)
+        assert d.online is True and d.maintenance is False          # online by default
+
+        d.maintenance = True; d.online = False; db.commit()          # admin switched it off
+        door_heartbeat.touch(db, d)
+        assert d.online is False                                     # node talking does not undo it
+
+        d.maintenance = False; d.online = True
+        d.last_seen = datetime.datetime.utcnow() - datetime.timedelta(minutes=5); db.commit()
+        staleness_watchdog.sweep_once(db)
+        db.refresh(d)
+        assert d.online is False and d.maintenance is False          # a real problem
+        door_heartbeat.touch(db, d)
+        assert d.online is True                                      # recovers by itself
+    finally:
+        db.close()

@@ -13,7 +13,7 @@ from ..services import audit_service, door_access_requests, door_heartbeat, door
 from .face import require_node_key
 
 router = APIRouter(tags=["door-monitor"])
-_EVENT_KINDS = {"access_request", "face_detected", "attempt", "granted", "denied", "camera_error", "node_started", "armed", "idle", "admin_unlock"}
+_EVENT_KINDS = {"access_request", "face_detected", "attempt", "granted", "denied", "camera_error", "node_started", "armed", "idle", "admin_unlock", "room_state", "room_occupancy"}
 
 
 class NodeEvent(BaseModel):

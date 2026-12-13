@@ -7,6 +7,7 @@ import Onboarding, { needsOnboarding } from "./pages/Onboarding";
 import { useState } from "react";
 import SessionGuard from "./components/SessionGuard";
 import ShortcutsHelp from "./components/ShortcutsHelp";
+import LiveNotifier from "./components/LiveNotifier";
 import "./App.css";
 
 function Gate() {
@@ -22,6 +23,7 @@ function Gate() {
       {user.role === "student" ? <StudentPortal /> : <Dashboard />}
       {user.role !== "student" && <ShortcutsHelp />}
       <SessionGuard />
+      <LiveNotifier />
     </>
   );
 }

@@ -261,3 +261,27 @@ def test_doctor_sees_own_weekly_classes(client, db_session):
     tok = client.post("/api/auth/login", json={"email": "dq@x.edu", "password": "pw123456"}).json()["access_token"]
     rows = client.get("/api/course-schedule/mine", headers=H(tok)).json()
     assert [(r["course_code"], r["kind"], r["day"]) for r in rows] == [("Q1", "lab", "Monday")]
+
+
+def test_clear_courses_reports_why_a_course_is_kept_and_courses_all_removes_it(client, admin_token, db_session):
+    """'Delete all courses' used to leave a course (e.g. Physics) behind without saying why."""
+    c, doc, door, d = _setup(db_session)
+    st = models.User(name="Stu", email="stu@x.edu", role="student", password_hash="x", study_year=3)
+    db_session.add(st); db_session.flush()
+    db_session.add(models.StudentEnrollment(student_id=st.user_id, course_id=c.course_id, status="approved"))
+    sess = models.LectureSession(door_id=door.door_id, course_id=c.course_id, opener_id=doc.user_id,
+                                 starts_at=__import__("datetime").datetime(2026, 1, 1, 9), ends_at=__import__("datetime").datetime(2026, 1, 1, 10))
+    db_session.add(sess); db_session.commit()
+    h = H(admin_token)
+    body = {"faculty_id": d.faculty_id, "scope": "courses", **CRED}
+    r = client.post("/api/schedule/clear", json=body, headers=h).json()
+    assert r["kept"] >= 1 and r["kept_courses"][0]["code"] == "ECE301"
+    assert any("registrations" in w for w in r["kept_courses"][0]["why"])      # tells the admin WHY
+    r = client.post("/api/schedule/clear", json={**body, "scope": "courses_all", "dry_run": True, "password": ""}, headers=h).json()
+    assert r["courses"] == 1 and r["registrations"] == 1 and r["lectures"] == 1 and r["kept_courses"] == []
+    assert db_session.query(models.Course).count() == 1                         # dry run changed nothing
+    r = client.post("/api/schedule/clear", json={**body, "scope": "courses_all"}, headers=h).json()
+    assert r["courses"] == 1 and r["kept_courses"] == []
+    db_session.expire_all()
+    assert db_session.query(models.Course).count() == 0
+    assert db_session.query(models.StudentEnrollment).count() == 0 and db_session.query(models.LectureSession).count() == 0

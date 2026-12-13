@@ -4,7 +4,7 @@ import { Button, Modal } from "../ui";
 
 const KIND_LABEL = {
   face_detected: "Face detected", access_request: "Entry request", admin_unlock: "Admin approved", attempt: "Attempt", granted: "Access granted", denied: "Denied",
-  camera_error: "Camera error", node_started: "Door node started",
+  camera_error: "Camera error", node_started: "Door node started", room_state: "Room", room_occupancy: "Occupancy",
   armed: "Camera armed (timetable slot)", idle: "Camera idle (no active slot)",
 };
 

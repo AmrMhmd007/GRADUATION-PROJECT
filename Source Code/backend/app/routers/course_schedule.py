@@ -241,10 +241,51 @@ def delete_import(import_id: int, p: RemoveImportIn, db: Session = Depends(get_d
 # ------------------------------------------------------------------ clear a college's semester data
 class ClearRequest(BaseModel):
     faculty_id: int
-    scope: str = Field(pattern="^(schedule|courses|enrollments)$")
+    scope: str = Field(pattern="^(schedule|courses|courses_all|enrollments)$")
     email: str = ""              # the signed-in admin's own credentials, required to really clear
     password: str = ""
     dry_run: bool = False
+
+
+_WHY = {"student_enrollments": "student registrations", "lecture_sessions": "lectures", "attendance_reports": "attendance reports",
+        "schedules": "old timetable entries", "access_windows": "door windows", "course_assignments": "lecturer assignments",
+        "course_slots": "classes"}
+
+
+def _usage(db, cid, skip):
+    """{table: rows} of everything that still points at this course (columns course_id / course_ref_id)."""
+    out = {}
+    for table in models.Base.metadata.sorted_tables:
+        if table.name in skip:
+            continue
+        n = 0
+        for col in ("course_id", "course_ref_id"):
+            if col in table.c and table.name != "courses":
+                n += db.query(func.count()).select_from(table).filter(table.c[col] == cid).scalar() or 0
+        if n:
+            out[table.name] = n
+    return out
+
+
+def _purge_course_data(db, cid) -> dict:
+    """Deletes everything attached to one course (registrations, lectures + their attendance, reports, old schedule
+    entries, door windows, assignments, classes). Used only by scope 'courses_all'."""
+    counts = {"registrations": 0, "lectures": 0}
+    sess_ids = [i for (i,) in db.query(models.LectureSession.session_id).filter(models.LectureSession.course_id == cid)]
+    if sess_ids:
+        for t in models.Base.metadata.sorted_tables:
+            if "session_id" in t.c and t.name != "lecture_sessions":
+                db.execute(t.delete().where(t.c.session_id.in_(sess_ids)))
+    counts["lectures"] = len(sess_ids)
+    for t in models.Base.metadata.sorted_tables:
+        if t.name == "courses":
+            continue
+        for col in ("course_id", "course_ref_id"):
+            if col in t.c:
+                r = db.execute(t.delete().where(t.c[col] == cid))
+                if t.name == "student_enrollments":
+                    counts["registrations"] += r.rowcount or 0
+    return counts
 
 
 @router.post("/api/schedule/clear")
@@ -277,10 +318,14 @@ def clear_semester(payload: ClearRequest, db: Session = Depends(get_db), admin=D
             if payload.scope == "enrollments":
                 enr.delete(synchronize_session=False)
             db.flush()
-    if payload.scope == "courses":
+    if payload.scope in ("courses", "courses_all"):
         # Things that only exist because of the timetable don't make a course "in use": its classes, the
         # lecturers' assignments and door windows. Registrations, attendance and anything else still block it.
         ignore = {"courses", "course_slots", "access_windows", "course_assignments"}
+        everything = payload.scope == "courses_all"
+        out["kept_courses"] = []
+        if everything:
+            out["lectures"] = 0
         if not payload.dry_run and course_ids:
             db.query(models.CourseAssignment).filter(models.CourseAssignment.course_id.in_(course_ids)).delete(
                 synchronize_session=False)
@@ -290,9 +335,20 @@ def clear_semester(payload: ClearRequest, db: Session = Depends(get_db), admin=D
             created_doors.update(json.loads(rec.created_doors or "[]"))
         for cid in course_ids:
             c = db.get(models.Course, cid)
-            in_use = imp._referenced(db, "course_id", cid, ignore) or imp._referenced(db, "course_ref_id", cid, set())
+            if everything:
+                use = _usage(db, cid, {"courses"})
+                out["registrations"] += use.get("student_enrollments", 0)
+                out["lectures"] += use.get("lecture_sessions", 0)
+                if not payload.dry_run:
+                    _purge_course_data(db, cid)
+                in_use = False
+            else:
+                in_use = imp._referenced(db, "course_id", cid, ignore) or imp._referenced(db, "course_ref_id", cid, set())
             if in_use:
                 out["kept"] += 1
+                use = _usage(db, cid, ignore)
+                out["kept_courses"].append({"code": c.code, "name": c.name,
+                                            "why": [f"{n} {_WHY.get(t, t.replace('_', ' '))}" for t, n in use.items()]})
             else:
                 out["courses"] += 1
                 if not payload.dry_run:

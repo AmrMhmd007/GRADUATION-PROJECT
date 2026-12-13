@@ -414,7 +414,10 @@ class Door(Base):
     fail_mode = Column(String(10), nullable=False, default="secure")  # 'safe' | 'secure'
     # Live status fields, updated by the MQTT ingestion service — not in the
     # original ERD but needed to back the dashboard's door-status cards.
-    online = Column(Boolean, default=False)
+    # Rooms are ONLINE by default. They go offline only when an admin switches one off on purpose (maintenance=True,
+    # stays off until an admin switches it back) or when a node that was talking stops reporting (watchdog).
+    online = Column(Boolean, default=True)
+    maintenance = Column(Boolean, default=False)
     locked = Column(Boolean, default=True)
     last_seen = Column(DateTime, nullable=True)
     # 'critical' (server room, main entrance) vs 'access_service' (halls,

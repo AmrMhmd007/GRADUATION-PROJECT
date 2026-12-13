@@ -214,6 +214,7 @@ export const api = {
   },
   clearSemester: (body) => request("/api/schedule/clear", { method: "POST", body }),
   myWeeklyClasses: () => request("/api/course-schedule/mine"),
+  adminNotifications: (afterAlert, afterLog) => request(`/api/admin/notifications${afterAlert == null || afterLog == null ? "" : `?after_alert=${afterAlert}&after_log=${afterLog}`}`),
   adminOverview: () => request("/api/admin/overview"),
   searchPeople: (q, role, activated) => request(`/api/admin/people?${new URLSearchParams({ ...(q ? { q } : {}), ...(role ? { role } : {}), ...(activated ? { activated } : {}) })}`),
   staffProfile: (id) => request(`/api/admin/people/${id}`),

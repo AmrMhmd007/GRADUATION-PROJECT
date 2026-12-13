@@ -20,11 +20,25 @@ const TABS = [
   { key: "plan", label: "Historical Plan" },
   { key: "map", label: "Rooms Grid" },
   { key: "occupancy", label: "Occupancy" },
-  { key: "occai", label: "Occupancy AI" },
-  { key: "energy", label: "Energy AI" },
+  { key: "energy", label: "Energy" },
   { key: "faults", label: "Device Faults" },
   { key: "face", label: "Face ID" },
 ];
+
+// One "Occupancy" tab: what the sensors say right now, and (second view) how the evidence is fused.
+function OccupancyHub({ loading }) {
+  const [view, setView] = useState("rooms");
+  return (
+    <div>
+      <div role="tablist" aria-label="Occupancy views" className="ph-subtabs" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        {[["rooms", "Rooms now"], ["analysis", "Analysis"]].map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? "ph-tab active" : "ph-tab"} onClick={() => setView(k)}>{label}</button>
+        ))}
+      </div>
+      {view === "rooms" ? <OccupancyOverview /> : <Suspense fallback={loading}><OccupancyIntelligence /></Suspense>}
+    </div>
+  );
+}
 
 export default function PhysicalWorkspace({ onOpenRoomProfile }) {
   const [tab, setTab] = useState("overview");
@@ -53,8 +67,7 @@ export default function PhysicalWorkspace({ onOpenRoomProfile }) {
             {tab === "twin" && <Suspense fallback={loading}><CampusTwinMap campus={campus} onOpenProfile={open} /></Suspense>}
             {tab === "plan" && <Suspense fallback={loading}><HistoricalMasterPlan /></Suspense>}
             {tab === "map" && <CampusMap onOpenRoomProfile={onOpenRoomProfile} />}
-            {tab === "occupancy" && <OccupancyOverview />}
-            {tab === "occai" && <Suspense fallback={loading}><OccupancyIntelligence /></Suspense>}
+            {tab === "occupancy" && <OccupancyHub loading={loading} />}
             {tab === "energy" && <Suspense fallback={loading}><EnergyIntelligence /></Suspense>}
             {tab === "faults" && <DeviceFaultsAdmin />}
             {tab === "face" && <FaceIdAdmin />}
