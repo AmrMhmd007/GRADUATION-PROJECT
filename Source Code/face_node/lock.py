@@ -26,6 +26,10 @@ class DryRunLock:
         return False
 
 
+    def secure(self) -> None:
+        log.warning("DRY-RUN: door would be secured (locked) now")
+
+
 class GpioRelayLock:
     name = "gpio"
 
@@ -79,6 +83,18 @@ class GpioRelayLock:
             self._hold_timer.daemon = True
             self._hold_timer.start()
             return True
+
+    def secure(self) -> None:
+        """Lock now: cancel any hold timer and de-energise the relay (fail-secure)."""
+        with self._hold_lock:
+            if self._hold_timer is not None:
+                self._hold_timer.cancel()
+                self._hold_timer = None
+            self._hold_end = 0.0
+            try:
+                self._dev.off()
+            except Exception:
+                log.exception("relay off failed")
 
     def close(self):
         if self._hold_timer is not None:

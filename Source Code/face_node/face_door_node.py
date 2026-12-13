@@ -32,6 +32,7 @@ from template_store import TemplateStore
 
 log = logging.getLogger("aiu.node")
 PROC_WIDTH = 640           # frames are downscaled so HOG detection stays fast on a Pi 4
+MAX_HOLD_SECONDS = 6 * 3600   # a lecture hold never lasts longer than this (matches the backend cap)
 MIN_FACE_WIDTH = 70        # px at PROC_WIDTH; further away than this is not an access attempt
 
 
@@ -53,8 +54,10 @@ def downscale(frame):
 
 
 class FaceDoorNode:
-    def __init__(self, cfg, camera, lock, client, core_mod=core, liveness_factory=None, sleep=time.sleep, clock=time.monotonic, store=None, profiles=None, monitor=None):
+    def __init__(self, cfg, camera, lock, client, core_mod=core, liveness_factory=None, sleep=time.sleep, clock=time.monotonic, store=None, profiles=None, monitor=None, room=None, room_runner=None):
         self.monitor = monitor
+        self.room_runner = room_runner
+        self.room = room                  # optional room.RoomController (LED/sensor scenario)
         self.armed = True                 # until the backend says otherwise (never locks people out on its own)
         self.cfg, self.camera, self.lock, self.client = cfg, camera, lock, client
         self.store = store
@@ -123,6 +126,11 @@ class FaceDoorNode:
             best = None  # drop the embedding reference promptly; it is never written anywhere
 
         decision = reply["decision"]
+        if self.room is not None and decision in ("DENY", "GRANT"):
+            if decision == "GRANT":
+                self.room.on_grant(self.clock())
+            else:
+                self.room.on_denied()
         if decision == "ATTENDANCE":
             # A student was recognised for a lecture that is already open: attendance recorded, nothing to unlock.
             return Outcome("attendance", reply.get("reason", ""))
@@ -210,6 +218,8 @@ class FaceDoorNode:
             self.monitor.on_unlock = self._admin_unlock
             self._note("node_started", "Door node started")
             threading.Thread(target=self.monitor.run, args=(stop,), daemon=True, name="monitor").start()
+        if self.room_runner is not None:
+            threading.Thread(target=self.room_runner.run, args=(stop,), daemon=True, name="room").start()
         if self.store is not None:
             threading.Thread(target=self._sync_loop, args=(stop,), daemon=True, name="template-sync").start()
         consecutive = 0
@@ -238,6 +248,23 @@ class FaceDoorNode:
                 stop.wait(0.2)
 
 
+def make_room(cfg, lock, client):
+    """Room module (LEDs, PIR/sound sensors, auto-secure). AIU_ROOM=off (default) -> nothing changes."""
+    if cfg.room_driver == "off":
+        return None, None
+    import room as room_mod
+    rcfg = room_mod.RoomCfg(check_every=cfg.room_check_every, empty_after=cfg.room_empty_after, warn=cfg.room_warn)
+    if cfg.room_driver == "gpio":
+        pins = room_mod.RoomPins(pir=cfg.room_pir_pins, sound=cfg.room_sound_pins, red=cfg.room_led_pins[0],
+                                 green=cfg.room_led_pins[1], yellow=cfg.room_led_pins[2], buzzer=cfg.room_buzzer_pin,
+                                 sound_active_high=cfg.room_sound_active_high)
+        io = room_mod.GpioRoomIO(pins, rcfg)
+    else:
+        io = room_mod.DryRunRoomIO()
+    ctrl = room_mod.RoomController(rcfg)
+    return ctrl, room_mod.RoomRunner(ctrl, io, lock, client, lambda: getattr(client, "session_open", False))
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
@@ -258,9 +285,11 @@ def main() -> int:
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     camera, lock = LatestFrameCamera(make_camera(cfg)), make_lock(cfg)
     client = BackendClient(cfg)
+    room, runner = make_room(cfg, lock, client)
     try:
         FaceDoorNode(cfg, camera, lock, client, store=TemplateStore(cfg.template_cache, cfg.node_key),
-                     profiles=ProfileStore(cfg.profile_dir, cfg.node_key), monitor=Monitor(cfg, client, camera)).run(stop)
+                     profiles=ProfileStore(cfg.profile_dir, cfg.node_key), monitor=Monitor(cfg, client, camera),
+                     room=room, room_runner=runner).run(stop)
     finally:
         camera.close()
         getattr(lock, "close", lambda: None)()

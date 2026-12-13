@@ -281,7 +281,29 @@ def node_schedule(door_code: str, db: Session = Depends(get_db)):
                     break
             if armed:
                 break
-    return {"door_code": door.code, "armed": armed, "reason": reason, "server_time": now.isoformat() + "Z"}
+    from ..services import attendance_service
+    sess = attendance_service._open_session_for(db, door, now)
+    return {"door_code": door.code, "armed": armed, "reason": reason, "server_time": now.isoformat() + "Z",
+            "session_open": sess is not None, "session_id": sess.session_id if sess else None}
+
+
+class NodeOccupancy(BaseModel):
+    door_code: str = Field(min_length=1, max_length=50)
+    occupied: bool
+    motion: Optional[bool] = None
+    sound: Optional[bool] = None
+
+
+@router.post("/node/occupancy", dependencies=[Depends(require_node_key)])
+def node_occupancy(p: NodeOccupancy, db: Session = Depends(get_db)):
+    """The room module on the node (PIR + sound sensors) reports whether anyone is inside. Same effect as the legacy
+    MQTT topic site/{code}/occupancy/status: it updates Door.occupied."""
+    door = db.query(models.Door).filter(models.Door.code == p.door_code).first()
+    if door is None:
+        raise HTTPException(status_code=404, detail="Unknown door")
+    door.occupied = bool(p.occupied)
+    db.commit()
+    return {"ok": True, "occupied": door.occupied}
 
 
 @router.get("/node/templates", dependencies=[Depends(require_node_key)])

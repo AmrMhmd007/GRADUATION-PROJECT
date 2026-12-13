@@ -12,6 +12,8 @@ class BackendError(Exception):
 
 
 class BackendClient:
+    session_open = False
+
     def __init__(self, cfg, session=None):
         self.cfg = cfg
         self.http = session or requests.Session()
@@ -119,4 +121,10 @@ class BackendClient:
             d = self._get("/api/face/node/schedule", {"door_code": self.cfg.door_code})
         except BackendError:
             return None
+        self.session_open = bool(d.get("session_open"))
         return bool(d.get("armed")), str(d.get("reason", ""))[:120]
+
+    def occupancy(self, occupied: bool, motion: bool = None, sound: bool = None) -> None:
+        """Room module -> backend: is anyone inside? (Door.occupied). Raises BackendError on failure."""
+        self._post("/api/face/node/occupancy", {"door_code": self.cfg.door_code, "occupied": bool(occupied),
+                                                 "motion": motion, "sound": sound})
