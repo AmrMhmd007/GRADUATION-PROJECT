@@ -567,3 +567,20 @@ def test_same_face_cannot_be_enrolled_on_two_accounts(db_session):
         enroll(db_session, b, 1)                    # identical face -> refused
     enroll(db_session, b, 2)                        # a different face is fine
     enroll(db_session, a, 1)                        # re-enrolling your own face is fine
+
+
+def test_lecturer_in_the_room_timetable_may_enter_any_time_in_campus_hours(db_session):
+    import datetime
+    from app.services import access_authorization_service as authz
+    door, _ = mk_room(db_session)
+    doc = mk_user(db_session, "Dr Late")
+    other = mk_user(db_session, "Dr Elsewhere")
+    db_session.add(models.AccessWindow(door_id=door.door_id, user_id=doc.user_id, recurring=True, day_of_week=2,
+                                       start_time=datetime.time(9, 0), end_time=datetime.time(10, 0), reason="Timetable"))
+    db_session.commit()
+    wed_1210_local = datetime.datetime(2026, 12, 16, 10, 10)        # Wednesday, after the 09:00-10:00 slot ended
+    r = authz.evaluate_door_authorization(db_session, doc, door, wed_1210_local)
+    assert r["authorized"] is True and "timetable" in r["reason"].lower()
+    night = datetime.datetime(2026, 12, 16, 23, 30)                 # tests run with campus time = UTC: 23:30 is outside 06:00-23:00
+    assert authz.evaluate_door_authorization(db_session, doc, door, night)["authorized"] is False
+    assert authz.evaluate_door_authorization(db_session, other, door, wed_1210_local)["authorized"] is False

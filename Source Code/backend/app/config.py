@@ -86,6 +86,10 @@ class Settings:
 
     # Time zone that recurring weekly access windows / timetables are written in (the campus wall clock,
     # including daylight saving). One-off windows and valid_from/valid_until stay absolute UTC instants.
+    # A lecturer who is in a room's timetable may enter that room at any time between these campus-local hours
+    # (not only during their own slot). Outside the hours an admin must let them in. Set both to "00:00"/"24:00" for always.
+    LECTURER_ROOM_FROM: str = os.getenv("LECTURER_ROOM_FROM", "06:00")
+    LECTURER_ROOM_TO: str = os.getenv("LECTURER_ROOM_TO", "23:00")
     CAMPUS_TIMEZONE: str = os.getenv("CAMPUS_TIMEZONE", "Africa/Cairo")
 
     DISABLE_MQTT: bool = os.getenv("DISABLE_MQTT", "false").lower() == "true"

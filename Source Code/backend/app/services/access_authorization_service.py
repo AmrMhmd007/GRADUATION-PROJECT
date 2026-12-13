@@ -88,6 +88,26 @@ def is_window_active(window: "models.AccessWindow", now: datetime.datetime | Non
     return True, f"Within temporary access window (until {window.end_at.isoformat()}Z)"
 
 
+def _hhmm(v: str) -> datetime.time:
+    h, m = v.split(":")
+    return datetime.time(23, 59, 59) if int(h) >= 24 else datetime.time(int(h), int(m))
+
+
+def _lecturer_room_access(db, user, door, now) -> bool:
+    """True when `user` has a current recurring Timetable window at `door` and it is within campus hours."""
+    local = campus_local(now)
+    if not (_hhmm(settings.LECTURER_ROOM_FROM) <= local.time() <= _hhmm(settings.LECTURER_ROOM_TO)):
+        return False
+    rows = (db.query(models.AccessWindow)
+            .filter(models.AccessWindow.door_id == door.door_id, models.AccessWindow.user_id == user.user_id,
+                    models.AccessWindow.recurring.is_(True), models.AccessWindow.reason == "Timetable").all())
+    for w in rows:
+        if (w.valid_from and now < w.valid_from) or (w.valid_until and now > w.valid_until):
+            continue
+        return True
+    return False
+
+
 def evaluate_door_authorization(db, user: "models.User", door: "models.Door",
                                  now: datetime.datetime | None = None) -> dict:
     """The single source of truth for "is this user allowed through this
@@ -125,8 +145,13 @@ def evaluate_door_authorization(db, user: "models.User", door: "models.Door",
             "course_code": w.course_code,
         })
 
-    authorized = permanent or any_active
-    if permanent:
+    in_room_timetable = False
+    if not (permanent or any_active) and user.role in ("doctor", "ta", "instructor", "staff"):
+        in_room_timetable = _lecturer_room_access(db, user, door, now)
+    authorized = permanent or any_active or in_room_timetable
+    if in_room_timetable and not (permanent or any_active):
+        overall_reason = "Lecturer is in this room's timetable: may enter during campus hours (not only during their own slot)"
+    elif permanent:
         overall_reason = "Permanent access assignment (DoorAssignment) — always authorized regardless of schedule"
     elif any_active:
         overall_reason = "No permanent access, but authorized via an active scheduled/temporary access window"
