@@ -39,7 +39,7 @@ class NodeConfig:
     sync_seconds: float = 15.0
     profile_dir: str = "/var/lib/aiu-face-node/profiles"
     room_driver: str = "off"          # off | dryrun | gpio : LEDs + PIR/sound sensors + auto-secure (room.py)
-    room_pir_pins: tuple = (5, 6, 13, 19)
+    room_pir_pins: tuple = (5, 6)
     room_sound_pins: tuple = (16, 20)
     room_led_pins: tuple = (17, 27, 22)      # red, green, yellow
     room_buzzer_pin: int = 23
@@ -71,13 +71,14 @@ def _read_key(env) -> str:
     return env.get("FACE_NODE_API_KEY", "").strip()
 
 
-def _pins(v: str, default: tuple, n: int) -> tuple:
+def _pins(v: str, default: tuple, n, max_n=None) -> tuple:
     try:
         pins = tuple(int(x) for x in v.split(",")) if v and v.strip() else default
     except ValueError:
         raise ConfigError("GPIO pin lists must be comma-separated numbers")
-    if len(pins) != n or any(not 2 <= x <= 27 for x in pins):
-        raise ConfigError(f"expected {n} BCM pin numbers between 2 and 27")
+    hi = max_n or n
+    if not n <= len(pins) <= hi or any(not 2 <= x <= 27 for x in pins):
+        raise ConfigError(f"expected {n}" + (f" to {hi}" if hi != n else "") + " BCM pin numbers between 2 and 27")
     return pins
 
 
@@ -107,7 +108,7 @@ def load_config(env=None) -> NodeConfig:
     room = env.get("AIU_ROOM", "off").strip()
     if room not in ("off", "dryrun", "gpio"):
         raise ConfigError("AIU_ROOM must be off, dryrun or gpio")
-    pir = _pins(env.get("AIU_ROOM_PIR_PINS", ""), (5, 6, 13, 19), 4)
+    pir = _pins(env.get("AIU_ROOM_PIR_PINS", ""), (5, 6), 1, 4)       # 1-4 PIR sensors; the first one faces the door
     snd = _pins(env.get("AIU_ROOM_SOUND_PINS", ""), (16, 20), 2)
     leds = _pins(env.get("AIU_ROOM_LED_PINS", ""), (17, 27, 22), 3)
     buzzer = int(env.get("AIU_ROOM_BUZZER_PIN", "23"))

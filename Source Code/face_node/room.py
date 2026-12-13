@@ -35,7 +35,7 @@ class RoomCfg:
 
 @dataclass
 class Sample:
-    pir: tuple = (False, False, False, False)
+    pir: tuple = (False, False)          # one flag per PIR sensor (1-4); pir[0] faces the door
     sound: bool = False
 
     @property
@@ -138,7 +138,7 @@ class RoomController:
 # ------------------------------------------------------------------------------------------------
 @dataclass
 class RoomPins:
-    pir: tuple = (5, 6, 13, 19)
+    pir: tuple = (5, 6)
     sound: tuple = (16, 20)
     red: int = 17
     green: int = 27

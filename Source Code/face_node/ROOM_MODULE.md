@@ -17,7 +17,7 @@ Then `sudo systemctl restart aiu-face-node` and watch `journalctl -u aiu-face-no
 ## Wiring (BCM numbers, physical pin in brackets)
 | Part | Pin |
 |---|---|
-| PIR 1 (door side) / 2 / 3 / 4 | GPIO5 (29) / 6 (31) / 13 (33) / 19 (35) |
+| PIR 1 (door side) / PIR 2 (up to 4 supported: GPIO13 (33), 19 (35)) | GPIO5 (29) / GPIO6 (31) |
 | Sound 1 / 2 (D0) | GPIO16 (36) / 20 (38) |
 | Relay IN | GPIO26 (37) |
 | Red / green / yellow LED (220 ohm each) | GPIO17 (11) / 27 (13) / 22 (15) |

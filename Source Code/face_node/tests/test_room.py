@@ -97,7 +97,10 @@ def test_runner_reports_occupancy_and_secures_the_lock():
 
 def test_config_defaults_and_pin_clash():
     cfg = load_config(dict(ENV))
-    assert cfg.room_driver == "off" and cfg.lock_gpio_pin == 26
+    assert cfg.room_driver == "off" and cfg.lock_gpio_pin == 26 and cfg.room_pir_pins == (5, 6)
+    assert load_config({**ENV, "AIU_ROOM_PIR_PINS": "5,6,13,19"}).room_pir_pins == (5, 6, 13, 19)
+    with pytest.raises(ConfigError):
+        load_config({**ENV, "AIU_ROOM_PIR_PINS": "5,6,13,19,20"})
     assert load_config({**ENV, "AIU_ROOM": "dryrun"}).room_driver == "dryrun"
     with pytest.raises(ConfigError):
         load_config({**ENV, "AIU_ROOM": "gpio", "AIU_LOCK_DRIVER": "gpio", "AIU_LOCK_GPIO_PIN": "17"})   # red LED pin
