@@ -2,14 +2,15 @@
 "lock the room once the lecture is over and nobody is inside" rule.
 
 Scenario (all timings are env-configurable, see node_config.py):
-  WAITING  red LED blinks  - door secured, waiting for the lecturer's face
+  WAITING  all LEDs off    - door secured, nobody in front of the camera. The red LED blinks only while the
+                             camera sees someone (until the decision arrives); a refusal keeps it steady for a few s.
   GRANTED  green LED       - the door node got a GRANT (short confirmation, then SESSION or WAITING)
   SESSION  green steady    - a lecture session is open on the backend (attendance is being taken). Every
                              `check_every` seconds the PIR/sound sensors report whether anyone is inside.
   CLOSING  green steady    - the session was closed (attendance file approved). Watching for an empty room.
   WARNING  yellow blinks   - the room has been empty for `empty_after` s: it will be secured in `warn` s.
                              Any movement/sound cancels it.
-  then the lock is secured (relay off), red blinks again.
+  then the lock is secured (relay off) and all LEDs go dark again.
 Nobody is ever locked IN by this module: it only decides when the door stops being held open. The solenoid is
 fail-secure, so people inside need a mechanical/exit-button way out (see README).
 """
@@ -70,7 +71,11 @@ class RoomController:
     def __init__(self, cfg: RoomCfg = None):
         self.cfg = cfg or RoomCfg()
         self.state = "WAITING"
-        self.leds = {"red": "blink", "green": "off", "yellow": "off"}
+        self.leds = {"red": "off", "green": "off", "yellow": "off"}
+        self._face_hold = 0.0           # >0: the camera saw someone, keep the red LED blinking this many seconds
+        self._face_until = 0.0
+        self._deny_pending = False
+        self._deny_until = 0.0
         self.pending_beeps: list = []
         self.notes: list = []           # (kind, text) for the Door Monitor; drained by the runner
         self.want_secure = False        # set True once when the room should be locked now
@@ -87,8 +92,14 @@ class RoomController:
         self._last_active = now
         self.pending_beeps.append("ok")
 
+    def on_face(self, hold: float = 3.0):
+        """The camera sees someone in front of the door: red blinks while we wait for the decision."""
+        self._face_hold = max(self._face_hold, hold)
+
     def on_denied(self):
         self.pending_beeps.append("denied")
+        self._deny_pending = True
+        self._face_until = 0.0
 
     # --- tick (every ~50 ms) ---------------------------------------------------------------------
     def update(self, now: float, s: Sample, session_open: bool):
@@ -100,6 +111,10 @@ class RoomController:
             self.notes.append(("room_occupancy", "Someone is inside" if occ else "Room looks empty"))
 
         c = self.cfg
+        if self._face_hold:
+            self._face_until, self._face_hold = now + self._face_hold, 0.0
+        if self._deny_pending:
+            self._deny_until, self._deny_pending = now + 3.0, False
         if self.state == "GRANTED" and now - self._t_state >= c.grant_show:
             self._enter("SESSION" if session_open else "WAITING", now)
         elif self.state == "WAITING" and session_open:
@@ -122,10 +137,13 @@ class RoomController:
                 self.want_secure = True
                 self.pending_beeps.append("lock")
                 self._enter("WAITING", now)
+        if self.state == "WAITING":
+            self.leds = {"red": "on" if now < self._deny_until else ("blink" if now < self._face_until else "off"),
+                         "green": "off", "yellow": "off"}
 
     def _enter(self, st: str, now: float):
         self.state, self._t_state = st, now
-        self.leds = {"WAITING": {"red": "blink", "green": "off", "yellow": "off"},
+        self.leds = {"WAITING": {"red": "off", "green": "off", "yellow": "off"},
                      "GRANTED": {"red": "off", "green": "on", "yellow": "off"},
                      "SESSION": {"red": "off", "green": "on", "yellow": "off"},
                      "CLOSING": {"red": "off", "green": "on", "yellow": "off"},

@@ -71,6 +71,8 @@ class FaceDoorNode:
     def attempt(self) -> Outcome:
         cfg = self.cfg
         frames = []
+        if self.room is not None:
+            self.room.on_face(cfg.liveness_window_seconds + 4.0)      # red blinks for the whole attempt
         live = self.liveness_factory() if cfg.liveness_mode == "blink" else None
         end = self.clock() + (cfg.liveness_window_seconds if live else 0.3)
         try:
@@ -163,7 +165,10 @@ class FaceDoorNode:
         except CameraError:
             raise
         faces = self.core.detect_faces(f)
-        return bool(faces) and faces[0][0].width() >= MIN_FACE_WIDTH
+        seen = bool(faces) and faces[0][0].width() >= MIN_FACE_WIDTH
+        if seen and self.room is not None:
+            self.room.on_face(2.0)
+        return seen
 
     def sync_templates(self) -> bool:
         """Refresh the local template cache. Failures keep the old cache (the backend is the authority anyway)."""

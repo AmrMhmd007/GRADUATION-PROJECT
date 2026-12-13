@@ -19,7 +19,7 @@ def run(c, t, secs, sample, session_open, step=1.0):
 
 def test_full_scenario():
     c = R.RoomController(CFG)
-    assert c.state == "WAITING" and c.leds["red"] == "blink"          # waiting for the lecturer's face
+    assert c.state == "WAITING" and c.leds["red"] == "off"            # idle: dark until the camera sees someone
     t = 10.0
     c.on_grant(t)
     assert c.state == "GRANTED" and c.leds["green"] == "on" and c.pending_beeps == ["ok"]
@@ -35,7 +35,7 @@ def test_full_scenario():
     t = run(c, t, 120, QUIET, False)
     assert c.state == "WARNING" and c.leds["yellow"] == "blink"       # empty -> yellow blinks
     t = run(c, t, 61, QUIET, False)
-    assert c.want_secure is True and c.state == "WAITING" and c.leds["red"] == "blink"
+    assert c.want_secure is True and c.state == "WAITING" and c.leds["red"] == "off"
 
 
 def test_movement_cancels_the_warning():
@@ -91,7 +91,7 @@ def test_runner_reports_occupancy_and_secures_the_lock():
     state["open"] = False
     for _ in range(40):
         now[0] += 1; runner.step()
-    assert lock.secured == 1 and io.led_modes["red"] == "blink" and "lock" in io.beeps
+    assert lock.secured == 1 and io.led_modes["red"] == "off" and "lock" in io.beeps
     assert client.reports[-1][0] is False
 
 
@@ -117,3 +117,22 @@ def test_state_changes_are_sent_to_the_door_monitor():
     c.on_grant(10.0)
     runner.step()
     assert ("room_state", "Access granted") in seen
+
+
+def test_red_blinks_only_while_a_face_is_in_front_and_stays_steady_after_a_refusal():
+    c = R.RoomController(R.RoomCfg())
+    c.update(0.0, R.Sample(), False)
+    assert c.leds["red"] == "off"                       # idle: dark
+    c.on_face(2.0)
+    c.update(1.0, R.Sample(), False)
+    assert c.leds["red"] == "blink"                     # someone is there
+    c.update(4.0, R.Sample(), False)
+    assert c.leds["red"] == "off"                       # they left
+    c.on_face(5.0); c.update(5.0, R.Sample(), False)
+    c.on_denied(); c.update(6.0, R.Sample(), False)
+    assert c.leds["red"] == "on"                        # refused: steady red for a moment
+    c.update(10.0, R.Sample(), False)
+    assert c.leds["red"] == "off"
+    c.on_face(5.0); c.update(11.0, R.Sample(), False)
+    c.on_grant(11.0); c.update(11.1, R.Sample(), False)
+    assert c.leds["green"] == "on" and c.leds["red"] == "off"
