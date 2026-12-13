@@ -24,11 +24,11 @@ def _node(monkeypatch):
 def test_frames_dropped_unless_watched_then_served_to_admin_only(client, admin_token, instructor_token, db_session, monkeypatch):
     d = _setup(db_session); nk = _node(monkeypatch)
     r = client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1", "events": []})
-    assert r.json() == {"stream": False, "unlock": False}
+    assert r.json() == {"stream": False, "unlock": False, "lock": False}
     assert client.post("/api/face/node/monitor/frame?door_code=MON1", headers=nk, content=JPEG).json() == {"stored": False}
     assert client.get(f"/api/monitor/doors/{d.door_id}/frame", headers=_h(admin_token)).status_code == 204
     assert client.post(f"/api/monitor/doors/{d.door_id}/watch", headers=_h(admin_token)).status_code == 200
-    assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json() == {"stream": True, "unlock": False}
+    assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json() == {"stream": True, "unlock": False, "lock": False}
     assert client.post("/api/face/node/monitor/frame?door_code=MON1", headers=nk, content=JPEG).json() == {"stored": True}
     g = client.get(f"/api/monitor/doors/{d.door_id}/frame", headers=_h(admin_token))
     assert g.status_code == 200 and g.content == JPEG and g.headers["cache-control"] == "no-store"
@@ -49,10 +49,10 @@ def test_node_endpoints_need_key_and_valid_jpeg(client, db_session, monkeypatch)
 def test_events_and_auto_camera_on_face_detected(client, admin_token, db_session, monkeypatch):
     d = _setup(db_session); nk = _node(monkeypatch)
     ev = {"door_code": "MON1", "events": [{"kind": "face_detected", "text": "x"}]}
-    assert client.post("/api/face/node/monitor", headers=nk, json=ev).json() == {"stream": False, "unlock": False}   # not armed: stays off
+    assert client.post("/api/face/node/monitor", headers=nk, json=ev).json() == {"stream": False, "unlock": False, "lock": False}   # not armed: stays off
     s = client.get(f"/api/monitor/doors/{d.door_id}?auto=true", headers=_h(admin_token)).json()
     assert s["armed"] is True and s["node_online"] is True and len(s["events"]) == 1
-    assert client.post("/api/face/node/monitor", headers=nk, json=ev).json() == {"stream": True, "unlock": False}    # armed: opens at once
+    assert client.post("/api/face/node/monitor", headers=nk, json=ev).json() == {"stream": True, "unlock": False, "lock": False}    # armed: opens at once
     s2 = client.get(f"/api/monitor/doors/{d.door_id}?since={s['seq']}", headers=_h(admin_token)).json()
     assert s2["watching"] is True and [e["kind"] for e in s2["events"]] == ["face_detected"]
     client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1", "events": [{"kind": "bogus", "text": "x"}]})
@@ -75,7 +75,7 @@ def test_kill_switch(client, admin_token, db_session, monkeypatch):
     d = _setup(db_session); nk = _node(monkeypatch)
     monkeypatch.setattr(settings, "DOOR_LIVE_VIEW_ENABLED", False)
     assert client.post(f"/api/monitor/doors/{d.door_id}/watch", headers=_h(admin_token)).status_code == 403
-    assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json() == {"stream": False, "unlock": False}
+    assert client.post("/api/face/node/monitor", headers=nk, json={"door_code": "MON1"}).json() == {"stream": False, "unlock": False, "lock": False}
     assert client.post("/api/face/node/monitor/frame?door_code=MON1", headers=nk, content=JPEG).status_code == 400
 
 

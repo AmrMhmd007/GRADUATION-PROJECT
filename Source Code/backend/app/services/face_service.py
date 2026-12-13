@@ -100,6 +100,12 @@ def enroll(db, user: models.User, *, embedding, quality: float, liveness_passed:
     if settings.FACE_REQUIRE_LIVENESS and liveness_passed is not True and not liveness_attested:
         raise ValueError("Liveness check did not pass")
     vec = validate_embedding(embedding)
+    # One face, one account: refuse a face that already belongs to somebody else (same model, same dimension,
+    # similarity at or above that model's match threshold).
+    threshold, _margin = _thresholds_for(model_version)
+    for other, tmpl, mv in _candidates(db):
+        if other.user_id != user.user_id and mv == model_version and len(tmpl) == len(vec) and cosine(vec, tmpl) >= threshold:
+            raise ValueError("This face is already registered to another account")
     now = datetime.datetime.utcnow()
     prev = active_face(db, user.user_id)
     if prev is not None:

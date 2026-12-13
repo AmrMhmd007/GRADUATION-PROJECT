@@ -557,3 +557,13 @@ def test_energy_waste_candidate_is_lead_only_no_action(client, db_session, admin
     db_session.refresh(lamp); assert lamp.status is True
     occupancy_service.ingest(db_session, z, node_id="o", count=None, sensor_status="error")
     assert client.get("/api/rooms-intel/energy-waste-candidates", headers=h).json() == []  # offline != empty
+
+
+def test_same_face_cannot_be_enrolled_on_two_accounts(db_session):
+    import pytest
+    a = mk_user(db_session, "Alice"); b = mk_user(db_session, "Bob")
+    enroll(db_session, a, 1)
+    with pytest.raises(ValueError, match="already registered"):
+        enroll(db_session, b, 1)                    # identical face -> refused
+    enroll(db_session, b, 2)                        # a different face is fine
+    enroll(db_session, a, 1)                        # re-enrolling your own face is fine
