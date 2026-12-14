@@ -419,6 +419,15 @@ class Door(Base):
     online = Column(Boolean, default=True)
     maintenance = Column(Boolean, default=False)
     locked = Column(Boolean, default=True)
+    # `locked` is the PHYSICAL state, written only from a node report (heartbeat / lock_state / MQTT status / face ack).
+    # An admin Lock/Unlock only sets the pending_* fields; the state changes once the node confirms
+    # (services/door_command_service.py).
+    lock_state_at = Column(DateTime, nullable=True)           # when the node last reported the relay state
+    pending_command = Column(String(10), nullable=True)       # 'lock' | 'unlock' while waiting for the node
+    pending_since = Column(DateTime, nullable=True)
+    last_command = Column(String(10), nullable=True)
+    last_command_result = Column(String(20), nullable=True)   # confirmed | timeout | node_offline | rejected
+    last_command_at = Column(DateTime, nullable=True)
     last_seen = Column(DateTime, nullable=True)
     # 'critical' (server room, main entrance) vs 'access_service' (halls,
     # section/classroom doors) — drives which top-level admin dashboard tab

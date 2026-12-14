@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from .. import models, security
 from ..config import settings
 from ..database import get_db
-from ..services import audit_service, face_embedding, face_profiles, face_service, door_heartbeat, hardware_health_service
+from ..services import audit_service, face_embedding, face_profiles, face_service, door_heartbeat, hardware_health_service, door_command_service
 
 router = APIRouter(prefix="/api/face", tags=["face-id"])
 
@@ -309,6 +309,8 @@ def node_occupancy(p: NodeOccupancy, db: Session = Depends(get_db)):
 class NodeLockState(BaseModel):
     door_code: str = Field(min_length=1, max_length=50)
     locked: bool
+    observed_at: Optional[datetime.datetime] = None    # when the node read the relay (stale reports are ignored)
+    rejected: bool = False                            # the node refused the last admin command
 
 
 @router.post("/node/lock_state", dependencies=[Depends(require_node_key)])
@@ -318,10 +320,14 @@ def node_lock_state(p: NodeLockState, db: Session = Depends(get_db)):
     door = db.query(models.Door).filter(models.Door.code == p.door_code).first()
     if door is None:
         raise HTTPException(status_code=404, detail="Unknown door")
-    door.locked = bool(p.locked)
-    door.last_seen = datetime.datetime.utcnow()
+    if p.rejected:
+        door_command_service.reject(db, door)
+        door.last_seen = datetime.datetime.utcnow()
+        outcome = "rejected"
+    else:
+        outcome = door_command_service.apply_node_state(db, door, bool(p.locked), p.observed_at)
     db.commit()
-    return {"ok": True, "locked": door.locked}
+    return {"ok": True, "locked": door.locked, "outcome": outcome, "pending": door.pending_command}
 
 
 @router.get("/node/templates", dependencies=[Depends(require_node_key)])

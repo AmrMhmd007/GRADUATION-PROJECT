@@ -16,6 +16,9 @@ const STATUS_STYLES = {
 
 function statusOf(door) {
   if (!door.online) return STATUS_STYLES.offline;
+  if (door.pending_command) {
+    return { color: "var(--warn-text)", label: door.pending_command === "unlock" ? "UNLOCKING… WAITING FOR THE DOOR" : "LOCKING… WAITING FOR THE DOOR" };
+  }
   return door.locked ? STATUS_STYLES.locked : STATUS_STYLES.unlocked;
 }
 
@@ -145,7 +148,7 @@ export default function RoomProfile({
           <h3>Door</h3>
           <div className="door-actions" style={{ gridTemplateColumns: "1fr 1fr" }}>
             {canOverride && (
-              <button disabled={busy} onClick={() => run(() => onOverride(door.door_id, door.locked ? "unlock" : "lock"))}>
+              <button disabled={busy || !!door.pending_command} onClick={() => run(() => onOverride(door.door_id, door.locked ? "unlock" : "lock"))}>
                 {door.locked ? "Unlock" : "Lock"}
               </button>
             )}

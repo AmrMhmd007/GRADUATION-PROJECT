@@ -113,6 +113,9 @@ TOPIC_EVENT = "site/+/event"
 TOPIC_ALERT = "site/+/alert"
 TOPIC_AC_STATUS = "site/+/ac/status"
 TOPIC_LIGHT_STATUS = "site/+/light/status"
+# Node -> backend: the relay's real state after an admin Lock/Unlock ("locked" | "unlocked" | "rejected", or JSON
+# {"locked": bool, "rejected": bool, "at": iso}).
+TOPIC_LOCK_STATUS = "site/+/lock/status"
 TOPIC_PLUG_STATUS = "site/+/plug/+/status"
 TOPIC_OCCUPANCY_STATUS = "site/+/occupancy/status"
 # Face door access: node -> backend verification request, node -> backend
@@ -159,7 +162,7 @@ def _on_connect(client, userdata, flags, rc, properties=None):
     logger.info("MQTT connected, rc=%s", rc)
     client.subscribe([
         (TOPIC_STATUS, 0), (TOPIC_EVENT, 0), (TOPIC_ALERT, 0),
-        (TOPIC_AC_STATUS, 0), (TOPIC_LIGHT_STATUS, 0), (TOPIC_PLUG_STATUS, 0),
+        (TOPIC_AC_STATUS, 0), (TOPIC_LOCK_STATUS, 0), (TOPIC_LIGHT_STATUS, 0), (TOPIC_PLUG_STATUS, 0),
         (TOPIC_OCCUPANCY_STATUS, 0),
         (TOPIC_V2_SENSOR_TELEMETRY, 0), (TOPIC_V2_DEVICE_STATE, 0),
         (TOPIC_V2_OCCUPANCY, 0), (TOPIC_V2_HEALTH, 0),
@@ -298,7 +301,8 @@ def _on_message(client, userdata, msg):
             )
             db.add(event)
             if data.get("result") == "granted":
-                door.locked = False
+                from . import door_command_service
+                door_command_service.apply_node_state(db, door, False)   # the node itself reported the grant
             db.commit()
 
         elif msg.topic.endswith("/alert"):
@@ -316,6 +320,11 @@ def _on_message(client, userdata, msg):
             payload = msg.payload.decode("utf-8", errors="ignore").strip().lower()
             door.ac_on = (payload == "on")
             _mark_state_confirmed(db, door_ref_id=door.door_id, device_type="AC")
+            db.commit()
+
+        elif msg.topic.endswith("/lock/status"):
+            from . import door_command_service
+            door_command_service.handle_lock_status(db, door, msg.payload.decode("utf-8", errors="ignore"))
             db.commit()
 
         elif msg.topic.endswith("/light/status"):

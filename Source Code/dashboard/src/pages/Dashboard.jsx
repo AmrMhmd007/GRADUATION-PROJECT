@@ -419,6 +419,15 @@ export default function Dashboard() {
     try {
       await api.overrideDoor(doorId, action);
       await refresh();
+      // The door confirms in about a second; keep looking until it does (or the backend gives up after its timeout).
+      for (let i = 0; i < 12; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const fresh = await api.listDoors().catch(() => null);
+        if (!fresh) break;
+        await refresh();
+        const d = fresh.find((x) => x.door_id === doorId);
+        if (!d || !d.pending_command) break;
+      }
       if (selectedDoorId === doorId) await refreshLogs(doorId);
       if (roomProfileId === doorId) await refreshRoomLogs(doorId);
     } catch (e) {

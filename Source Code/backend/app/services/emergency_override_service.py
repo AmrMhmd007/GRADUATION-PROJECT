@@ -34,7 +34,7 @@ from fastapi import HTTPException, status
 from ..database import SessionLocal
 from .. import models, security
 from ..config import settings
-from . import access_authorization_service, mqtt_service
+from . import access_authorization_service, door_command_service, mqtt_service
 
 logger = logging.getLogger("emergency_override_service")
 
@@ -195,7 +195,7 @@ def create_override(db, *, door: "models.Door", admin: "models.User", action: st
         user_id=admin.user_id,
         evidence_snapshot=json.dumps(evidence, default=str),
     ))
-    door.locked = (action == "lock")
+    door_command_service.issue(db, door, action)      # physical state follows the node's confirmation
 
     db.commit()
     db.refresh(override)
@@ -244,7 +244,7 @@ def _revert_door_after_override(db, override: "models.EmergencyOverride", actor:
     reverted_action = "lock" if override.action == "unlock" else None
     if reverted_action:
         sent = mqtt_service.publish_override(door.code, reverted_action)
-        door.locked = True
+        door_command_service.issue(db, door, "lock")
         evidence = access_authorization_service.build_override_evidence(
             action=reverted_action, actor=actor,
             reason=f"{reason_prefix} (#{override.override_id}) — reverting to locked",

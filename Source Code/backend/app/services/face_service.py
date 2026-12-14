@@ -336,6 +336,7 @@ def confirm_physical(db, door: models.Door, event_id: int, unlocked: bool) -> bo
     ev["physical_confirmation"] = {"unlocked": bool(unlocked), "at": datetime.datetime.utcnow().isoformat() + "Z"}
     e.evidence_snapshot = json.dumps(ev, default=str)
     if e.result == "granted" and unlocked:
-        door.locked = False
+        from . import door_command_service
+        door_command_service.apply_node_state(db, door, False)
     db.commit()
     return True

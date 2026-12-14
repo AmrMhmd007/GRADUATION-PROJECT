@@ -130,7 +130,13 @@ class BackendClient:
 
     def lock_state(self, locked: bool) -> None:
         """The relay really opened/closed: keep the dashboard's Locked/Unlocked in step with the physical lock."""
-        self._post("/api/face/node/lock_state", {"door_code": self.cfg.door_code, "locked": bool(locked)})
+        import datetime
+        self._post("/api/face/node/lock_state", {"door_code": self.cfg.door_code, "locked": bool(locked),
+                                                 "observed_at": datetime.datetime.utcnow().isoformat()})
+
+    def lock_rejected(self) -> None:
+        """The relay could not carry out an admin command: the dashboard stops waiting and says so."""
+        self._post("/api/face/node/lock_state", {"door_code": self.cfg.door_code, "locked": True, "rejected": True})
 
     def occupancy(self, occupied: bool, motion: bool = None, sound: bool = None) -> None:
         """Room module -> backend: is anyone inside? (Door.occupied). Raises BackendError on failure."""

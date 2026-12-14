@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from .. import models, schemas, security
 from ..database import get_db
 from ..services import zone_cleanup
-from ..services import mqtt_service, audit_service
+from ..services import mqtt_service, audit_service, door_command_service
+from ..config import settings
 
 router = APIRouter(prefix="/api/doors", tags=["doors"])
 
@@ -28,7 +29,10 @@ def list_doors(db: Session = Depends(get_db), user=Depends(security.get_current_
         assigned = db.query(models.DoorAssignment.door_id).filter(models.DoorAssignment.instructor_id == user.user_id)
         windowed = db.query(models.AccessWindow.door_id).filter(models.AccessWindow.user_id == user.user_id)
         query = query.filter(or_(models.Door.door_id.in_(assigned), models.Door.door_id.in_(windowed)))
-    return query.all()
+    doors = query.all()
+    if any(d.pending_command for d in doors) and sum(door_command_service.expire(db, d) for d in doors):
+        db.commit()
+    return doors
 
 
 @router.post("", response_model=schemas.DoorOut, status_code=201)
@@ -243,6 +247,8 @@ def get_door(door_id: int, db: Session = Depends(get_db), user=Depends(security.
     if not door:
         raise HTTPException(status_code=404, detail="Door not found")
     _require_door_visible(door, user, db)
+    if door_command_service.expire(db, door):
+        db.commit()
     return door
 
 
@@ -315,16 +321,16 @@ def override_door(door_id: int, payload: schemas.DoorOverrideRequest, db: Sessio
         evidence_snapshot=json.dumps(evidence, default=str),
     )
     db.add(event)
-    if payload.action == "unlock":
-        door.locked = False
-    else:
-        door.locked = True
+    # The door is NOT shown as locked/unlocked yet: that waits for the node's confirmation (door_command_service).
+    door_command_service.issue(db, door, payload.action)
     db.commit()
     audit_service.log(db, actor=admin, action=payload.action, resource_type="door", resource_id=door_id,
                        resource_label=f"{door.name} ({door.code})",
                        description="MQTT delivered" if sent else "queued — no broker connected")
 
-    return {"door_id": door_id, "action": payload.action, "mqtt_delivered": sent}
+    return {"door_id": door_id, "action": payload.action, "mqtt_delivered": sent, "pending": True,
+            "state": "locked" if door.locked else "unlocked", "node_online": bool(door.online),
+            "timeout_seconds": settings.DOOR_COMMAND_TIMEOUT_SECONDS}
 
 
 @router.post("/{door_id}/ac", response_model=schemas.DoorOut)

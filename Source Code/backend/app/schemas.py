@@ -462,7 +462,12 @@ class DoorOut(BaseModel):
     fail_mode: str
     online: bool
     maintenance: bool = False   # switched off by an admin on purpose (vs. offline because of a problem)
-    locked: bool
+    locked: bool                                   # the PHYSICAL state, as last reported by the node
+    pending_command: Optional[str] = None          # 'lock'|'unlock': sent, not yet confirmed by the node
+    pending_since: Optional[datetime.datetime] = None
+    last_command_result: Optional[str] = None      # confirmed | timeout | node_offline | rejected
+    last_command_at: Optional[datetime.datetime] = None
+    lock_state_at: Optional[datetime.datetime] = None
     last_seen: Optional[datetime.datetime]
     category: str  # "critical" | "access_service"
     ac_enabled: bool = False

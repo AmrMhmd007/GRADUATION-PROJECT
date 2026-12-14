@@ -80,7 +80,8 @@ def test_override_unlock_logs_event(client, admin_token):
     assert logs[0]["result"] == "queued_no_broker"
 
     door = client.get("/api/doors/1", headers={"Authorization": f"Bearer {admin_token}"}).json()
-    assert door["locked"] is False
+    # Not unlocked until the node confirms (see test_door_command_pending.py)
+    assert door["locked"] is True and door["pending_command"] == "unlock"
 
 
 def test_override_invalid_action(client, admin_token):

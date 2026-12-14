@@ -219,6 +219,11 @@ class FaceDoorNode:
             ok = self.lock.unlock(self.cfg.admin_unlock_seconds)
             log.info("admin approved entry: door %s", "unlocked" if ok else "NOT unlocked (lock error)")
             self._note("granted", "Admin approved the entry" if ok else "Admin approved but the lock did not respond")
+            if not ok:
+                try:
+                    self.client.lock_rejected()
+                except Exception as exc:
+                    log.warning("could not report the rejected command: %s", type(exc).__name__)
         threading.Thread(target=_open, daemon=True, name="admin-unlock").start()
 
     def _admin_lock(self):

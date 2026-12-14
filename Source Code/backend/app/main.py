@@ -57,6 +57,15 @@ async def lifespan(app: FastAPI):
                 _c.execute(_text("UPDATE doors SET online = 1 WHERE last_seen IS NULL"))   # never-connected rooms are not a "problem"
     except Exception:
         logging.getLogger("app.config").warning("Could not check doors.maintenance")
+    try:  # admin lock/unlock waits for the node's confirmation (pending state)
+        _dcols = {c["name"] for c in _inspect(engine).get_columns("doors")}
+        for _n, _t in (("lock_state_at", "DATETIME"), ("pending_command", "VARCHAR(10)"), ("pending_since", "DATETIME"),
+                       ("last_command", "VARCHAR(10)"), ("last_command_result", "VARCHAR(20)"), ("last_command_at", "DATETIME")):
+            if _n not in _dcols:
+                with engine.begin() as _c:
+                    _c.execute(_text(f"ALTER TABLE doors ADD COLUMN {_n} {_t}"))
+    except Exception:
+        logging.getLogger("app.config").warning("Could not check doors pending-command columns")
     for _w in insecure_configuration_warnings():
         logging.getLogger("app.config").warning("Configuration: %s", _w)
     try:  # report-only; must never stop start-up, and never prints a secret

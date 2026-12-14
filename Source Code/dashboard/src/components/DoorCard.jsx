@@ -8,7 +8,20 @@ const STATUS_STYLES = {
 
 function statusOf(door) {
   if (!door.online) return { ...STATUS_STYLES.offline, label: door.maintenance ? "OFFLINE - BY ADMIN" : "OFFLINE - NO SIGNAL" };
+  if (door.pending_command) {
+    return { color: "var(--warn-text)", label: door.pending_command === "unlock" ? "UNLOCKING… WAITING FOR THE DOOR" : "LOCKING… WAITING FOR THE DOOR" };
+  }
   return door.locked ? STATUS_STYLES.locked : STATUS_STYLES.unlocked;
+}
+
+// The result of the last admin Lock/Unlock when the door never confirmed it (the state shown is still the real one).
+export function commandProblem(door) {
+  const r = door.last_command_result;
+  if (!r || r === "confirmed" || door.pending_command) return null;
+  const at = door.last_command_at ? Date.parse(door.last_command_at + "Z") : 0;
+  if (at && Date.now() - at > 5 * 60 * 1000) return null;
+  return { timeout: "The door did not confirm the last command.", node_offline: "The door was offline, so the last command was not applied.",
+           rejected: "The door refused the last command." }[r] || null;
 }
 
 export default function DoorCard({
@@ -79,6 +92,7 @@ export default function DoorCard({
         <span className="dot" style={{ background: status.color }} />
         <span style={{ color: status.color, fontWeight: 600 }}>{status.label}</span>
       </div>
+      {commandProblem(door) && <div className="muted" role="status" style={{ color: "var(--warn-text)" }}>{commandProblem(door)}</div>}
       <div className="door-actions">
         {isRoom && onOpenRoom ? (
           // Rooms open a single profile with the door lock, AC, light,
@@ -87,7 +101,7 @@ export default function DoorCard({
         ) : (
           canOverride && (
             <button
-              disabled={busy}
+              disabled={busy || !!door.pending_command}
               onClick={() => handle(door.locked ? "unlock" : "lock")}
             >
               {door.locked ? "Unlock" : "Lock"}

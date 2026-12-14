@@ -69,6 +69,8 @@ def sweep_once(db) -> list[str]:
         )
         if not already_alerted:
             db.add(models.Alert(door_id=door.door_id, type="offline", severity="WARNING"))
+    from . import door_command_service
+    door_command_service.expire_all(db)
     if stale_doors:
         db.commit()
         logger.warning("Marked %d door(s) offline (stale last_seen): %s", len(stale_doors), codes)

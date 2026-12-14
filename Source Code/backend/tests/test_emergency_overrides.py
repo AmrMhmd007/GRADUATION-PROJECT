@@ -60,7 +60,9 @@ def test_unrestricted_admin_can_create_override(db_session):
     assert override.status == "ACTIVE"
     assert override.action == "unlock"
     db_session.refresh(door)
-    assert door.locked is False
+    assert door.locked is True and door.pending_command == "unlock"      # waits for the node's confirmation
+    emergency_override_service.door_command_service.apply_node_state(db_session, door, False)
+    assert door.locked is False and door.last_command_result == "confirmed"
 
 
 def test_scoped_admin_with_matching_scope_can_create_override(db_session):
@@ -192,6 +194,7 @@ def test_expiry_sweep_reverts_door_and_marks_expired(db_session):
         db_session, door=door, admin=admin, action="unlock", reason="Will expire", duration_minutes=1,
     )
     db_session.refresh(door)
+    emergency_override_service.door_command_service.apply_node_state(db_session, door, False)   # node confirms the unlock
     assert door.locked is False
 
     future = datetime.datetime.utcnow() + datetime.timedelta(minutes=5)
@@ -201,6 +204,8 @@ def test_expiry_sweep_reverts_door_and_marks_expired(db_session):
     db_session.refresh(override)
     db_session.refresh(door)
     assert override.status == "EXPIRED"
+    assert door.pending_command == "lock"   # the re-lock is ordered; shown as locked once the node confirms
+    emergency_override_service.door_command_service.apply_node_state(db_session, door, True)
     assert door.locked is True  # reverted to the safe default
 
     # Audit trail: an "override expired" event was logged.
@@ -329,12 +334,15 @@ def test_revoke_marks_revoked_and_relocks_door(db_session):
         db_session, door=door, admin=admin, action="unlock", reason="To be revoked", duration_minutes=30,
     )
     db_session.refresh(door)
+    emergency_override_service.door_command_service.apply_node_state(db_session, door, False)
     assert door.locked is False
 
     revoked = emergency_override_service.revoke_override(db_session, override=override, admin=admin, note="Resolved")
     assert revoked.status == "REVOKED"
     assert revoked.revoked_by_id == admin.user_id
     db_session.refresh(door)
+    assert door.pending_command == "lock"
+    emergency_override_service.door_command_service.apply_node_state(db_session, door, True)
     assert door.locked is True
 
 

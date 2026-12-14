@@ -1,4 +1,5 @@
 """Door Monitor: admin live view of a door node (status events + on-demand camera). See door_monitor_service."""
+import datetime
 import json
 from typing import List, Optional
 
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 from .. import models, security
 from ..config import settings
 from ..database import get_db
-from ..services import audit_service, door_access_requests, door_heartbeat, door_monitor_service as mon
+from ..services import audit_service, door_access_requests, door_heartbeat, door_command_service, door_monitor_service as mon
 from .face import require_node_key
 
 router = APIRouter(tags=["door-monitor"])
@@ -24,6 +25,7 @@ class NodeEvent(BaseModel):
 class NodeMonitorIn(BaseModel):
     door_code: str = Field(max_length=40)
     events: List[NodeEvent] = Field(default_factory=list, max_length=20)
+    observed_at: Optional[datetime.datetime] = None
     locked: Optional[bool] = None      # the relay's real state, repeated on every heartbeat so a lost lock_state report heals
 
 
@@ -41,9 +43,10 @@ def node_monitor(payload: NodeMonitorIn, db: Session = Depends(get_db)):
     door = db.query(models.Door).filter(models.Door.code == payload.door_code).first()
     if door is not None:
         door_heartbeat.touch(db, door)          # a talking node means an online door
-        if payload.locked is not None and bool(door.locked) != payload.locked:
-            door.locked = payload.locked        # the node reports what the relay really is
-            db.commit()
+        if payload.locked is not None:
+            door_command_service.apply_node_state(db, door, payload.locked, payload.observed_at)
+        door_command_service.expire(db, door)
+        db.commit()
     if not settings.DOOR_LIVE_VIEW_ENABLED:
         return {"stream": False, "unlock": mon.take_unlock(payload.door_code), "lock": mon.take_lock(payload.door_code)}
     for e in payload.events:

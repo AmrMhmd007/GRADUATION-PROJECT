@@ -133,6 +133,8 @@ class Settings:
     # been heard from in DOOR_STALE_AFTER_SECONDS, regardless of whether it
     # talks directly or through a gateway. See app/services/staleness_watchdog.py.
     DOOR_STALE_AFTER_SECONDS: int = int(os.getenv("DOOR_STALE_AFTER_SECONDS", "30"))
+    # How long an admin Lock/Unlock may wait for the node's confirmation before it is reported as not confirmed.
+    DOOR_COMMAND_TIMEOUT_SECONDS: int = int(os.getenv("DOOR_COMMAND_TIMEOUT_SECONDS", "20"))
     DOOR_STALENESS_CHECK_INTERVAL_SECONDS: int = int(os.getenv("DOOR_STALENESS_CHECK_INTERVAL_SECONDS", "10"))
 
     # Energy/occupancy feature (see app/services/energy_service.py). No
