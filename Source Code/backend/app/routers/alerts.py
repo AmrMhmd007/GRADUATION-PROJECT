@@ -1,6 +1,7 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import false, or_
 from sqlalchemy.orm import Session
 
 from .. import models, schemas, security
@@ -27,6 +28,9 @@ def list_alerts(resolved: Optional[bool] = Query(None), db: Session = Depends(ge
     if user.role == "admin" and security.is_scope_restricted(user, db):
         return []
     q = db.query(models.Alert)
+    visible = security.staff_visible_door_ids(db, user)
+    if visible is not None:      # a doctor/TA only sees alerts about their own rooms, or ones they raised themselves
+        q = q.filter(or_(models.Alert.door_id.in_(visible) if visible else false(), models.Alert.requested_by == user.user_id))
     if resolved is not None:
         q = q.filter(models.Alert.resolved == resolved)
     return q.order_by(models.Alert.alert_time.desc()).all()

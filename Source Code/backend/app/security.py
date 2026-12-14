@@ -50,6 +50,8 @@ def get_current_user_any(
     user = db.query(models.User).filter(models.User.email == email).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if getattr(user, "status", "active") == "inactive":      # deactivated after the token was issued
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="This account is deactivated")
     return user
 
 
@@ -205,6 +207,15 @@ def require_operational_scope_access(scope_id: int, user: models.User, db: Sessi
     if allowed is not None and scope_id not in allowed:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                              detail="You aren't authorized for this operational scope")
+
+
+def staff_visible_door_ids(db, user: models.User):
+    """Doors a doctor/TA may see: assigned to them or in their timetable/access windows. None = no restriction (admin)."""
+    if user.role == "admin":
+        return None
+    assigned = {i for (i,) in db.query(models.DoorAssignment.door_id).filter(models.DoorAssignment.instructor_id == user.user_id)}
+    windowed = {i for (i,) in db.query(models.AccessWindow.door_id).filter(models.AccessWindow.user_id == user.user_id)}
+    return assigned | windowed
 
 
 def require_room_control(door: models.Door, user: models.User, db: Session) -> None:

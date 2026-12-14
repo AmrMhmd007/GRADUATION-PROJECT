@@ -14,6 +14,19 @@ from ..services import audit_service, automation_engine, energy_timeseries_servi
 router = APIRouter(prefix="/api", tags=["smart-building"])
 
 
+def _zone_visible(db, user, zone) -> bool:
+    """Admins see every zone; a doctor/TA only the rooms they are assigned to or teach in (their door's zone)."""
+    visible = security.staff_visible_door_ids(db, user)
+    return visible is None or (zone.door_id is not None and zone.door_id in visible)
+
+
+def _require_zone(db, user, zone_id: int):
+    zone = db.query(models.Zone).filter(models.Zone.zone_id == zone_id).first()
+    if zone is None or not _zone_visible(db, user, zone):
+        raise HTTPException(status_code=404, detail="Zone not found")
+    return zone
+
+
 # ============================================================================
 # Zones
 # ============================================================================
@@ -21,7 +34,7 @@ router = APIRouter(prefix="/api", tags=["smart-building"])
 def list_zones(db: Session = Depends(get_db), _user=Depends(security.get_current_user)):
     """Includes each zone's sensors/devices inline so the dashboard's zone
     grid can render live occupancy/power/device state in one request."""
-    return db.query(models.Zone).all()
+    return [z for z in db.query(models.Zone).all() if _zone_visible(db, _user, z)]
 
 
 @router.post("/zones", response_model=schemas.ZoneOut, status_code=201)
@@ -53,9 +66,7 @@ def create_zone(payload: schemas.ZoneCreate, db: Session = Depends(get_db),
 
 @router.get("/zones/{zone_id}", response_model=schemas.ZoneDetailOut)
 def get_zone(zone_id: int, db: Session = Depends(get_db), _user=Depends(security.get_current_user)):
-    zone = db.query(models.Zone).filter(models.Zone.zone_id == zone_id).first()
-    if not zone:
-        raise HTTPException(status_code=404, detail="Zone not found")
+    zone = _require_zone(db, _user, zone_id)
     recent_events = (
         db.query(models.OccupancyEvent)
         .filter(models.OccupancyEvent.zone_id == zone_id)
@@ -127,11 +138,17 @@ def list_all_sensors(zone_id: Optional[int] = None, db: Session = Depends(get_db
     query = db.query(models.Sensor)
     if zone_id is not None:
         query = query.filter(models.Sensor.zone_id == zone_id)
-    return query.all()
+    rows = query.all()
+    if _user.role != "admin":
+        ok = {z.zone_id for z in db.query(models.Zone).all() if _zone_visible(db, _user, z)}
+        rows = [r for r in rows if r.zone_id in ok]
+    return rows
 
 
 @router.get("/zones/{zone_id}/sensors", response_model=List[schemas.SensorOut])
 def list_zone_sensors(zone_id: int, db: Session = Depends(get_db), _user=Depends(security.get_current_user)):
+    if _user.role != "admin":
+        _require_zone(db, _user, zone_id)
     return db.query(models.Sensor).filter(models.Sensor.zone_id == zone_id).all()
 
 
@@ -199,6 +216,8 @@ def delete_sensor(sensor_id: int, db: Session = Depends(get_db), _admin=Depends(
 # ============================================================================
 @router.get("/zones/{zone_id}/devices", response_model=List[schemas.DeviceOut])
 def list_zone_devices(zone_id: int, db: Session = Depends(get_db), _user=Depends(security.get_current_user)):
+    if _user.role != "admin":
+        _require_zone(db, _user, zone_id)
     return db.query(models.Device).filter(models.Device.zone_id == zone_id).all()
 
 
@@ -299,7 +318,11 @@ def list_zone_schedules(zone_id: Optional[int] = None, db: Session = Depends(get
     query = db.query(models.ZoneSchedule)
     if zone_id is not None:
         query = query.filter(models.ZoneSchedule.zone_id == zone_id)
-    return query.all()
+    rows = query.all()
+    if _user.role != "admin":
+        ok = {z.zone_id for z in db.query(models.Zone).all() if _zone_visible(db, _user, z)}
+        rows = [r for r in rows if r.zone_id in ok]
+    return rows
 
 
 @router.post("/zone-schedules", response_model=schemas.ZoneScheduleOut, status_code=201)
@@ -357,14 +380,14 @@ def delete_zone_schedule(schedule_id: int, db: Session = Depends(get_db), _admin
 # ============================================================================
 @router.get("/energy/current")
 def get_energy_current(zone_id: Optional[int] = None, db: Session = Depends(get_db),
-                        _user=Depends(security.get_current_user)):
+                        _user=Depends(security.require_admin)):
     return energy_timeseries_service.current_snapshot(db, zone_id=zone_id)
 
 
 @router.get("/energy/timeseries")
 def get_energy_timeseries(granularity: str, zone_id: Optional[int] = None, device_id: Optional[int] = None,
                            start: Optional[datetime.datetime] = None, end: Optional[datetime.datetime] = None,
-                           db: Session = Depends(get_db), _user=Depends(security.get_current_user)):
+                           db: Session = Depends(get_db), _user=Depends(security.require_admin)):
     if granularity not in ("hourly", "daily", "weekly", "monthly"):
         raise HTTPException(status_code=400, detail="granularity must be one of hourly, daily, weekly, monthly")
     return energy_timeseries_service.aggregate(
@@ -374,7 +397,7 @@ def get_energy_timeseries(granularity: str, zone_id: Optional[int] = None, devic
 
 @router.get("/energy/savings-estimate")
 def get_energy_savings_estimate(zone_id: Optional[int] = None, db: Session = Depends(get_db),
-                                 _user=Depends(security.get_current_user)):
+                                 _user=Depends(security.require_admin)):
     return {"estimated_savings_watts": round(energy_timeseries_service.estimate_savings_watts(db, zone_id=zone_id), 1)}
 
 
@@ -383,7 +406,7 @@ def get_energy_savings_estimate(zone_id: Optional[int] = None, db: Session = Dep
 # ============================================================================
 @router.get("/automation/logs", response_model=List[schemas.AutomationLogOut])
 def list_automation_logs(zone_id: Optional[int] = None, limit: int = 100, db: Session = Depends(get_db),
-                          _user=Depends(security.get_current_user)):
+                          _user=Depends(security.require_admin)):
     query = db.query(models.AutomationLog)
     if zone_id is not None:
         query = query.filter(models.AutomationLog.zone_id == zone_id)
@@ -392,7 +415,7 @@ def list_automation_logs(zone_id: Optional[int] = None, limit: int = 100, db: Se
 
 @router.get("/hardware-health", response_model=List[schemas.HardwareHealthOut])
 def list_hardware_health(zone_id: Optional[int] = None, db: Session = Depends(get_db),
-                          _user=Depends(security.get_current_user)):
+                          _user=Depends(security.require_admin)):
     """Phase 5: node connectivity/liveness — see
     services/hardware_health_service.py. Purely informational; never an
     occupancy input (see HardwareHealth's own docstring in models.py)."""
@@ -480,7 +503,7 @@ def run_automation_once(db: Session = Depends(get_db), _admin=Depends(security.r
 
 
 @router.get("/automation/summary", response_model=schemas.SmartBuildingSummary)
-def smart_building_summary(db: Session = Depends(get_db), _user=Depends(security.get_current_user)):
+def smart_building_summary(db: Session = Depends(get_db), _user=Depends(security.require_admin)):
     zones = db.query(models.Zone).all()
     devices = db.query(models.Device).all()
     active_alerts = db.query(models.Alert).filter(models.Alert.resolved.is_(False)).count()

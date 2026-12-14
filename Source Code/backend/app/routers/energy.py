@@ -47,6 +47,9 @@ def door_power_readings(door_id: int, limit: int = 100, db: Session = Depends(ge
     door = db.query(models.Door).filter(models.Door.door_id == door_id).first()
     if not door:
         raise HTTPException(status_code=404, detail="Door not found")
+    visible = security.staff_visible_door_ids(db, _user)
+    if visible is not None and door_id not in visible:
+        raise HTTPException(status_code=403, detail="You aren't assigned to this door")
     return (
         db.query(models.PowerReading)
         .filter(models.PowerReading.door_id == door_id)

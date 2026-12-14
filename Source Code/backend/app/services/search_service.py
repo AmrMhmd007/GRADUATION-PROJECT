@@ -269,9 +269,13 @@ def _search_alerts(db, user, q: str, limit: int) -> list:
     # in the real endpoint.
     if user.role == "admin" and security.is_scope_restricted(user, db):
         return []
+    aq = db.query(models.Alert).filter(_ilike(models.Alert.type, q))
+    visible = security.staff_visible_door_ids(db, user)
+    if visible is not None:
+        from sqlalchemy import false
+        aq = aq.filter(or_(models.Alert.door_id.in_(visible) if visible else false(), models.Alert.requested_by == user.user_id))
     rows = (
-        db.query(models.Alert)
-        .filter(_ilike(models.Alert.type, q))
+        aq
         .order_by(models.Alert.alert_time.desc())
         .limit(limit)
         .all()

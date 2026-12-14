@@ -149,7 +149,11 @@ def evaluate_door_authorization(db, user: "models.User", door: "models.Door",
     if not (permanent or any_active) and user.role in ("doctor", "ta", "instructor", "staff"):
         in_room_timetable = _lecturer_room_access(db, user, door, now)
     authorized = permanent or any_active or in_room_timetable
-    if in_room_timetable and not (permanent or any_active):
+    if getattr(user, "status", "active") == "inactive":      # a deactivated account keeps no access, whatever it was assigned
+        authorized = False
+    if getattr(user, "status", "active") == "inactive":
+        overall_reason = "Account is deactivated"
+    elif in_room_timetable and not (permanent or any_active):
         overall_reason = "Lecturer is in this room's timetable: may enter during campus hours (not only during their own slot)"
     elif permanent:
         overall_reason = "Permanent access assignment (DoorAssignment) — always authorized regardless of schedule"
