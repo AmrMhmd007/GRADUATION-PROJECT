@@ -57,3 +57,9 @@ the lock (listen for the click) -> sensors (`AIU_ROOM=dryrun` plus a log) -> loc
 - The service sets `LG_WD` and `GPIOZERO_PIN_FACTORY=lgpio` (see `aiu-face-node.service`): without them GPIO fails for
   the non-root service user.
 - PIR and sound sensors: software tested with simulated inputs only. Not yet wired or tested on hardware.
+
+## Admin Lock/Unlock is confirmed by the node
+The dashboard no longer assumes the door obeyed. After an admin presses Lock/Unlock the door shows "waiting for the door" until this node
+reports the relay state (`POST /api/face/node/lock_state`, repeated in every heartbeat). If the relay cannot act the node reports
+`rejected`; if nothing arrives within `DOOR_COMMAND_TIMEOUT_SECONDS` (backend, default 20) the dashboard says the command was not confirmed
+and keeps the last real state. Dry-run mode never confirms (nothing physical happened). Bench procedures: see `HARDWARE_TESTS.md`.
