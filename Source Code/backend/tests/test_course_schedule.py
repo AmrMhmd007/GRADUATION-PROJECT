@@ -285,3 +285,11 @@ def test_clear_courses_reports_why_a_course_is_kept_and_courses_all_removes_it(c
     db_session.expire_all()
     assert db_session.query(models.Course).count() == 0
     assert db_session.query(models.StudentEnrollment).count() == 0 and db_session.query(models.LectureSession).count() == 0
+
+
+def test_course_usage_ignores_the_free_text_schedules_course_id():
+    """PostgreSQL rejects `varchar = integer`; only integer columns may be compared with a course id (CI backend-postgres)."""
+    from app.routers.course_schedule import _course_cols
+    cols = {(c.table.name, c.name) for t in models.Base.metadata.sorted_tables for c in _course_cols(t)}
+    assert ("schedules", "course_id") not in cols
+    assert ("schedules", "course_ref_id") in cols and ("student_enrollments", "course_id") in cols

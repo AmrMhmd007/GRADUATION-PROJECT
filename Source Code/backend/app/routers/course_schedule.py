@@ -310,6 +310,13 @@ _WHY = {"student_enrollments": "student registrations", "lecture_sessions": "lec
         "course_slots": "classes"}
 
 
+def _course_cols(table):
+    """Columns that really point at courses.course_id. `schedules.course_id` is a free-text label (a string), so
+    comparing it with an integer id fails on PostgreSQL ("character varying = integer"): only integer columns count."""
+    from sqlalchemy import Integer
+    return [table.c[c] for c in ("course_id", "course_ref_id") if c in table.c and isinstance(table.c[c].type, Integer)]
+
+
 def _usage(db, cid, skip):
     """{table: rows} of everything that still points at this course (columns course_id / course_ref_id)."""
     out = {}
@@ -317,9 +324,9 @@ def _usage(db, cid, skip):
         if table.name in skip:
             continue
         n = 0
-        for col in ("course_id", "course_ref_id"):
-            if col in table.c and table.name != "courses":
-                n += db.query(func.count()).select_from(table).filter(table.c[col] == cid).scalar() or 0
+        for col in _course_cols(table):
+            if table.name != "courses":
+                n += db.query(func.count()).select_from(table).filter(col == cid).scalar() or 0
         if n:
             out[table.name] = n
     return out
@@ -338,9 +345,9 @@ def _purge_course_data(db, cid) -> dict:
     for t in models.Base.metadata.sorted_tables:
         if t.name == "courses":
             continue
-        for col in ("course_id", "course_ref_id"):
-            if col in t.c:
-                r = db.execute(t.delete().where(t.c[col] == cid))
+        for col in _course_cols(t):
+            if True:
+                r = db.execute(t.delete().where(col == cid))
                 if t.name == "student_enrollments":
                     counts["registrations"] += r.rowcount or 0
     return counts
