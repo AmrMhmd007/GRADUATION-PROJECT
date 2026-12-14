@@ -389,6 +389,26 @@ def test_delete_course_with_no_dependents_succeeds(db_session, client, admin_tok
     assert resp.status_code == 204
 
 
+def test_delete_course_removes_its_old_schedule_entries(db_session, client, admin_token):
+    eng = _college(db_session, "Faculty of Engineering")
+    ece = _department(db_session, eng.faculty_id, "ECE")
+    course = models.Course(department_id=ece.department_id, code="ELE444", name="sat")
+    db_session.add(course)
+    db_session.commit()
+    db_session.refresh(course)
+    import datetime as _dt
+    door = models.Door(code="RA1", name="Room A1", building="B", fail_mode="secure", online=True, locked=True)
+    db_session.add(door)
+    db_session.commit()
+    db_session.add(models.Schedule(door_id=door.door_id, day_of_week=0, start_time=_dt.time(9), end_time=_dt.time(10),
+                                   course_ref_id=course.course_id, course_id="ELE444"))
+    db_session.commit()
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    assert client.delete(f"/api/courses/{course.course_id}", headers=headers).status_code == 204
+    assert db_session.query(models.Schedule).filter(models.Schedule.course_ref_id == course.course_id).count() == 0
+
+
 def test_course_out_exposes_faculty_id(db_session, client, admin_token):
     """CourseOut previously only exposed faculty_name (a display string) —
     added a computed faculty_id (via Course -> Department -> Faculty, no

@@ -258,7 +258,10 @@ def delete_course(course_id: int, db: Session = Depends(get_db), admin=Depends(s
         raise HTTPException(status_code=404, detail="Course not found")
     security.require_department_access(course.department, admin, db)
     dependents = _course_dependents(db, course_id)
-    blocking = {k: v for k, v in dependents.items() if v > 0}
+    # Old timetable entries (schedules) only exist because of this course: they go with it. Staff assignments still block.
+    blocking = {k: v for k, v in dependents.items() if v > 0 and k != "schedules"}
+    if not blocking:
+        db.query(models.Schedule).filter(models.Schedule.course_ref_id == course_id).delete(synchronize_session=False)
     if blocking:
         parts = ", ".join(f"{v} {k}" for k, v in blocking.items())
         raise HTTPException(

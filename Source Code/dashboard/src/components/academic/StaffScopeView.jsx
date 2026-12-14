@@ -470,7 +470,7 @@ function CoursesTab({ department, courses, staff, onChanged }) {
       {confirmDeleteCourse && (
         <ConfirmDialog
           title={`Delete ${confirmDeleteCourse.code}?`}
-          message="This can't be undone. If this course still has staff assignments or linked schedules, deletion will be blocked until those are removed first."
+          message="This can't be undone. Its timetable entries are deleted with it. If it still has staff assignments, deletion is blocked until those are removed first."
           confirmLabel="Delete"
           busy={deleteBusy}
           onConfirm={() => handleDelete(confirmDeleteCourse)}
