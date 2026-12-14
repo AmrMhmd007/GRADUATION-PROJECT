@@ -55,6 +55,7 @@ class Monitor:
         self._events = collections.deque(maxlen=20)
         self._lock = threading.Lock()
         self._last_face = -1e9
+        self.lock_state_fn = None         # set by the node: () -> True/False/None (real relay state, None = unknown)
         self.on_lock = None               # set by the node: admin pressed Lock on the dashboard
         self.on_unlock = None             # set by the node: called ONCE when an admin approves an entry
 
@@ -77,7 +78,8 @@ class Monitor:
     def step(self) -> bool:
         """One cycle. Returns True when frames are being streamed (so the caller polls faster)."""
         ev = self._drain()
-        got = self.client.monitor(ev)
+        locked = self.lock_state_fn() if self.lock_state_fn else None
+        got = self.client.monitor(ev) if locked is None else self.client.monitor(ev, locked=locked)
         stream, unlock, lock = (tuple(got) + (False,))[:3] if got is not None else (None, False, False)
         if lock and self.on_lock is not None:
             self.on_lock()

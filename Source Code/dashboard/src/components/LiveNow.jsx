@@ -9,17 +9,24 @@ const hhmm = (iso) => (iso ? parseUtc(iso).toLocaleTimeString([], { hour: "2-dig
 export default function LiveNow() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
+  const [okAt, setOkAt] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     let alive = true;
-    const tick = () => api.adminLive().then((r) => { if (alive) { setD(r); setErr(null); } }).catch((e) => alive && setErr(e.message));
+    const tick = () => api.adminLive().then((r) => { if (alive) { setD(r); setErr(null); setOkAt(Date.now()); } }).catch((e) => alive && setErr(e.message));
     tick();
-    const t = setInterval(tick, 10000);
+    const t = setInterval(() => { tick(); setNow(Date.now()); }, 10000);
     return () => { alive = false; clearInterval(t); };
   }, []);
 
   return (
-    <Card title="Live now" style={{ marginBottom: 12 }}>
-      {err && <div className="form-error">{err}</div>}
+    <Card title="Live now" style={{ marginBottom: 12 }}
+      actions={okAt && (
+        <StatusBadge tone={now - okAt > 30000 ? "warn" : "muted"}>
+          {now - okAt > 30000 ? `Stale: last update ${hhmm(new Date(okAt).toISOString())}` : `Updated ${new Date(okAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`}
+        </StatusBadge>
+      )}>
+      {err && <div className="form-error">Live data could not be refreshed: {err}. What is shown below may be out of date.</div>}
       {!d ? <p className="muted">Loading&hellip;</p> : (
         <>
           {d.sessions.length === 0 ? <p className="muted">No lecture is open right now.</p> : (

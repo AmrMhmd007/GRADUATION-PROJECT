@@ -238,6 +238,7 @@ class FaceDoorNode:
         if self.monitor is not None:
             self.monitor.on_unlock = self._admin_unlock
             self.monitor.on_lock = self._admin_lock
+            self.monitor.lock_state_fn = lambda: (not self.lock.is_open) if getattr(self.lock, "name", "") == "gpio" else None
             self._note("node_started", "Door node started")
             threading.Thread(target=self.monitor.run, args=(stop,), daemon=True, name="monitor").start()
         if self.room_runner is not None:

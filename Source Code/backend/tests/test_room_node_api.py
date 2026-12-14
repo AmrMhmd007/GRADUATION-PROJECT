@@ -133,3 +133,17 @@ def test_a_doctor_cannot_list_other_staff(client, db_session, admin_token, instr
     mine = client.get("/api/staff", headers=H(instructor_token)).json()
     assert any(r["email"] == "other.doc@x.edu" for r in admin_rows)
     assert [r["email"] for r in mine] == ["instructor@example.edu"]
+
+
+def test_heartbeat_corrects_the_dashboard_lock_state(client, db_session):
+    d = _door(db_session)                                    # starts locked
+    b = {"door_code": "R1", "events": [], "locked": False}
+    assert client.post("/api/face/node/monitor", json=b, headers=NODE).status_code == 200
+    db_session.expire_all()
+    assert db_session.get(models.Door, d.door_id).locked is False            # node says the relay is open
+    client.post("/api/face/node/monitor", json={**b, "locked": True}, headers=NODE)
+    db_session.expire_all()
+    assert db_session.get(models.Door, d.door_id).locked is True             # a missed lock_state report heals itself
+    client.post("/api/face/node/monitor", json={"door_code": "R1", "events": []}, headers=NODE)   # old nodes: no field, no change
+    db_session.expire_all()
+    assert db_session.get(models.Door, d.door_id).locked is True

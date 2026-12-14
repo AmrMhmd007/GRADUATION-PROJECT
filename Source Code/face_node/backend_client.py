@@ -98,10 +98,14 @@ class BackendClient:
             return False
 
     # ---- live monitor (admin Door Monitor) -------------------------------------------------------
-    def monitor(self, events):
-        """Heartbeat + events. Returns (stream, unlock) = stream frames now? / admin approved one entry; None = unreachable."""
+    def monitor(self, events, locked=None):
+        """Heartbeat + events. Returns (stream, unlock, lock) = stream frames now? / admin approved one entry / admin pressed Lock;
+        None = unreachable. `locked` (when known) is the relay's real state."""
+        body = {"door_code": self.cfg.door_code, "events": events}
+        if locked is not None:
+            body["locked"] = bool(locked)
         try:
-            data = self._post("/api/face/node/monitor", {"door_code": self.cfg.door_code, "events": events})
+            data = self._post("/api/face/node/monitor", body)
         except BackendError:
             return None
         return bool(data.get("stream")), bool(data.get("unlock")), bool(data.get("lock"))

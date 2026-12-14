@@ -46,3 +46,14 @@ wired to release the door). This module does not provide one - install it before
 ## Not yet tested on real hardware
 Everything here is unit-tested with simulated sensors only. Test in this order: LEDs -> buzzer -> relay without
 the lock (listen for the click) -> sensors (`AIU_ROOM=dryrun` plus a log) -> lock.
+
+## Lock state and LEDs (current behaviour)
+
+- All LEDs are dark when nobody is in front of the camera. The red LED blinks while the camera sees a face and the
+  decision is pending; a refusal keeps it steady red for 3 s. The green LED follows the real relay state (any route
+  that opens the door: face, admin "Let in", lecture hold). Yellow blinks before an empty room is secured.
+- The node reports the relay's real state to the backend on every open/close (`/api/face/node/lock_state`) and repeats
+  it on every heartbeat (`locked` in `/api/face/node/monitor`), so the dashboard heals after a lost report.
+- The service sets `LG_WD` and `GPIOZERO_PIN_FACTORY=lgpio` (see `aiu-face-node.service`): without them GPIO fails for
+  the non-root service user.
+- PIR and sound sensors: software tested with simulated inputs only. Not yet wired or tested on hardware.
