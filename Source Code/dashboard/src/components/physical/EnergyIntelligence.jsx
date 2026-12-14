@@ -370,16 +370,23 @@ function Evaluation() {
   );
 }
 
+const MODES = [
+  { key: "live", label: "Live readings", hint: "What the meters report now, with a forecast and the unusual behaviour found. Real data only; a missing reading is a gap, never zero." },
+  { key: "sim", label: "What-if simulation", hint: "A simulated week you can play with to see how the forecast and the saving policies behave. Everything here is simulated and labelled so." },
+  { key: "eval", label: "Model accuracy", hint: "How good the forecasts and anomaly detection are on a held-out test week. Simulated data: not real-world accuracy." },
+];
+
 export default function EnergyIntelligence() {
   const [mode, setMode] = useState("live");
+  const cur = MODES.find((m) => m.key === mode);
   return (
     <div className="ci-root oi-root">
       <div className="oi-head">
-        <h2>Energy intelligence</h2>
-        <p className="ci-meta">Forecasts consumption, flags unusual energy behaviour and evaluates advisory saving policies. Anomalies are investigation signals, not proof of waste or faults. Nothing here controls a device.</p>
+        <h2>Energy</h2>
+        <p className="ci-meta">Nothing here controls a device: forecasts and anomalies are signals to investigate, and savings are estimates.</p>
       </div>
-      <Tabs label="Energy intelligence mode" value={mode} onChange={setMode}
-        tabs={[{ key: "live", label: "Live" }, { key: "sim", label: "Simulation" }, { key: "eval", label: "Evaluation" }]} />
+      <Tabs label="Energy views" value={mode} onChange={setMode} tabs={MODES.map(({ key, label }) => ({ key, label }))} />
+      <p className="ci-meta" style={{ margin: "8px 0 12px" }}>{cur.hint}</p>
       <div className="oi-body">{mode === "live" ? <Live /> : mode === "sim" ? <Simulation /> : <Evaluation />}</div>
     </div>
   );

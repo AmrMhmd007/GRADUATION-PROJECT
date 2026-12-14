@@ -108,8 +108,6 @@ export default function CommandCenter({ onOpenDoor, onInvestigateEvent }) {
   const underInvestigation = recent_events.filter((e) => e.investigation_status && e.investigation_status !== "resolved").length;
   const hasCriticalSignal = active_overrides.length > 0 || anomaly_indicators.length > 0 || alertItems.length > 0;
 
-  const deviceCount = ops ? ops.zones.reduce((sum, z) => sum + (z.devices || []).length, 0) : null;
-  const failedExecutions = ops ? ops.logs.filter(logNeedsAttention) : [];
   const healthBuckets = ops
     ? { ONLINE: 0, OFFLINE: 0, DEGRADED: 0, UNKNOWN: 0, ...Object.fromEntries(
         ["ONLINE", "OFFLINE", "DEGRADED", "UNKNOWN"].map((s) => [s, ops.health.filter((h) => h.status === s).length]),
@@ -188,16 +186,6 @@ export default function CommandCenter({ onOpenDoor, onInvestigateEvent }) {
           </button>
         </div>
       </div>
-
-      {/* ================= SYSTEM OVERVIEW ================= */}
-      <h3 className="cc-group-title">System Overview</h3>
-      <div className="cc-metric-row">
-        <div className="cc-metric-tile"><span className="value">{ops ? ops.buildings.length : "—"}</span><span className="label">Buildings</span></div>
-        <div className="cc-metric-tile"><span className="value">{ds.available ? ds.rooms : "—"}</span><span className="label">Rooms</span></div>
-        <div className="cc-metric-tile"><span className="value">{ds.available ? ds.total : "—"}</span><span className="label">Doors</span></div>
-        <div className="cc-metric-tile"><span className="value">{deviceCount != null ? deviceCount : "—"}</span><span className="label">Devices</span></div>
-      </div>
-      {opsErr && <div className="form-error" style={{ marginTop: "8px" }}>Couldn't load System Overview / Automation / Device Health data: {opsErr}</div>}
 
       {/* ================= SECURITY ================= */}
       <h3 className="cc-group-title">Security</h3>
@@ -329,66 +317,12 @@ export default function CommandCenter({ onOpenDoor, onInvestigateEvent }) {
         </section>
       </div>
 
-      {/* ================= AUTOMATION ================= */}
-      <h3 className="cc-group-title">Automation</h3>
-      {!ops ? (
-        <p className="muted">{opsErr ? "Automation data unavailable." : "Loading automation data…"}</p>
-      ) : (
-        <div className="cc-grid">
-          <section className="sb-section">
-            <h4>Rules</h4>
-            <div className="cc-metric-row" style={{ marginBottom: "8px" }}>
-              <div className="cc-metric-tile"><span className="value">{ops.rules.filter((r) => r.enabled).length}</span><span className="label">Active rules</span></div>
-              <div className="cc-metric-tile"><span className="value">{ops.rules.filter((r) => !r.enabled).length}</span><span className="label">Disabled rules</span></div>
-            </div>
-            {ops.rules.length === 0 && (
-              <p className="muted">No rules configured — the engine falls back to its built-in default. See Smart Building &rarr; Automation Rules.</p>
-            )}
-          </section>
-
-          <section className="sb-section">
-            <h4>Recent Executions &amp; Failed Actions</h4>
-            <div className="cc-metric-row" style={{ marginBottom: "8px" }}>
-              <div className="cc-metric-tile"><span className="value">{ops.logs.length}</span><span className="label">Recent executions</span></div>
-              <div className="cc-metric-tile"><span className="value">{failedExecutions.length}</span><span className="label">Failed / blocked</span></div>
-              <div className="cc-metric-tile">
-                <span className="value" title="No async pending-command state is persisted yet — every command resolves synchronously to sent/failed (see hardware/interfaces.py).">
-                  Unavailable
-                </span>
-                <span className="label">Pending commands</span>
-              </div>
-            </div>
-            {failedExecutions.length === 0 ? (
-              <p className="muted">No failed or blocked automation actions in the recent log window.</p>
-            ) : (
-              <ul className="cc-list">
-                {failedExecutions.slice(0, 5).map((log) => (
-                  <li key={log.log_id} className="cc-list-row">
-                    <div>
-                      <span className="aa-status-pill expired" style={{ marginRight: "8px" }}>Needs attention</span>
-                      {log.zone_name || "Building-wide"} &mdash; {log.decision.replace(/_/g, " ")}
-                    </div>
-                    <span className="muted" style={{ fontSize: "12px" }}>{timeAgo(log.created_at)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="muted" style={{ fontSize: "12px", marginTop: "6px" }}>
-              Full detail (device/door/related access events): Smart Building &rarr; Automation Decision Log.
-            </p>
-          </section>
-        </div>
-      )}
-
       {/* ================= DEVICE HEALTH ================= */}
       <h3 className="cc-group-title">Device Health</h3>
       {!ops ? (
         <p className="muted">{opsErr ? "Device health data unavailable." : "Loading device health data…"}</p>
       ) : ops.health.length === 0 ? (
-        <p className="sb-empty-state">
-          No hardware node has ever reported a heartbeat yet — this section populates once real ESP32/gateway
-          hardware sends telemetry.
-        </p>
+        <p className="muted">No device has reported yet.</p>
       ) : (
         <div className="cc-metric-row">
           <div className="cc-metric-tile ok"><span className="value">{healthBuckets.ONLINE}</span><span className="label">Online</span></div>

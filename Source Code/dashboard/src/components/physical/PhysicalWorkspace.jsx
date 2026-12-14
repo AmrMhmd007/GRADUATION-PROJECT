@@ -10,14 +10,12 @@ import { State } from "./ui";
 const CampusIntelligence = lazy(() => import("./CampusIntelligence"));
 const BuildingProfile = lazy(() => import("./BuildingProfile"));
 const CampusTwinMap = lazy(() => import("./CampusTwinMap"));
-const HistoricalMasterPlan = lazy(() => import("./HistoricalMasterPlan"));
 const OccupancyIntelligence = lazy(() => import("./OccupancyIntelligence"));
 const EnergyIntelligence = lazy(() => import("./EnergyIntelligence"));
 
 const TABS = [
   { key: "overview", label: "Overview" },
   { key: "twin", label: "Campus Twin" },
-  { key: "plan", label: "Historical Plan" },
   { key: "map", label: "Rooms Grid" },
   { key: "occupancy", label: "Occupancy" },
   { key: "energy", label: "Energy" },
@@ -65,7 +63,6 @@ export default function PhysicalWorkspace({ onOpenRoomProfile }) {
           <>
             {tab === "overview" && <Suspense fallback={loading}><CampusIntelligence campus={campus} onOpenProfile={open} /></Suspense>}
             {tab === "twin" && <Suspense fallback={loading}><CampusTwinMap campus={campus} onOpenProfile={open} /></Suspense>}
-            {tab === "plan" && <Suspense fallback={loading}><HistoricalMasterPlan /></Suspense>}
             {tab === "map" && <CampusMap onOpenRoomProfile={onOpenRoomProfile} />}
             {tab === "occupancy" && <OccupancyHub loading={loading} />}
             {tab === "energy" && <Suspense fallback={loading}><EnergyIntelligence /></Suspense>}
