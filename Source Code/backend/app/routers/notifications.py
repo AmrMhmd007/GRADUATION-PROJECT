@@ -1,6 +1,7 @@
 """Live notifications for the admin dashboard (toasts + optional sound), so nobody has to open a screen to find out
 what happened. Polled every few seconds with the last ids seen; the first call (no ids) only returns the current
 ids, never old events. Built from existing records (Alert rows and audit entries): nothing new is stored."""
+import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends
@@ -62,3 +63,28 @@ def notifications(after_alert: Optional[int] = None, after_log: Optional[int] = 
                       "at": e.timestamp})
     out["items"] = items[-25:]
     return out
+
+
+
+live_router = APIRouter(tags=["live"])
+
+
+@live_router.get("/api/admin/live")
+def live_now(db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """What is happening right now: open lectures (room, lecturer, attendance count) and which rooms have people in them."""
+    now = datetime.datetime.utcnow()
+    out = []
+    for ss in (db.query(models.LectureSession).filter(models.LectureSession.status == "open",
+                                                      models.LectureSession.ends_at > now - datetime.timedelta(hours=1))
+               .order_by(models.LectureSession.opened_at.desc()).all()):
+        recs = db.query(models.AttendanceRecord).filter(models.AttendanceRecord.session_id == ss.session_id).all()
+        out.append({"session_id": ss.session_id, "room": ss.door.name if ss.door else "", "room_code": ss.door.code if ss.door else "",
+                    "course_code": ss.course.code if ss.course else "", "course_name": ss.course.name if ss.course else "",
+                    "lecturer": ss.opener.name if ss.opener else "", "started_at": ss.opened_at, "ends_at": ss.ends_at,
+                    "present": sum(1 for r in recs if r.status == "present"), "late": sum(1 for r in recs if r.status == "late"),
+                    "room_occupied": bool(ss.door.occupied) if ss.door else None})
+    open_rooms = {x["room_code"] for x in out}
+    rooms = [{"door_id": d.door_id, "name": d.name, "code": d.code, "online": bool(d.online), "locked": bool(d.locked),
+              "occupied": bool(d.occupied), "lecture": d.code in open_rooms}
+             for d in db.query(models.Door).order_by(models.Door.name).all()]
+    return {"at": now, "sessions": out, "rooms": rooms}

@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { Card, MetricCard, PageHeader, StatusBadge, Button } from "../ui";
 import Icon from "../ui/Icon";
 import SetupChecklist from "./SetupChecklist";
+import LiveNow from "./LiveNow";
 
 // Level 1 of the navigation hierarchy — System Home / Command Hub. The first
 // thing an admin sees after login: a real-data operational overview, plus
@@ -127,6 +128,8 @@ export default function SystemHome({
           </>
         )}
       />
+
+      <LiveNow />
 
       <SetupChecklist onGo={onGo || ((k) => onSelectTab(k.split(":")[0]))} />
 

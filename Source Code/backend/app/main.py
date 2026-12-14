@@ -149,6 +149,7 @@ app.include_router(system_admin.router)
 app.include_router(attendance_extra.router)
 app.include_router(people.router)
 app.include_router(notifications.router)
+app.include_router(notifications.live_router)
 app.include_router(course_schedule.router)
 
 app.mount("/media", StaticFiles(directory=str(MEDIA_DIR)), name="media")

@@ -4,6 +4,7 @@ import useEscapeKey from "../../hooks/useEscapeKey";
 import useDialogFocus from "../../hooks/useDialogFocus";
 import { api, ApiError } from "../../api/client";
 import TimetableEditor from "./TimetableEditor";
+import ClassesSection from "./ClassesSection";
 import ScheduledAccessSection from "./ScheduledAccessSection";
 import StaffAnomalySection from "./StaffAnomalySection";
 import ConfirmDialog from "./ConfirmDialog";
@@ -361,6 +362,7 @@ export default function StaffProfile({ staff, college, department, onClose, onSt
           )}
         </section>
 
+        <ClassesSection staff={staff} department={department} />
         <TimetableEditor staff={staff} />
         <ScheduledAccessSection staff={staff} />
         <StaffAnomalySection staff={staff} />

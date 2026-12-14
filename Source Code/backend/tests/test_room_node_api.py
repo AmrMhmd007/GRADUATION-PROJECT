@@ -101,3 +101,22 @@ def test_node_lock_state_follows_the_physical_lock(client, db_session):
     db_session.expire_all()
     assert db_session.get(models.Door, d.door_id).locked is True
     assert client.post("/api/face/node/lock_state", json={**body, "door_code": "NOPE"}, headers=NODE).status_code == 404
+
+
+def test_live_now_and_quick_add_class(client, db_session, admin_token):
+    from app import models, security
+    fac = models.Faculty(name="Fac"); db_session.add(fac); db_session.flush()
+    dep = models.Department(faculty_id=fac.faculty_id, name="Dep", code="DEP"); db_session.add(dep); db_session.flush()
+    doc = models.User(name="Dr Q", email="q@x.com", role="doctor", status="active", department_id=dep.department_id,
+                      password_hash=security.hash_password("pw123456"))
+    d = _door(db_session); db_session.add(doc); db_session.commit()
+    H = {"Authorization": f"Bearer {admin_token}"}
+    body = {"user_id": doc.user_id, "door_id": d.door_id, "day_of_week": 2, "start_time": "12:00:00", "end_time": "14:00:00",
+            "course_code": "dsp101", "course_name": "DSP", "year": "3"}
+    r = client.post(f"/api/staff/{doc.user_id}/classes", json=body, headers=H)
+    assert r.status_code == 201, r.text
+    assert r.json()[0]["course_code"] == "DSP101" and r.json()[0]["room"] == "Room 1"
+    assert db_session.query(models.AccessWindow).filter_by(user_id=doc.user_id, reason="Timetable").count() == 1
+    assert client.post(f"/api/staff/{doc.user_id}/classes", json=body, headers=H).status_code == 400   # no duplicate
+    live = client.get("/api/admin/live", headers=H).json()
+    assert live["sessions"] == [] and live["rooms"][0]["code"] == "R1"

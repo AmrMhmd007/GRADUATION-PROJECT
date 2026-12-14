@@ -124,6 +124,64 @@ def add_slot(course_id: int, p: SlotIn, db: Session = Depends(get_db), admin=Dep
     return [_slot_out(sl) for sl in _slots(db, course_id)]
 
 
+class QuickClassIn(SlotIn):
+    """One step from a lecturer's page: room + day + time + course (existing, or created here)."""
+    course_id: Optional[int] = None
+    course_code: Optional[str] = Field(default=None, max_length=40)
+    course_name: Optional[str] = Field(default=None, max_length=160)
+    year: Optional[str] = Field(default=None, max_length=20)
+
+
+@router.post("/api/staff/{user_id}/classes", status_code=201)
+def quick_add_class(user_id: int, p: QuickClassIn, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    """Adds a class to a lecturer in one go: creates the course if it is new, adds the weekly slot and the lecturer's
+    door window (the same rows the Courses page creates), so students' timetables, attendance and door access follow."""
+    staff = db.get(models.User, user_id)
+    if not staff or staff.role not in ("doctor", "instructor"):
+        raise HTTPException(status_code=404, detail="Doctor / TA not found")
+    course = None
+    if p.course_id:
+        course = _course(db, admin, p.course_id)
+    else:
+        code = (p.course_code or "").strip().upper()
+        if not code:
+            raise HTTPException(status_code=400, detail="choose a course or type a new course code")
+        if staff.department_id is None:
+            raise HTTPException(status_code=400, detail="this lecturer has no department yet: assign one first")
+        course = (db.query(models.Course).filter(models.Course.department_id == staff.department_id,
+                                                 func.upper(models.Course.code) == code).first())
+        if course is None:
+            course = models.Course(department_id=staff.department_id, code=code, name=(p.course_name or code).strip(),
+                                   level=(p.year or None))
+            db.add(course)
+            db.flush()
+            audit_service.log(db, admin, "course_create", "course", resource_id=course.course_id, resource_label=code,
+                              description=f"{code} created while adding a class to {staff.email}")
+        security.require_department_access(course.department, admin, db)
+    add_slot(course.course_id, SlotIn(user_id=user_id, door_id=p.door_id, day_of_week=p.day_of_week,
+                                      start_time=p.start_time, end_time=p.end_time, kind=p.kind, group=p.group), db, admin)
+    return staff_classes(user_id, db, admin)
+
+
+@router.get("/api/staff/{user_id}/classes")
+def staff_classes(user_id: int, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
+    staff = db.get(models.User, user_id)
+    if not staff or staff.role not in ("doctor", "instructor"):
+        raise HTTPException(status_code=404, detail="Doctor / TA not found")
+    security.require_staff_access(staff, admin, db)
+    out = []
+    for sl in db.query(models.CourseSlot).filter(models.CourseSlot.lecturer_ids.isnot(None)).all():
+        if str(user_id) not in (sl.lecturer_ids or "").split(","):
+            continue
+        c = sl.course
+        out.append({"slot_id": sl.slot_id, "course_id": sl.course_id, "course_code": c.code if c else "",
+                    "course_name": c.name if c else "", "day_of_week": sl.day_of_week, "day": DAYS[sl.day_of_week],
+                    "start_time": sl.start_time.strftime("%H:%M"), "end_time": sl.end_time.strftime("%H:%M"),
+                    "kind": sl.kind, "room": sl.door.name if sl.door else sl.room_label})
+    out.sort(key=lambda x: (x["day_of_week"], x["start_time"]))
+    return out
+
+
 @router.delete("/api/course-schedule/{slot_id}", status_code=204)
 def delete_slot(slot_id: int, db: Session = Depends(get_db), admin=Depends(security.require_admin)):
     sl = db.get(models.CourseSlot, slot_id)
