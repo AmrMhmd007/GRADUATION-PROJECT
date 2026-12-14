@@ -85,6 +85,7 @@ def live_now(db: Session = Depends(get_db), admin=Depends(security.require_admin
                     "room_occupied": bool(ss.door.occupied) if ss.door else None})
     open_rooms = {x["room_code"] for x in out}
     rooms = [{"door_id": d.door_id, "name": d.name, "code": d.code, "online": bool(d.online), "locked": bool(d.locked),
-              "occupied": bool(d.occupied), "lecture": d.code in open_rooms}
+              "occupied": bool(d.occupied), "lecture": d.code in open_rooms,
+              "pending_command": d.pending_command, "lock_state_at": d.lock_state_at}
              for d in db.query(models.Door).order_by(models.Door.name).all()]
     return {"at": now, "sessions": out, "rooms": rooms}

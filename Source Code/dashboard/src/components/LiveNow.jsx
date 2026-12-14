@@ -43,7 +43,7 @@ export default function LiveNow() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
             {d.rooms.map((r) => (
               <StatusBadge key={r.door_id} tone={!r.online ? "bad" : r.occupied ? "ok" : "muted"} dot>
-                {r.name}: {!r.online ? "offline" : r.occupied ? "occupied" : "empty"}{r.locked ? "" : ", open"}
+                {r.name}: {!r.online ? "offline" : r.occupied ? "occupied" : "empty"}{r.locked ? "" : ", open"}{r.pending_command ? `, ${r.pending_command === "unlock" ? "unlocking" : "locking"}… (waiting for the door)` : ""}
               </StatusBadge>
             ))}
           </div>
