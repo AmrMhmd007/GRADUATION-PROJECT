@@ -82,6 +82,10 @@ def test_only_staff_and_only_admin(client, admin_token, instructor_token, db_ses
 def test_timetable_grants_access_only_in_campus_time(client, admin_token, db_session, monkeypatch):
     from app.config import settings
     monkeypatch.setattr(settings, "CAMPUS_TIMEZONE", "Africa/Cairo")
+    # This test is about the window itself and the time zone. The broader "lecturer in the room's timetable may enter
+    # during campus hours" rule has its own test (test_cyber_physical), so it is switched off here.
+    monkeypatch.setattr(settings, "LECTURER_ROOM_FROM", "00:00")
+    monkeypatch.setattr(settings, "LECTURER_ROOM_TO", "00:00")
     a = _door(db_session, "T6"); u = _staff(db_session)
     client.put(f"/api/staff/{u.user_id}/timetable", headers=_h(admin_token),
                json={"entries": [_row(a, 3, "10:00", "12:00")]})   # Thursday 10-12 Cairo

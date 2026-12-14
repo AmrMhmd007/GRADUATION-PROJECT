@@ -540,6 +540,9 @@ def list_staff(faculty_id: Optional[int] = None, department_id: Optional[int] = 
                 role: Optional[str] = None, db: Session = Depends(get_db),
                 user=Depends(security.get_current_user)):
     q = db.query(models.User).filter(models.User.role.in_(("doctor", "instructor")))
+    if user.role != "admin":
+        # A doctor/TA must not be able to list every colleague's name, e-mail and phone: they only see themselves.
+        q = q.filter(models.User.user_id == user.user_id)
 
     if department_id is not None:
         dept = db.get(models.Department, department_id)

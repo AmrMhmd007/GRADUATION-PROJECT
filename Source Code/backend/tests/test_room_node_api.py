@@ -120,3 +120,16 @@ def test_live_now_and_quick_add_class(client, db_session, admin_token):
     assert client.post(f"/api/staff/{doc.user_id}/classes", json=body, headers=H).status_code == 400   # no duplicate
     live = client.get("/api/admin/live", headers=H).json()
     assert live["sessions"] == [] and live["rooms"][0]["code"] == "R1"
+
+
+def test_a_doctor_cannot_list_other_staff(client, db_session, admin_token, instructor_token):
+    """GET /api/staff is for admin screens: a doctor/TA only ever sees their own record."""
+    from app import models, security
+    db_session.add(models.User(name="Other Doc", email="other.doc@x.edu", role="doctor", status="active",
+                               password_hash=security.hash_password("pw123456")))
+    db_session.commit()
+    H = lambda t: {"Authorization": f"Bearer {t}"}
+    admin_rows = client.get("/api/staff", headers=H(admin_token)).json()
+    mine = client.get("/api/staff", headers=H(instructor_token)).json()
+    assert any(r["email"] == "other.doc@x.edu" for r in admin_rows)
+    assert [r["email"] for r in mine] == ["instructor@example.edu"]
