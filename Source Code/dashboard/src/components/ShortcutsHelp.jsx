@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 // Keyboard shortcuts + a short in-app guide. "?" opens it, "g" then a letter jumps to a section (the dashboard
 // already reacts to the URL hash, so this just changes the hash). Ignored while typing in a field.
-const GO = { i: ["inbox", "Inbox"], c: ["command", "Command Center"], d: ["critical", "Main Doors"], s: ["smart", "Smart Building"],
-  a: ["academic", "Academic Administration"], p: ["physical", "Campus Intelligence"], m: ["admins", "Administrators"], e: ["people", "People"] };
+const GO = { i: ["inbox", "Inbox"], c: ["command", "Command Center"], d: ["critical", "Main Doors"], s: ["smart", "Building & Automation"],
+  a: ["academic", "Academic Administration"], p: ["physical", "Campus Insights"], m: ["admins", "Administrators"], e: ["people", "People"] };
 const typing = (e) => { const t = e.target; return t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable); };
 
 export default function ShortcutsHelp() {

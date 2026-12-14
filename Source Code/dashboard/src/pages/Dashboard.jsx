@@ -50,9 +50,9 @@ const ADMIN_TABS = [
   { key: "critical", label: "Main Doors" },
   { key: "access", label: "Access Service" },
   { key: "events", label: "Access Events" },
-  { key: "smart", label: "Smart Building" },
+  { key: "smart", label: "Building & Automation" },
   { key: "academic", label: "Academic Administration" },
-  { key: "physical", label: "Campus Intelligence" },
+  { key: "physical", label: "Campus Insights" },
   { key: "admins", label: "Administrators" },
   { key: "people", label: "People" },
 ];
@@ -74,11 +74,10 @@ const DOMAINS = [
   { key: "inbox", label: "Inbox", description: "Everything waiting for you.", tabs: ["inbox"], group: "workspace", icon: "bell" },
   { key: "command", label: "Command Center", description: "Live operational overview.", tabs: ["command"], group: "workspace", icon: "grid" },
   { key: "security", label: "Security", description: "Doors, access service, and access events.", tabs: ["critical", "access", "events"], group: "workspace", icon: "shield" },
-  { key: "smart", label: "Smart Building", description: "Buildings, rooms, zones, and automation.", tabs: ["smart"], group: "workspace", icon: "building" },
+  { key: "smartcampus", label: "Smart Campus", description: "Buildings, rooms, automation, occupancy, energy, device faults and Face ID.", tabs: ["smart", "physical"], group: "workspace", icon: "building" },
   { key: "academic", label: "Academic Administration", description: "Colleges, departments, staff, and courses.", tabs: ["academic"], group: "management", icon: "cap" },
   { key: "admins", label: "Administrators", description: "Admin accounts: add, delete, export.", tabs: ["admins"], group: "management", icon: "user" },
   { key: "people", label: "People", description: "Find any doctor, TA or student.", tabs: ["people"], group: "management", icon: "user" },
-  { key: "physical", label: "Campus Intelligence", description: "Campus map, room occupancy, device faults, and Face ID.", tabs: ["physical"], group: "workspace", icon: "radio" },
 ];
 
 export default function Dashboard() {
